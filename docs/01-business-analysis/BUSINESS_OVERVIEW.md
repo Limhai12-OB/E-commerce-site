@@ -7,16 +7,18 @@
 | Document ID | BA-001 |
 | Document Title | Business Overview |
 | Document Type | Business Overview |
-| Version | 1.0 |
-| Status | Draft — Pending Review |
+| Version | 1.1 |
+| Status | Revised — Pending Final Review |
 | Project Type | Commercial E-commerce Platform |
 | Business Model | Single-Vendor Retail |
 | Initial Market | Cambodia |
-| Date Prepared | 2026-12-06 |
-| Prepared By | Business Analysis (initial draft) |
+| Date Prepared | 2026-12-06 (Version 1.0) |
+| Date Revised | 2026-12-06 (Version 1.1) |
+| Prepared By | Business Analysis |
 | Reviewers / Approvers | TBD — to be named by the Business Owner |
 | File Location | `docs/01-business-analysis/BUSINESS_OVERVIEW.md` |
-| Next Planned Document | `docs/01-business-analysis/BUSINESS_REQUIREMENTS.md` (not yet started) |
+| Child Document | BA-002 Business Requirements Document — `docs/01-business-analysis/BUSINESS_REQUIREMENTS.md` |
+| Next Planned Document | `docs/01-business-analysis/STAKEHOLDERS.md` (not yet started) |
 
 ### 1.1 Purpose of This Document
 
@@ -34,6 +36,9 @@ Every significant statement is given one of four labels. A statement's label det
 | **Proposed** | A recommended direction that has not been approved. | May be used for planning, but must be approved before it is treated as a commitment. |
 | **Assumption** | Something taken as true so that work can proceed, without confirmation. | Must be validated. If it proves false, dependent work must be reviewed. |
 | **TBD** | An open decision with no answer yet. | Must not be answered by guesswork. Dependent work is blocked or kept flexible. |
+| **Resolved** | A previously open item that has since been decided. The entry is kept for traceability and cites the decision that resolved it. | Rely on the cited decision. |
+
+**Version 1.1.** This version records the business decisions approved by the project owner after Version 1.0. They are registered with `DEC-` identifiers in [Section 3.1](#31-approved-business-decisions-version-11) and [Section 17.4](#174-release-1-inclusions-approved-in-version-11) and are **Confirmed**. No identifier from Version 1.0 has been removed or renumbered. Items that no longer apply are kept and marked as resolved or superseded. New items continue the existing numbering. Changes are summarized in [Section 25](#25-document-revision-history).
 
 ### 1.3 Reference Identifiers
 
@@ -41,6 +46,7 @@ Items in this document carry stable identifiers so that later documents can cite
 
 | Prefix | Item | Section |
 |---|---|---|
+| `DEC-` | Approved business decision | [3.1](#31-approved-business-decisions-version-11), [17.4](#174-release-1-inclusions-approved-in-version-11) |
 | `OBJ-` | Business objective | [6](#6-business-objectives) |
 | `STK-` | Stakeholder | [9](#9-business-stakeholders) |
 | `CAP-S-` | Customer Storefront capability | [14](#14-core-business-capabilities) |
@@ -88,9 +94,11 @@ Items in this document carry stable identifiers so that later documents can cite
 
 ## 2. Executive Summary
 
-The business intends to build and operate a production-grade e-commerce platform for real commercial use. It is a **single-vendor** platform: the business sells physical products that it owns or controls directly to customers. There are no third-party sellers.
+An **existing retail business** intends to build and operate a production-grade e-commerce platform for real commercial use. It is a **single-vendor** platform: the business sells physical products that it owns or controls directly to customers. It sells general products across multiple categories. There are no third-party sellers.
 
-The initial market is **Cambodia**. The platform will support two currencies, **USD and KHR**, two payment approaches, **online payment and cash on delivery**, and two fulfillment methods, **home delivery and in-store pickup**.
+The initial market is **Cambodia**. The storefront will be offered in **Khmer and English**. Prices are set in **USD**, and **KHR** prices are converted from USD. Customers may buy as **guests or registered customers**. Orders are fulfilled by **home delivery or in-store pickup**. Delivery orders are paid **online or in cash on delivery**; pickup orders are paid **online or at pickup**. Stock is held at a **single inventory location** at launch.
+
+Within the physical store, the platform covers online orders and pickup only. **Point of Sale (POS) is outside the initial scope.** Because the store may still sell the same stock over the counter, keeping store sales and online availability in step is a launch-critical open decision ([OQ-14](#222-additional-open-questions-raised-during-analysis)).
 
 The platform consists of two applications:
 
@@ -99,9 +107,9 @@ The platform consists of two applications:
 
 The platform is to be delivered through a controlled Software Development Life Cycle in staged releases. A three-release strategy is proposed: commercial launch, business operations, and business growth. A technology stack is also proposed. Neither is final.
 
-A substantial number of business decisions remain open, including the business and platform names, product categories, store and pickup locations, the payment gateway, delivery providers and pricing, return and refund policy, tax and invoicing requirements, and the USD/KHR exchange rate policy. These are listed in [Section 22](#22-unresolved-business-decisions). Several of them block detailed requirements work and should be resolved first.
+Version 1.1 resolves several decisions that were open in Version 1.0 and adds eight operational controls to the commercial launch scope ([Section 17.4](#174-release-1-inclusions-approved-in-version-11)). Decisions still open include the business and platform names, the specific product categories, store and pickup locations, the payment gateway, delivery providers and pricing, return and refund policy, tax and invoicing requirements, and the exchange rate source, update frequency, and rounding. How the business operates today has not yet been documented. Open items are listed in [Section 22](#22-unresolved-business-decisions).
 
-This document does not authorize implementation. It is a draft pending business review.
+This document does not authorize implementation. It is a revised version pending final review.
 
 ---
 
@@ -110,9 +118,10 @@ This document does not authorize implementation. It is a draft pending business 
 **Confirmed context**
 
 - The project is a real commercial undertaking. It is not an academic, demonstration, or portfolio project.
+- The business is an existing retail business ([DEC-01](#31-approved-business-decisions-version-11)). The platform adds an online sales channel to it; it does not start a new business.
 - The business will sell physical products directly to customers through its own online platform.
 - The business owns or controls its products and inventory.
-- The business will serve customers both online and through physical store pickup.
+- The business will serve customers online, with home delivery and in-store pickup. Sales made over the counter in the physical store remain outside the platform ([DEC-14](#31-approved-business-decisions-version-11), [DEC-15](#31-approved-business-decisions-version-11)).
 - The initial market is Cambodia, trading in USD and KHR.
 - The project will follow a professional SDLC, with business analysis, requirements, design, architecture, implementation, testing, and deployment completed in controlled stages.
 
@@ -120,16 +129,43 @@ This document does not authorize implementation. It is a draft pending business 
 
 The following background is not available and has not been assumed. It is needed to complete later analysis.
 
-- The identity of the business, and whether it is a new venture or an existing retailer moving online ([TBD-01](#22-unresolved-business-decisions), [OQ-01](#222-additional-open-questions-raised-during-analysis)).
-- What the business sells ([TBD-03](#22-unresolved-business-decisions)).
+- The official name of the business ([TBD-01](#22-unresolved-business-decisions)).
+- The specific product categories. It is confirmed that the business sells general products across multiple categories ([DEC-03](#31-approved-business-decisions-version-11)); the category list has not been provided ([TBD-03](#22-unresolved-business-decisions)).
 - Where the business physically operates ([TBD-04](#22-unresolved-business-decisions), [TBD-05](#22-unresolved-business-decisions)).
-- Any existing systems, data, or processes that the platform must replace or work alongside ([OQ-01](#222-additional-open-questions-raised-during-analysis)).
+- How the business operates today: its existing systems, records, data, and processes for products, stock, sales, payments, suppliers, and customers ([OQ-01](#222-additional-open-questions-raised-during-analysis)). Nothing about current operations has been assumed. The information to be collected is set out in BA-002.
+- How stock sold over the counter in the physical store will be kept in step with the platform ([OQ-14](#222-additional-open-questions-raised-during-analysis)).
+
+### 3.1 Approved Business Decisions (Version 1.1)
+
+The project owner has approved the decisions below. They are **Confirmed**.
+
+| ID | Decision | Approved value | Effect on this document |
+|---|---|---|---|
+| DEC-01 | Business type | Existing retail business | Resolves the first part of OQ-01. Supersedes ASM-08. |
+| DEC-02 | Business model | Single-vendor retail | Reaffirms CON-01. |
+| DEC-03 | Product types | General products across multiple categories | Partly resolves TBD-03. |
+| DEC-04 | Target market | Cambodia | Reaffirms CON-03. |
+| DEC-05 | Inventory locations at launch | Single location | Resolves OQ-09. Adds CON-11. |
+| DEC-06 | Storefront languages | Khmer and English | Resolves OQ-02. Adds CON-12. |
+| DEC-07 | Supported currencies | USD and KHR | Reaffirms CON-04. |
+| DEC-08 | Base pricing currency | USD | Resolves OQ-11. Partly resolves TBD-11. Adds BP-17. |
+| DEC-09 | Secondary currency pricing | KHR converted from USD | Resolves OQ-11. Partly resolves TBD-11. Adds BP-17. |
+| DEC-10 | Checkout | Guest and registered checkout | Resolves OQ-05. Adds CON-14. |
+| DEC-11 | Fulfillment | Home delivery and in-store pickup | Reaffirms CON-06. |
+| DEC-12 | Delivery payment | Online payment or cash on delivery | Refines CON-05. |
+| DEC-13 | Pickup payment | Online payment or pay at pickup | Resolves OQ-06. Refines CON-05. |
+| DEC-14 | Physical store sales | Online orders and pickup only within platform scope | Resolves OQ-04. Raises OQ-14. |
+| DEC-15 | Point of Sale (POS) | Outside initial platform scope | Resolves OQ-04. Adds CON-15. Raises OQ-14. |
+| DEC-16 | Third-party sellers | Not supported | Reaffirms CON-01. |
+| DEC-17 | Marketplace functionality | Not supported | Reaffirms CON-01. |
+
+Decisions DEC-18 to DEC-25, which add capabilities to the commercial launch scope, are registered in [Section 17.4](#174-release-1-inclusions-approved-in-version-11).
 
 ---
 
 ## 4. Business Problem Statement
 
-The business needs a dependable way to sell its physical products online in Cambodia and to run the operations that follow each sale. No platform currently exists for this project.
+The business is an existing retailer. It needs a dependable way to sell its physical products online in Cambodia and to run the operations that follow each sale. No online platform currently exists for this project. How the business currently manages products, stock, orders, and payments has not yet been documented.
 
 Selling online commercially creates operational problems that the platform must solve. These follow directly from the confirmed business model.
 
@@ -142,6 +178,8 @@ Selling online commercially creates operational problems that the platform must 
 | 5 | **Operational control.** Several staff roles act on products, stock, orders, and money. | The business must control who can do what and be able to see who did what. |
 | 6 | **Record integrity.** Prices and products change over time. | Past orders must remain accurate for customer service, accounting, and dispute handling. |
 | 7 | **Visibility.** The owner and managers need to understand business performance. | Decisions on stock, pricing, and growth depend on trustworthy information. |
+| 8 | **Stock shared with the physical store.** The business also sells over the counter, outside this platform. | Stock sold in the store reduces what can be sold online. Unless the two are kept in step, the platform will offer stock that has already been sold. |
+| 9 | **Two languages.** Customers are served in Khmer and English. | Product information and customer communication must be complete and consistent in both languages. |
 
 The platform is intended to address these problems as one coherent system rather than through disconnected tools.
 
@@ -168,7 +206,7 @@ The objectives below are **Proposed**. They are derived from the confirmed busin
 | ID | Objective | Description |
 |---|---|---|
 | OBJ-01 | Launch a commercial online sales channel | Enable customers in Cambodia to find, order, and pay for the business's products online. |
-| OBJ-02 | Support local buying preferences | Offer USD and KHR, online payment and cash on delivery, and home delivery and in-store pickup. |
+| OBJ-02 | Support local buying preferences | Serve customers in Khmer and English, with prices in USD and KHR, guest or registered checkout, home delivery or in-store pickup, and online payment, cash on delivery, or payment at pickup. |
 | OBJ-03 | Protect inventory accuracy | Prevent overselling and keep every stock change traceable. |
 | OBJ-04 | Protect financial accuracy | Record payments, refunds, and order values precisely, in the correct currency, without duplication. |
 | OBJ-05 | Run fulfillment reliably | Move each order from confirmation to delivery or collection through clear, trackable steps. |
@@ -184,23 +222,32 @@ The objectives below are **Proposed**. They are derived from the confirmed busin
 
 | Aspect | Confirmed position |
 |---|---|
-| Model | Single-vendor retail. |
+| Business type | An existing retail business (DEC-01). |
+| Model | Single-vendor retail (DEC-02). |
 | Seller | The business itself. No third-party sellers and no marketplace functionality. |
-| Products | Physical products. |
+| Products | Physical general products across multiple categories (DEC-03). |
 | Inventory | Owned or controlled by the business. |
 | Sales relationship | Direct to customer. |
-| Sales channels | Online shopping, with physical store pickup supported. |
-| Initial market | Cambodia. |
-| Currencies | USD and KHR. |
-| Payment methods | Online payment; cash on delivery. |
-| Fulfillment methods | Home delivery; in-store pickup. |
+| Sales channels within the platform | Online shopping, with physical store pickup supported (DEC-14). |
+| Sales channels outside the platform | Over-the-counter sales in the physical store. Point of Sale is outside the initial platform scope (DEC-15). |
+| Initial market | Cambodia (DEC-04). |
+| Storefront languages | Khmer and English (DEC-06). |
+| Currencies | USD and KHR (DEC-07). |
+| Pricing | Prices are set in USD. KHR prices are converted from USD (DEC-08, DEC-09). |
+| Checkout | Guest and registered checkout (DEC-10). |
+| Fulfillment methods | Home delivery; in-store pickup (DEC-11). |
+| Payment methods for home delivery | Online payment; cash on delivery (DEC-12). |
+| Payment methods for in-store pickup | Online payment; payment at pickup (DEC-13). |
+| Inventory locations at launch | A single location (DEC-05). |
 | Supply | Products are obtained from suppliers through procurement. |
 
 ### 7.2 Undetermined Characteristics
 
 | Aspect | Status |
 |---|---|
-| Product categories | TBD ([TBD-03](#22-unresolved-business-decisions)) |
+| Specific product categories and their structure | TBD ([TBD-03](#22-unresolved-business-decisions)). General products across multiple categories is confirmed (DEC-03). |
+| Exchange rate source, update frequency, and rounding | TBD ([TBD-11](#22-unresolved-business-decisions)) |
+| How store sales and online stock are kept in step | TBD — launch-critical ([OQ-14](#222-additional-open-questions-raised-during-analysis)) |
 | Payment gateway provider | TBD ([TBD-06](#22-unresolved-business-decisions)) |
 | Delivery by internal personnel, third-party providers, or both | TBD ([TBD-07](#22-unresolved-business-decisions)) — both are under consideration |
 | Delivery pricing | TBD ([TBD-08](#22-unresolved-business-decisions)) |
@@ -212,7 +259,8 @@ The objectives below are **Proposed**. They are derived from the confirmed busin
 flowchart LR
     SUP[Suppliers] -->|Supply products| BUS[The Business<br/>owns or controls inventory]
     BUS -->|Sells directly| CUS[Customers in Cambodia]
-    CUS -->|Pay online or cash on delivery<br/>USD or KHR| BUS
+    CUS -->|Pay online, cash on delivery,<br/>or at pickup · USD or KHR| BUS
+    BUS -.->|Over-the-counter sales<br/>outside the platform| WALK[Walk-in customers]
     BUS -->|Home delivery| CUS
     BUS -->|In-store pickup| CUS
 ```
@@ -226,10 +274,13 @@ flowchart LR
 | Geography | Cambodia | Confirmed |
 | Customer type | Customers buying physical products directly from the business | Confirmed |
 | Currencies | USD and KHR | Confirmed |
-| Payment preferences served | Online payment and cash on delivery | Confirmed |
+| Payment preferences served | Home delivery: online payment or cash on delivery. In-store pickup: online payment or payment at pickup | Confirmed (DEC-12, DEC-13) |
+| Purchasing with or without an account | Guest and registered checkout | Confirmed (DEC-10) |
+| Pricing | Set in USD; KHR prices converted from USD | Confirmed (DEC-08, DEC-09) |
 | Fulfillment preferences served | Home delivery and in-store pickup | Confirmed |
 | Delivery coverage within Cambodia (cities, provinces) | Not defined | TBD ([OQ-03](#222-additional-open-questions-raised-during-analysis)) |
-| Storefront languages | Not defined | TBD ([OQ-02](#222-additional-open-questions-raised-during-analysis)) |
+| Storefront languages | Khmer and English | Confirmed (DEC-06) |
+| Administration Dashboard languages | Not defined | TBD ([OQ-13](#222-additional-open-questions-raised-during-analysis)) |
 | Customer segments and demographics | Not defined; depends on product categories | TBD |
 | Expected customer and order volume | Not defined | TBD ([TBD-14](#22-unresolved-business-decisions), [TBD-15](#22-unresolved-business-decisions)) |
 
@@ -269,9 +320,13 @@ The roles below are **preliminary business responsibilities**. They are not a pe
 | STK-06 | **Customer Support Representative** | Answers customer enquiries. Assists with orders, deliveries, returns, and refund requests. | Fast access to accurate customer and order information; clear policies to apply. |
 | STK-07 | **Delivery Personnel** | Collects prepared orders, delivers them, collects cash where applicable, and confirms delivery. | Clear assignments, accurate addresses and contact details, simple confirmation of delivery. |
 | STK-08 | **Supplier** | Supplies products against purchase orders. | Clear purchase orders, accurate receiving, a dependable trading relationship. |
-| STK-09 | **Customer** | Browses, orders, pays, and receives or collects products. Provides ratings and reviews. | Correct prices and availability, convenient payment and fulfillment, reliable order tracking, protection of personal data, fair treatment in returns. |
+| STK-09 | **Customer** | Browses, orders as a guest or a registered customer, pays, and receives or collects products. Provides ratings and reviews. | Correct prices and availability, convenient payment and fulfillment, reliable order tracking, protection of personal data, fair treatment in returns. |
 
 **Note on suppliers.** Suppliers are a business stakeholder, but no supplier-facing application is planned. Supplier and purchase order records are managed by staff in the Administration Dashboard.
+
+**Note on customers (Version 1.1).** A customer may buy as a registered customer or as a guest (DEC-10). Both are covered by STK-09.
+
+**Note on store staff (Version 1.1).** In-store pickup is handled by staff at the store. Which of the roles above they hold, and how staff who serve walk-in customers relate to the platform, is to be confirmed in the stakeholder analysis.
 
 ### 9.3 Stakeholder Involvement by Workflow
 
@@ -282,6 +337,7 @@ The roles below are **preliminary business responsibilities**. They are not a pe
 | [WF-03](#153-wf-03--store-pickup-workflow) Store Pickup | Order Manager, Inventory Manager, store staff, Customer |
 | [WF-04](#154-wf-04--procurement-workflow) Procurement | Inventory Manager, Supplier, Accountant |
 | [WF-05](#155-wf-05--return-and-refund-workflow) Return and Refund | Customer, Customer Support Representative, Inventory Manager, Accountant |
+| [WF-06](#156-wf-06--order-cancellation-workflow) Order Cancellation | Customer, Customer Support Representative, Order Manager, Accountant |
 
 ---
 
@@ -293,6 +349,8 @@ The platform consists of two applications that share one set of business data an
 |---|---|---|
 | **Customer Storefront** | Customers | A responsive web application for discovering products, placing orders, paying, and tracking purchases. |
 | **Administration Dashboard** | Authorized staff | A secure internal web application for managing business operations, products, inventory, customers, orders, payments, and fulfillment. |
+
+The Customer Storefront is offered in Khmer and English (DEC-06). The language of the Administration Dashboard has not been decided ([OQ-13](#222-additional-open-questions-raised-during-analysis)).
 
 Both applications depend on common business services. The business rules that protect prices, stock, and money are applied in one place and are the same regardless of which application is used ([BP-01](#16-core-business-principles)).
 
@@ -309,7 +367,7 @@ flowchart TB
     CORE -.-> NOTIF[Notification channels<br/>TBD]
 ```
 
-*Dashed lines indicate external parties that have not yet been selected. This is a business context diagram, not an architecture design.*
+*Dashed lines indicate external parties that have not yet been selected. This is a business context diagram, not an architecture design. Over-the-counter sales in the physical store are not handled by the platform (DEC-14, DEC-15).*
 
 ---
 
@@ -321,14 +379,17 @@ The following are within the overall scope of the platform. Scope here describes
 
 - A Customer Storefront for online retail of the business's physical products.
 - An Administration Dashboard for internal business operations.
-- Sales in USD and KHR.
-- Online payment and cash on delivery, with payment verification and transaction tracking.
-- Home delivery and in-store pickup.
+- A storefront in Khmer and English (DEC-06).
+- Guest and registered checkout (DEC-10).
+- Sales in USD and KHR, priced in USD with KHR prices converted from USD (DEC-07 to DEC-09).
+- Online payment, cash on delivery for home delivery, and payment at pickup for in-store pickup (DEC-12, DEC-13), with payment verification and transaction tracking.
+- Home delivery and in-store pickup (DEC-11).
+- Stock held and managed at a single inventory location at launch (DEC-05).
 - Product, variant, SKU, and category management.
 - Inventory management, including reservations and stock movement tracking.
 - Supplier management, purchase orders, and goods receiving.
 - Order, payment, refund, delivery, and pickup management.
-- Returns and refunds.
+- Order cancellation, returns, and refunds.
 - Promotions and discounts.
 - Customer accounts, profiles, addresses, wishlists, order history, ratings and reviews, and notifications.
 - Staff management, role-based access control, system settings, and audit logs.
@@ -338,7 +399,9 @@ The following are within the overall scope of the platform. Scope here describes
 
 | Item | Basis |
 |---|---|
-| Third-party sellers and marketplace functionality | Confirmed exclusion. |
+| Third-party sellers and marketplace functionality | Confirmed exclusion (DEC-16, DEC-17). |
+| Point of Sale (POS) functionality and over-the-counter sales in the physical store | Confirmed exclusion from the initial platform scope (DEC-14, DEC-15). Within the store, the platform covers online orders and pickup only. The effect on stock accuracy is recorded as RSK-15. |
+| More than one inventory location at launch | Confirmed: a single inventory location at launch (DEC-05). Multiple locations remain a possible later expansion. |
 | Sale of digital products or services | Follows from the confirmed physical-product model. Would require a business decision to add. |
 | A supplier-facing application or portal | Not requested. Suppliers are managed by staff. |
 | Markets outside Cambodia | Not part of the initial market. Possible future expansion. |
@@ -348,7 +411,9 @@ The following are within the overall scope of the platform. Scope here describes
 
 | Item | Dependency |
 |---|---|
-| Use of the platform for in-store, over-the-counter sales (point of sale) | Not stated. See [OQ-04](#222-additional-open-questions-raised-during-analysis). |
+| Use of the platform for in-store, over-the-counter sales (point of sale) | **Resolved in Version 1.1.** Excluded from the initial scope (DEC-14, DEC-15). See Section 11.2. |
+| How stock sold in the physical store is kept in step with the platform | Launch-critical and undecided. See [OQ-14](#222-additional-open-questions-raised-during-analysis). |
+| Migration of existing product, stock, customer, or historical data | Depends on what data exists and whether the business wants it migrated. Not assumed. See [OQ-01](#222-additional-open-questions-raised-during-analysis). |
 | An application or interface for delivery personnel | Depends on the delivery model. See [OQ-07](#222-additional-open-questions-raised-during-analysis). |
 | Integration with accounting or other business systems | Depends on existing systems and tax requirements. See [OQ-01](#222-additional-open-questions-raised-during-analysis), [TBD-10](#22-unresolved-business-decisions). |
 
@@ -366,12 +431,13 @@ Its purpose is to let a customer complete a purchase with confidence, from findi
 
 | Area | What the customer can do |
 |---|---|
-| **Account** | Register, sign in, and manage a personal profile and saved addresses. |
+| **Language and currency** | Use the storefront in Khmer or English, and see prices in USD and KHR. |
+| **Account** | Register, sign in, and manage a personal profile and saved addresses. An account is optional: customers may also buy as guests. |
 | **Discovery** | Browse products by category, search, and filter results. |
 | **Product information** | View product details and choose between variants. |
 | **Selection** | Add products to a shopping cart or save them to a wishlist. |
-| **Purchase** | Check out, choose delivery or pickup, and choose a payment method. |
-| **After purchase** | View order history, track order progress, and receive notifications. |
+| **Purchase** | Check out as a guest or a registered customer, choose delivery or pickup, and choose a payment method available for that choice. |
+| **After purchase** | Registered customers view their order history. Guests look up an individual order through a secure check. All customers track order progress and receive order notifications. |
 | **Feedback** | Rate and review products. |
 
 The storefront displays prices and availability but does not decide them. The business's servers are the authoritative source for both ([BP-01](#16-core-business-principles)).
@@ -408,6 +474,7 @@ The capability lists below are **Confirmed** as the intended high-level capabili
 
 - **R1 / R2 / R3 — Stated** means the capability is named in the preliminary release strategy provided by the business.
 - **Proposed** means the capability was not explicitly placed in a release and a placement is suggested here for approval.
+- **R1 — Confirmed** means the capability was approved for the commercial launch scope in Version 1.1. The approving decision is cited.
 
 Descriptions are high level. Detailed requirements will be defined in the Business Requirements document.
 
@@ -422,15 +489,19 @@ Descriptions are high level. Detailed requirements will be defined in the Busine
 | CAP-S-05 | Product details and variants | Customers view product information and select a variant. | R1 — Stated (part of catalog) |
 | CAP-S-06 | Shopping cart | Customers collect products before purchase. | R1 — Stated |
 | CAP-S-07 | Wishlist | Customers save products for later. | Proposed — release TBD |
-| CAP-S-08 | Checkout | Customers confirm an order. | R1 — Stated |
+| CAP-S-08 | Checkout | Customers confirm an order, as a guest or a registered customer. | R1 — Stated |
 | CAP-S-09 | Address management | Customers save and manage delivery addresses. | Proposed R1 — needed for home delivery |
-| CAP-S-10 | Payment selection | Customers choose online payment or cash on delivery. | R1 — Stated |
+| CAP-S-10 | Payment selection | Customers choose a payment method available for the chosen fulfillment method: online payment or cash on delivery for home delivery; online payment or payment at pickup for in-store pickup. | R1 — Stated; options confirmed (DEC-12, DEC-13) |
 | CAP-S-11 | Delivery or pickup selection | Customers choose home delivery or in-store pickup. | R1 — Stated |
 | CAP-S-12 | Order history | Customers view their past orders. | Proposed R1 |
 | CAP-S-13 | Order tracking | Customers follow the progress of an order. | Proposed R1 |
 | CAP-S-14 | Product ratings and reviews | Customers rate and review products. | Proposed — release TBD |
-| CAP-S-15 | Customer notifications | Customers are informed of important order events. | Proposed R1 — needed for pickup readiness ([WF-03](#153-wf-03--store-pickup-workflow)) |
+| CAP-S-15 | Customer notifications | Customers are informed of important order events. | R1 — Confirmed for order-related notifications (DEC-24) |
 | CAP-S-16 | Customer profile management | Customers maintain their personal details. | Proposed R1 |
+| CAP-S-17 | Guest checkout | Customers buy without creating an account. *(Added in Version 1.1.)* | R1 — Confirmed (DEC-10) |
+| CAP-S-18 | Guest order lookup | Guests check the progress of their own order through a secure check. *(Added in Version 1.1.)* | Proposed R1 — follows from DEC-10 |
+| CAP-S-19 | Language selection | Customers use the storefront in Khmer or English. *(Added in Version 1.1.)* | R1 — Confirmed (DEC-06) |
+| CAP-S-20 | Dual-currency price display | Customers see prices in USD and in KHR converted from USD. *(Added in Version 1.1.)* | R1 — Confirmed (DEC-07 to DEC-09) |
 
 ### 14.2 Administration Dashboard Capabilities
 
@@ -440,21 +511,24 @@ Descriptions are high level. Detailed requirements will be defined in the Busine
 | CAP-A-02 | Product and category management | Staff create and maintain products and categories. | R1 — Stated |
 | CAP-A-03 | Product variant and SKU management | Staff maintain variants and their unique SKUs. | R1 — Stated (part of catalog) |
 | CAP-A-04 | Inventory management | Staff view and manage stock levels. | R1 — Stated |
-| CAP-A-05 | Stock movement tracking | Every stock change is recorded and reviewable. | Proposed R1 — required by [BP-12](#16-core-business-principles) |
+| CAP-A-05 | Stock movement tracking | Every stock change is recorded and reviewable. | R1 — Confirmed (DEC-22) |
 | CAP-A-06 | Supplier management | Staff maintain supplier records. | R2 — Stated |
 | CAP-A-07 | Purchase order management | Staff raise and track purchase orders. | R2 — Stated |
-| CAP-A-08 | Goods receiving | Staff record and verify received goods. | R2 — Stated |
+| CAP-A-08 | Goods receiving | Staff record and verify received goods. | Basic goods receiving: R1 — Confirmed (DEC-23). Receiving against purchase orders: R2 — Stated |
 | CAP-A-09 | Order management | Staff review and progress customer orders. | R1 — Stated |
-| CAP-A-10 | Payment and refund management | Staff view, verify, and reconcile payments and process refunds. | Payments: R1 — Stated. Refunds: R2 — Stated; see [Section 17.3](#173-observations-requiring-business-validation) |
+| CAP-A-10 | Payment and refund management | Staff view, verify, and reconcile payments and process refunds. | Payments: R1 — Stated. Basic refund management: R1 — Confirmed (DEC-19). Full returns and refunds process: R2 — Stated |
 | CAP-A-11 | Delivery management | Staff assign and track deliveries. | R1 — Stated |
 | CAP-A-12 | Store pickup management | Staff manage pickup readiness and collection. | R1 — Stated |
 | CAP-A-13 | Customer management | Staff view and manage customer records. | Proposed R1 (essential form) |
 | CAP-A-14 | Promotions and discounts | Staff create and manage promotional offers. | R2 — Stated |
 | CAP-A-15 | Business analytics and reporting | Staff view reports on business performance. | Essential reporting: Proposed R1. Advanced reporting: R2 — Stated |
-| CAP-A-16 | Staff management | Administrators manage staff accounts. | Proposed R1 |
-| CAP-A-17 | Role-based access control | Access is granted according to role. | Proposed R1 — required by [BP-15](#16-core-business-principles) |
+| CAP-A-16 | Staff management | Administrators manage staff accounts. | R1 — Confirmed (DEC-20) |
+| CAP-A-17 | Role-based access control | Access is granted according to role. | R1 — Confirmed (DEC-20) |
 | CAP-A-18 | System settings | Administrators maintain platform configuration. | Proposed R1 (essential form) |
-| CAP-A-19 | Audit logs | Important administrative actions are recorded. | Proposed R1 — required by [BP-16](#16-core-business-principles) |
+| CAP-A-19 | Audit logs | Important administrative actions are recorded. | R1 — Confirmed (DEC-21) |
+| CAP-A-20 | Order cancellation | Authorized staff cancel orders and release their reserved stock. *(Added in Version 1.1.)* | R1 — Confirmed for basic cancellation (DEC-18) |
+| CAP-A-21 | Exchange rate management | Authorized staff maintain the rate used to convert USD prices to KHR. *(Added in Version 1.1.)* | Proposed R1 — follows from DEC-08, DEC-09 |
+| CAP-A-22 | Customer support handling | Staff look up customers and orders and record how enquiries are handled. *(Added in Version 1.1.)* | Basic support processes: R1 — Confirmed (DEC-25). Extended customer support: R2 — Stated |
 
 ### 14.3 Supporting Capabilities
 
@@ -464,7 +538,9 @@ These are implied by the confirmed context and are listed so they are not overlo
 |---|---|
 | Payment verification and transaction tracking | Confirmed requirement of the payment methods. |
 | Inventory reservation | Required by [BP-03](#16-core-business-principles) to [BP-05](#16-core-business-principles). |
-| Multi-currency handling (USD and KHR) | Confirmed currencies. Policy is open ([TBD-11](#22-unresolved-business-decisions)). |
+| Multi-currency handling (USD and KHR) | Confirmed: prices are set in USD and KHR prices are converted from USD ([BP-17](#16-core-business-principles)). The rate source, update frequency, and rounding remain open ([TBD-11](#22-unresolved-business-decisions)). |
+| Bilingual customer-facing content (Khmer and English) | Confirmed storefront languages (DEC-06). |
+| Single inventory location | Confirmed for launch (DEC-05). |
 
 ---
 
@@ -492,13 +568,15 @@ flowchart LR
 | Product discovery | The customer browses, searches, and filters to find products. |
 | Product selection | The customer views product details and chooses a variant. |
 | Shopping cart | The customer collects the items they intend to buy. |
-| Checkout | The customer confirms items, chooses delivery or pickup, and provides the necessary details. Prices and availability are confirmed by the business's servers. |
-| Payment selection | The customer chooses online payment or cash on delivery. |
-| Order confirmation | The order is accepted and stock is reserved for it. An online payment counts as successful only once verified. |
+| Checkout | The customer checks out as a guest or a registered customer, confirms items, chooses delivery or pickup, and provides the necessary details. Prices and availability are confirmed by the business's servers. |
+| Payment selection | For home delivery, the customer chooses online payment or cash on delivery. For in-store pickup, the customer chooses online payment or payment at pickup. |
+| Order confirmation | The order is accepted and stock is reserved for it. An online payment counts as successful only once verified. The customer is sent an order confirmation. |
 | Fulfillment | The order follows the Home Delivery ([WF-02](#152-wf-02--home-delivery-workflow)) or Store Pickup ([WF-03](#153-wf-03--store-pickup-workflow)) workflow. |
 | Order completion | The customer has received or collected the order. |
 
-**Open policies:** payment gateway ([TBD-06](#22-unresolved-business-decisions)); exchange rate policy ([TBD-11](#22-unresolved-business-decisions)); delivery pricing ([TBD-08](#22-unresolved-business-decisions)); how long an unpaid order holds stock; whether checkout requires an account ([OQ-05](#222-additional-open-questions-raised-during-analysis)).
+**Changed in Version 1.1:** guest and registered checkout (DEC-10); payment options by fulfillment method (DEC-12, DEC-13).
+
+**Open policies:** payment gateway ([TBD-06](#22-unresolved-business-decisions)); exchange rate source, update frequency, and rounding ([TBD-11](#22-unresolved-business-decisions)); delivery pricing ([TBD-08](#22-unresolved-business-decisions)); how long an unpaid order holds stock ([OQ-17](#222-additional-open-questions-raised-during-analysis)); how a guest proves entitlement to view an order ([OQ-15](#222-additional-open-questions-raised-during-analysis)).
 
 ### 15.2 WF-02 — Home Delivery Workflow
 
@@ -516,7 +594,7 @@ flowchart LR
 |---|---|
 | Order received | A confirmed order for home delivery reaches the operations team. |
 | Order validation | Staff check that the order can be fulfilled, including payment status and delivery details. |
-| Inventory preparation | The reserved items are picked from stock. |
+| Inventory preparation | The reserved items are picked from stock at the single inventory location. |
 | Packaging | The items are packed for delivery. |
 | Delivery assignment | The order is assigned to internal delivery personnel or a third-party provider. |
 | Delivery | The order is taken to the customer. Cash is collected for cash-on-delivery orders. |
@@ -540,15 +618,17 @@ flowchart LR
 | Step | Business description |
 |---|---|
 | Order received | A confirmed order for store pickup reaches the operations team. |
-| Order validation | Staff check that the order can be fulfilled, including payment status. |
+| Order validation | Staff check that the order can be fulfilled, including payment status. A pay-at-pickup order proceeds without prior payment. |
 | Inventory preparation | The reserved items are picked and set aside at the pickup location. |
 | Ready for pickup | The order is marked as ready to collect. |
 | Customer notification | The customer is told the order is ready. |
 | Customer verification | Staff confirm that the person collecting is entitled to the order. |
-| Collection | The customer takes the order. |
+| Collection | For a pay-at-pickup order, payment is taken and recorded before the goods are handed over. The customer then takes the order. |
 | Completion | The order is completed only after collection is confirmed ([BP-14](#16-core-business-principles)). |
 
-**Open policies:** pickup locations ([TBD-05](#22-unresolved-business-decisions)); operating hours ([TBD-13](#22-unresolved-business-decisions)); verification method; how long an uncollected order is held and what happens afterwards; whether payment may be made at pickup ([OQ-06](#222-additional-open-questions-raised-during-analysis)); where pickup stock is held ([OQ-09](#222-additional-open-questions-raised-during-analysis)).
+**Changed in Version 1.1:** payment at pickup is permitted (DEC-13); stock is held at a single inventory location (DEC-05).
+
+**Open policies:** pickup locations ([TBD-05](#22-unresolved-business-decisions)), including how goods reach a pickup location that is not the inventory location; operating hours ([TBD-13](#22-unresolved-business-decisions)); the verification method, how long an uncollected order is held, and what happens afterwards ([OQ-19](#222-additional-open-questions-raised-during-analysis)).
 
 ### 15.4 WF-04 — Procurement Workflow
 
@@ -570,7 +650,9 @@ flowchart LR
 | Quantity and quality verification | Received goods are checked against what was ordered. |
 | Inventory update | Accepted goods are added to stock, with a stock movement record ([BP-12](#16-core-business-principles)). |
 
-**Open policies:** purchase order approval levels; handling of short, excess, or damaged deliveries; supplier payment terms and their recording. Procurement is proposed for Release 2; see [Section 17.3](#173-observations-requiring-business-validation) regarding how stock enters the system in Release 1.
+**Open policies:** purchase order approval levels; handling of short, excess, or damaged deliveries; supplier payment terms and their recording.
+
+**Changed in Version 1.1:** basic goods receiving is part of Release 1 (DEC-23). At launch, staff record received goods and verify their quantity and condition without needing a purchase order in the platform. Supplier selection and purchase orders within the platform remain proposed for Release 2.
 
 ### 15.5 WF-05 — Return and Refund Workflow
 
@@ -593,9 +675,35 @@ flowchart LR
 | Refund processing | Where a refund is due, it is processed and recorded. |
 | Inventory adjustment | Stock records are updated. Returned or damaged products do not automatically become available for sale ([BP-13](#16-core-business-principles)). |
 
+**Changed in Version 1.1:** basic refund management is part of Release 1 (DEC-19). The full return process remains proposed for Release 2.
+
 **Open policies:** the return and refund policy itself ([TBD-09](#22-unresolved-business-decisions)), including eligibility, time limits, refund method, refund currency, and who bears return delivery cost.
 
-### 15.6 How the Workflows Relate
+### 15.6 WF-06 — Order Cancellation Workflow
+
+*Added in Version 1.1. Basic order cancellation is part of Release 1 (DEC-18).*
+
+```mermaid
+flowchart LR
+    A[Cancellation requested<br/>or required] --> B[Eligibility check]
+    B --> C[Cancellation confirmed<br/>by authorized staff]
+    C --> D[Stock reservation released]
+    D --> E[Refund where payment<br/>was received]
+    E --> F[Customer notified]
+```
+
+| Step | Business description |
+|---|---|
+| Cancellation requested or required | The customer asks to cancel, or the business must cancel, for example because an item proves unavailable or a payment is not completed. |
+| Eligibility check | Staff check that the order can still be cancelled at its current stage. |
+| Cancellation confirmed | Authorized staff confirm the cancellation and record the reason. |
+| Stock reservation released | Stock held for the order becomes available again ([BP-05](#16-core-business-principles)). |
+| Refund where payment was received | Where the customer has already paid, a refund is raised and recorded. |
+| Customer notified | The customer is told that the order has been cancelled and, where applicable, refunded. |
+
+**Open policies:** up to which stage an order may be cancelled, and by whom; whether customers may cancel for themselves; refund method and timing ([TBD-09](#22-unresolved-business-decisions)); how long an unpaid order is held before it expires ([OQ-17](#222-additional-open-questions-raised-during-analysis)).
+
+### 15.7 How the Workflows Relate
 
 ```mermaid
 flowchart TB
@@ -606,6 +714,9 @@ flowchart TB
     WF3 --> DONE
     DONE -.->|Where the customer requests it| WF5[WF-05 Return and Refund]
     WF5 -.->|Inventory adjustment| WF4
+    WF1 -.->|Where the order is cancelled| WF6[WF-06 Order Cancellation]
+    WF2 -.->|Where the order is cancelled| WF6
+    WF3 -.->|Where the order is cancelled| WF6
 ```
 
 ---
@@ -647,6 +758,7 @@ The principles below are **Confirmed** as high-level principles for the platform
 | BP-09 | Payment processing must prevent duplicate transactions. | A customer must not be charged more than once for the same order. |
 | BP-10 | Financial calculations must use precise decimal values. | Rounding errors in money are unacceptable in commercial and accounting records. |
 | BP-11 | Monetary amounts must include their associated currency. | With USD and KHR in use, an amount without a currency is ambiguous. |
+| BP-17 | Product prices are set in USD. KHR prices are derived from USD prices using a controlled exchange rate. *(Added in Version 1.1 from DEC-08 and DEC-09.)* | One base price per product avoids conflicting prices, and a controlled rate keeps KHR amounts consistent for every customer. |
 
 ### 16.5 Security and Accountability
 
@@ -670,7 +782,7 @@ flowchart LR
 
 ## 17. Preliminary Release Strategy
 
-> **Status: Proposed — subject to business validation.** The release contents below are as provided by the business. Release dates are not set ([TBD-17](#22-unresolved-business-decisions)).
+> **Status: Proposed — subject to business validation, except where marked Confirmed.** The Release 1 inclusions in [Section 17.4](#174-release-1-inclusions-approved-in-version-11) were approved in Version 1.1 and are Confirmed. The remaining release contents are as provided by the business. Release dates are not set ([TBD-17](#22-unresolved-business-decisions)).
 
 **Governing condition (Confirmed):** essential operational requirements must not be postponed if they are necessary for a safe commercial launch. Where this condition conflicts with the release list below, the condition takes precedence.
 
@@ -686,8 +798,8 @@ flowchart LR
 
 | Release | Theme | Capabilities stated |
 |---|---|---|
-| **Release 1** | Commercial Launch | Customer authentication; product catalog; product search and filtering; shopping cart; checkout; online payment and cash on delivery; inventory management; order management; delivery and pickup; essential administration functionality. |
-| **Release 2** | Business Operations | Supplier management; procurement; goods receiving; returns and refunds; promotions; customer support; advanced business reporting. |
+| **Release 1** | Commercial Launch | Customer authentication; product catalog; product search and filtering; shopping cart; checkout, as a guest or a registered customer; online payment, cash on delivery, and payment at pickup; inventory management at a single location; order management; delivery and pickup; essential administration functionality; Khmer and English storefront; prices in USD and KHR. **Added in Version 1.1 (DEC-18 to DEC-25):** basic order cancellation; basic refund management; staff roles and permissions; administrative audit logs; inventory movement tracking; basic goods receiving; order-related customer notifications; basic customer support processes. |
+| **Release 2** | Business Operations | Supplier management; procurement; goods receiving against purchase orders; the full returns and refunds process; promotions; extended customer support; advanced business reporting. *The basic forms of goods receiving, refund management, and customer support moved to Release 1 in Version 1.1.* |
 | **Release 3** | Business Growth | AI-powered product recommendations; customer loyalty programs; marketing automation; advanced analytics; multiple warehouses; international expansion; native mobile applications. |
 
 ### 17.3 Observations Requiring Business Validation
@@ -704,6 +816,36 @@ Applying the governing condition to the release list raises the following points
 | 6 | **Customer support is in Release 2.** | Customers will need help from the first order. A basic way for staff to look up customers and orders is proposed for Release 1; the support channels are open ([TBD-12](#22-unresolved-business-decisions)). |
 | 7 | **Several storefront capabilities are not placed in any release.** | Wishlist, ratings and reviews, address management, order history, order tracking, and profile management need a release. Suggested placements are in [Section 14.1](#141-customer-storefront-capabilities). |
 | 8 | **Multiple warehouses are in Release 3, while in-store pickup is in Release 1.** | If orders can be collected from more than one location, the business must know which stock is at which location from launch. See [OQ-09](#222-additional-open-questions-raised-during-analysis). |
+
+**Resolution in Version 1.1**
+
+| # | Outcome |
+|---|---|
+| 1 | **Resolved.** Basic order cancellation (DEC-18) and basic refund management (DEC-19) are in Release 1. The full returns process stays in Release 2. |
+| 2 | **Resolved.** Staff roles and permissions (DEC-20) and administrative audit logs (DEC-21) are in Release 1. |
+| 3 | **Resolved.** Inventory movement tracking is in Release 1 (DEC-22). |
+| 4 | **Resolved.** Basic goods receiving is in Release 1 (DEC-23). |
+| 5 | **Resolved.** Order-related customer notifications are in Release 1 (DEC-24). Channels remain open ([OQ-18](#222-additional-open-questions-raised-during-analysis)). |
+| 6 | **Resolved.** Basic customer support processes are in Release 1 (DEC-25). Channels remain open ([TBD-12](#22-unresolved-business-decisions)). |
+| 7 | **Open.** Wishlist and ratings and reviews are still not placed in a release. The other capabilities carry proposed placements in [Section 14.1](#141-customer-storefront-capabilities) and BA-002. |
+| 8 | **Resolved for launch.** Stock is held at a single location at launch (DEC-05). If pickup is offered at a place other than the inventory location, how goods reach it is part of [TBD-05](#22-unresolved-business-decisions). |
+
+### 17.4 Release 1 Inclusions Approved in Version 1.1
+
+The project owner has approved the following capabilities as part of the commercial launch scope. They are **Confirmed**.
+
+| ID | Approved Release 1 inclusion | Related capability |
+|---|---|---|
+| DEC-18 | Basic order cancellation | CAP-A-20 |
+| DEC-19 | Basic refund management | CAP-A-10 |
+| DEC-20 | Staff roles and permissions | CAP-A-16, CAP-A-17 |
+| DEC-21 | Administrative audit logs | CAP-A-19 |
+| DEC-22 | Inventory movement tracking | CAP-A-05 |
+| DEC-23 | Basic goods receiving | CAP-A-08 |
+| DEC-24 | Order-related customer notifications | CAP-S-15 |
+| DEC-25 | Basic customer support processes | CAP-A-22 |
+
+Advanced procurement, loyalty programs, AI-powered recommendations, and other growth features remain in later releases. What "basic" means for each inclusion is defined at business level in BA-002.
 
 ---
 
@@ -752,7 +894,7 @@ The criteria below are **Proposed**. They define what success means in qualitati
 | ID | Success criterion | Related objective | Indicators to measure (targets TBD) |
 |---|---|---|---|
 | SC-01 | Customers can complete purchases online end to end. | OBJ-01 | Orders placed; checkout completion; order completion. |
-| SC-02 | Customers can use each supported currency, payment method, and fulfillment method. | OBJ-02 | Orders by currency, payment method, and fulfillment method. |
+| SC-02 | Customers can use each supported language, currency, checkout type, payment method, and fulfillment method. | OBJ-02 | Orders by language, currency, guest or registered checkout, payment method, and fulfillment method. |
 | SC-03 | The business does not sell stock it does not have. | OBJ-03 | Orders cancelled for lack of stock; differences between recorded and physical stock. |
 | SC-04 | Every stock change can be explained. | OBJ-03 | Stock changes without a corresponding movement record. |
 | SC-05 | Payment records are complete and correct. | OBJ-04 | Unreconciled payments; duplicate charges; cash-on-delivery collection discrepancies. |
@@ -773,13 +915,17 @@ These have been taken as true in preparing this document. They are **not confirm
 | ID | Assumption | If false |
 |---|---|---|
 | ASM-01 | The business is, or will be, legally able to trade online in Cambodia and accept payments in USD and KHR. | Scope, payment, and launch plans must be reviewed. |
-| ASM-02 | The business has, or will have, at least one physical location to serve in-store pickup. | In-store pickup cannot be offered at launch. |
+| ASM-02 | The existing business has at least one physical store that can serve in-store pickup. *(Reworded in Version 1.1 following DEC-01.)* | In-store pickup cannot be offered at launch. |
 | ASM-03 | The business will have staff to perform the roles in [Section 9](#9-business-stakeholders), though one person may hold several roles. | Workflows and access design must be simplified or adjusted. |
 | ASM-04 | A payment provider that supports verified online payments in Cambodia in the required currencies can be engaged. | Online payment in Release 1 is at risk. |
 | ASM-05 | Customers will use the storefront mainly through web browsers on phones and computers, so a responsive web application is sufficient for launch. | Native mobile applications may need to be brought forward. |
 | ASM-06 | Every sellable item can be identified by a unique SKU. | Catalog and inventory design must be reviewed. |
 | ASM-07 | Business decisions marked TBD will be made by the Business Owner or a delegate in time to avoid delaying dependent work. | Requirements and design work will be delayed or need rework. |
-| ASM-08 | The platform is new, with no existing system or data to migrate. | Migration and integration work must be added to scope. See [OQ-01](#222-additional-open-questions-raised-during-analysis). |
+| ASM-08 | **Superseded in Version 1.1.** The original assumption, that the platform is new with no existing system or data to migrate, no longer holds because the business is an existing retailer (DEC-01). Replaced by ASM-09. | — |
+| ASM-09 | Migration of existing or historical data is not assumed. Existing product, stock, and customer data will be assessed first, and the business will decide what is brought into the platform. | Migration effort and launch timing must be reviewed once the data is known. See [OQ-01](#222-additional-open-questions-raised-during-analysis). |
+| ASM-10 | The physical store will continue to sell over the counter outside the platform, and those sales may draw on the same stock that the platform sells online. | If store stock and online stock are fully separate, RSK-15 is reduced and [OQ-14](#222-additional-open-questions-raised-during-analysis) is simpler to decide. |
+| ASM-11 | The single inventory location can supply both home delivery orders and in-store pickup orders. | Order preparation for pickup or delivery must be reconsidered. See [TBD-05](#22-unresolved-business-decisions). |
+| ASM-12 | The business can provide customer-facing product information in both Khmer and English for the products it will sell online. | Launch content will be incomplete in one language (RSK-17). |
 
 ### 20.2 Constraints
 
@@ -789,12 +935,18 @@ These have been taken as true in preparing this document. They are **not confirm
 | CON-02 | The platform sells physical products. | Confirmed |
 | CON-03 | The initial market is Cambodia. | Confirmed |
 | CON-04 | USD and KHR must both be supported. | Confirmed |
-| CON-05 | Online payment and cash on delivery must both be supported. | Confirmed |
+| CON-05 | Online payment and cash on delivery must both be supported for home delivery. Online payment and payment at pickup must both be supported for in-store pickup. *(Refined in Version 1.1.)* | Confirmed (DEC-12, DEC-13) |
 | CON-06 | Home delivery and in-store pickup must both be supported. | Confirmed |
 | CON-07 | The project must follow a staged SDLC. Work must not proceed to the next phase without review and approval. | Confirmed |
 | CON-08 | Essential operational requirements must not be postponed if they are necessary for a safe commercial launch. | Confirmed |
 | CON-09 | The platform must comply with the laws and regulations that apply to the business in Cambodia, including those on tax, invoicing, consumer protection, and personal data. The specific obligations have not been identified. | Confirmed in principle; specifics TBD ([TBD-10](#22-unresolved-business-decisions), [OQ-10](#222-additional-open-questions-raised-during-analysis)) |
 | CON-10 | Budget, timeline, and team size are not defined. | TBD ([TBD-16](#22-unresolved-business-decisions), [TBD-17](#22-unresolved-business-decisions)) |
+| CON-11 | Stock is held and managed at a single inventory location at launch. | Confirmed (DEC-05) |
+| CON-12 | The Customer Storefront must be available in Khmer and English. | Confirmed (DEC-06) |
+| CON-13 | Prices are set in USD. KHR prices are converted from USD. | Confirmed (DEC-08, DEC-09) |
+| CON-14 | Customers must be able to check out as guests and as registered customers. | Confirmed (DEC-10) |
+| CON-15 | Point of Sale functionality is outside the initial platform scope. Within the physical store, the platform covers online orders and pickup only. | Confirmed (DEC-14, DEC-15) |
+| CON-16 | The commercial launch must include the capabilities registered as DEC-18 to DEC-25. | Confirmed |
 
 ---
 
@@ -809,15 +961,23 @@ These are preliminary business risks identified from the confirmed context and t
 | RSK-03 | **Payment errors.** Payments are unverified, duplicated, or wrongly recorded. | Financial loss, customer disputes, and accounting errors. | Apply [BP-08](#16-core-business-principles) to [BP-11](#16-core-business-principles); select a suitable provider early. |
 | RSK-04 | **Payment provider dependency.** A suitable provider is not identified, or onboarding takes longer than planned. | Online payment is unavailable at launch. | Begin provider evaluation early; keep the design independent of any single provider. |
 | RSK-05 | **Cash on delivery losses.** Customers refuse orders on delivery, or collected cash is not fully accounted for. | Wasted delivery cost, stock tied up, and cash discrepancies. | Define cash-on-delivery policies and reconciliation ([OQ-08](#222-additional-open-questions-raised-during-analysis)). |
-| RSK-06 | **Currency handling errors.** The USD/KHR policy is unclear or inconsistently applied. | Incorrect prices, payments, refunds, and reports. | Decide the exchange rate and rounding policy ([TBD-11](#22-unresolved-business-decisions)) before pricing and payment requirements are written. |
+| RSK-06 | **Currency handling errors.** USD prices are converted to KHR incorrectly or inconsistently, or the rate and rounding policy is unclear. | Incorrect prices, payments, refunds, and reports. | The base currency is decided (DEC-08, DEC-09). Decide the rate source, update frequency, and rounding ([TBD-11](#22-unresolved-business-decisions)) before pricing and payment are designed. |
 | RSK-07 | **Delivery performance.** Delivery partners or internal capacity do not meet customer expectations. | Late or failed deliveries and complaints. | Decide the delivery model ([TBD-07](#22-unresolved-business-decisions)); define service expectations. |
 | RSK-08 | **Regulatory non-compliance.** Tax, invoicing, consumer protection, or data protection obligations are missed. | Penalties, forced changes, and reputational damage. | Obtain qualified legal and tax advice for Cambodia early ([TBD-10](#22-unresolved-business-decisions), [OQ-10](#222-additional-open-questions-raised-during-analysis)). |
-| RSK-09 | **Unsafe launch scope.** Capabilities needed for safe trading are deferred to a later release. | The business trades without adequate controls. | Review the observations in [Section 17.3](#173-observations-requiring-business-validation) and define launch readiness criteria. |
+| RSK-09 | **Unsafe launch scope.** Capabilities needed for safe trading are deferred to a later release. | The business trades without adequate controls. | Reduced in Version 1.1: eight launch controls were added to Release 1 (DEC-18 to DEC-25). Launch readiness criteria are still to be defined and approved. |
 | RSK-10 | **Scope growth.** Release 1 expands beyond what is needed to launch. | Delayed launch and higher cost. | Control scope through approved requirements and change management. |
 | RSK-11 | **Security and privacy incidents.** Customer data, staff accounts, or payment information is compromised. | Harm to customers, financial loss, and loss of trust. | Apply [BP-15](#16-core-business-principles) and [BP-16](#16-core-business-principles); treat security as a requirement from the start. |
-| RSK-12 | **Operational readiness.** Staff, processes, and stock records are not ready when the platform is. | The platform launches but operations cannot support it. | Plan staffing, training, and initial stock recording alongside development. |
+| RSK-12 | **Operational readiness.** Staff, processes, and stock records are not ready when the platform is. As an existing business, staff must also change how they work today. | The platform launches but operations cannot support it. | Plan staffing, training, process transition, and initial stock recording alongside development. |
 | RSK-13 | **Unknown volumes.** Customer and order volumes are not estimated. | The platform or operations are sized incorrectly. | Obtain volume estimates ([TBD-14](#22-unresolved-business-decisions), [TBD-15](#22-unresolved-business-decisions)) before architecture and capacity decisions. |
 | RSK-14 | **Unconfirmed technical direction is treated as final.** Work proceeds as if the proposed stack were approved. | Rework if architecture review reaches a different conclusion. | Keep [Section 18](#18-preliminary-technical-direction) as Proposed until formal architecture decisions are recorded. |
+| RSK-15 | **Stock discrepancy with the physical store.** *(Added in Version 1.1.)* The store sells over the counter outside the platform, and POS is out of scope, so store sales may not be reflected in the stock offered online. | Overselling, cancelled orders, refunds, and loss of customer trust from the first day of trading. | **Launch-critical.** The business must approve an approach before launch ([OQ-14](#222-additional-open-questions-raised-during-analysis)). The options are assessed in BA-002. No approach has been selected. |
+| RSK-16 | **Incorrect opening stock.** *(Added in Version 1.1.)* The quantities first entered into the platform do not match what the business physically holds. | Every later availability figure is wrong, and errors are hard to trace back. | Count and validate stock, and have the opening quantities approved, before launch. |
+| RSK-17 | **Incomplete product information.** *(Added in Version 1.1.)* Products lack prices, images, descriptions, or content in one of the two languages. | Products cannot be published, or are published in a misleading or incomplete state. | Assess existing product data early; agree the minimum information a product needs before it is published. |
+| RSK-18 | **Duplicate or inconsistent SKUs.** *(Added in Version 1.1.)* Existing product identifiers are missing, duplicated, or used inconsistently. | Stock and sales are recorded against the wrong item. | Assess existing identifiers and agree a SKU standard before product data is loaded. |
+| RSK-19 | **Uncollected pickup orders.** *(Added in Version 1.1.)* Customers do not collect, especially where payment is due only at pickup. | Stock stays reserved and unsold; staff time is wasted. | Decide the holding period and what happens afterwards ([OQ-19](#222-additional-open-questions-raised-during-analysis)). |
+| RSK-20 | **Guest checkout misuse and exposure.** *(Added in Version 1.1.)* Guest orders are placed with false details, or a guest's order information is seen by someone else. | Wasted fulfillment effort, refused deliveries, and breach of customer privacy. | Decide how guests are verified ([OQ-15](#222-additional-open-questions-raised-during-analysis)); limit what an order lookup reveals. |
+| RSK-21 | **Data migration failure.** *(Added in Version 1.1.)* Existing data, if migrated, is loaded incompletely or incorrectly. | Wrong products, prices, stock, or customer records at launch. | Do not assume migration. Assess the data first, then validate and reconcile anything that is loaded ([OQ-01](#222-additional-open-questions-raised-during-analysis)). |
+| RSK-22 | **Inadequate return and refund procedures.** *(Added in Version 1.1.)* The business launches without an approved policy or a consistent way to handle requests. | Inconsistent treatment of customers, disputes, and uncontrolled refunds. | Approve and publish the policy before launch ([TBD-09](#22-unresolved-business-decisions)). Basic refund management is in Release 1 (DEC-19). |
 
 ---
 
@@ -825,13 +985,13 @@ These are preliminary business risks identified from the confirmed context and t
 
 ### 22.1 Decisions To Be Determined
 
-All items below are **TBD**. No answer has been assumed for any of them. Owners and target dates are also to be assigned.
+Items below are **TBD** unless marked otherwise. No answer has been assumed for any open item. Owners and target dates are also to be assigned. Two items were partly resolved in Version 1.1 and are marked.
 
 | ID | Decision | Status | What it affects |
 |---|---|---|---|
 | TBD-01 | Official business name | TBD | Legal documents, invoices, branding, customer communications. |
 | TBD-02 | Official platform name | TBD | Branding, web address, customer communications. |
-| TBD-03 | Product categories | TBD | Catalog structure, product attributes and variants, search and filtering, delivery and return rules. |
+| TBD-03 | Product categories | **Partly resolved.** General products across multiple categories is confirmed (DEC-03). The specific categories and their structure remain TBD. | Catalog structure, product attributes and variants, search and filtering, delivery and return rules. |
 | TBD-04 | Physical store locations | TBD | Pickup, stock locations, delivery origin. |
 | TBD-05 | Pickup locations | TBD | Store Pickup workflow, checkout options, stock allocation. |
 | TBD-06 | Payment gateway provider | TBD | Online payment methods, verification, refunds, fees, currencies. |
@@ -839,7 +999,7 @@ All items below are **TBD**. No answer has been assumed for any of them. Owners 
 | TBD-08 | Delivery pricing | TBD | Checkout totals, promotions, customer expectations. |
 | TBD-09 | Return and refund policies | TBD | Return and Refund workflow, customer terms, inventory and finance handling. |
 | TBD-10 | Tax and invoicing requirements | TBD | Pricing display, order totals, invoices, financial reporting. |
-| TBD-11 | USD/KHR exchange rate policy | TBD | Pricing, payment, refunds, reporting, rounding. |
+| TBD-11 | USD/KHR exchange rate policy | **Partly resolved.** USD is the base pricing currency and KHR prices are converted from USD (DEC-08, DEC-09). The rate source, update frequency, and rounding remain TBD. | Pricing, payment, refunds, reporting, rounding. |
 | TBD-12 | Customer support channels | TBD | Support capability, staffing, storefront contact options. |
 | TBD-13 | Business operating hours | TBD | Pickup availability, delivery scheduling, support availability. |
 | TBD-14 | Expected customer volume | TBD | Capacity planning, operational staffing, success targets. |
@@ -849,32 +1009,39 @@ All items below are **TBD**. No answer has been assumed for any of them. Owners 
 
 ### 22.2 Additional Open Questions Raised During Analysis
 
-These questions were not in the original list of unresolved decisions. They were identified while preparing this document and are raised for the business to consider. No answers are assumed.
+These questions were not in the original list of unresolved decisions. They were identified during analysis and are raised for the business to consider. No answers are assumed. Questions resolved in Version 1.1 are kept and marked for traceability.
 
-| ID | Question | Why it matters |
-|---|---|---|
-| OQ-01 | Is this a new business or an existing retailer, and are there existing systems, product data, customer data, or stock records to migrate or integrate? | Determines whether migration and integration are in scope. |
-| OQ-02 | Which languages must the storefront and customer communications support? | Affects content, design, and effort for both applications. |
-| OQ-03 | Which areas of Cambodia will home delivery cover at launch? | Affects delivery providers, pricing, and address handling. |
-| OQ-04 | Will the physical stores also sell over the counter, and if so, will those sales use this platform or a separate system? | In-store sales draw on the same stock. If they are recorded elsewhere, overselling becomes harder to prevent. |
-| OQ-05 | Must customers register before buying, or is guest checkout to be allowed? | Affects checkout, order tracking, and customer records. |
-| OQ-06 | For in-store pickup, may the customer pay when collecting? | "Cash on delivery" may or may not extend to payment at pickup. |
-| OQ-07 | How will delivery personnel record assignments, delivery confirmation, and cash collected? | Determines whether a delivery-facing interface is needed. |
-| OQ-08 | What happens when a delivery fails or a cash-on-delivery order is refused, and how is collected cash handed over and reconciled? | Affects stock release, cost recovery, and financial control. |
-| OQ-09 | Will stock be held in one location or several at launch, and can pickup orders be collected from more than one location? | Multi-location stock is listed for Release 3, but several pickup locations may require it sooner. |
-| OQ-10 | Which legal and regulatory obligations apply, including business licensing, consumer protection, and personal data protection? | Must be known before launch; requires qualified advice. |
-| OQ-11 | In which currency are products priced: one base currency converted to the other, or separate prices in each? | Fundamental to pricing and closely linked to TBD-11. |
-| OQ-12 | Who is the decision-maker and approver for business documents and release decisions? | Needed to move this and later documents from Draft to Approved. |
+| ID | Question | Why it matters | Status (Version 1.1) |
+|---|---|---|---|
+| OQ-01 | Is this a new business or an existing retailer, and are there existing systems, product data, customer data, or stock records to migrate or integrate? | Determines whether migration and integration are in scope. | **Partly resolved.** The business is an existing retailer (DEC-01). Its existing systems, data, and records, and whether any are migrated or integrated, remain open. |
+| OQ-02 | Which languages must the storefront and customer communications support? | Affects content, design, and effort for both applications. | **Resolved.** Khmer and English (DEC-06). The Administration Dashboard language is carried forward as OQ-13. |
+| OQ-03 | Which areas of Cambodia will home delivery cover at launch? | Affects delivery providers, pricing, and address handling. | Open |
+| OQ-04 | Will the physical stores also sell over the counter, and if so, will those sales use this platform or a separate system? | In-store sales draw on the same stock. If they are recorded elsewhere, overselling becomes harder to prevent. | **Resolved.** Over-the-counter sales and POS are outside the initial platform scope (DEC-14, DEC-15). The resulting stock question is carried forward as OQ-14. |
+| OQ-05 | Must customers register before buying, or is guest checkout to be allowed? | Affects checkout, order tracking, and customer records. | **Resolved.** Guest and registered checkout (DEC-10). Guest order verification is carried forward as OQ-15. |
+| OQ-06 | For in-store pickup, may the customer pay when collecting? | "Cash on delivery" may or may not extend to payment at pickup. | **Resolved.** Pickup orders may be paid online or at pickup (DEC-13). |
+| OQ-07 | How will delivery personnel record assignments, delivery confirmation, and cash collected? | Determines whether a delivery-facing interface is needed. | Open |
+| OQ-08 | What happens when a delivery fails or a cash-on-delivery order is refused, and how is collected cash handed over and reconciled? | Affects stock release, cost recovery, and financial control. | Open |
+| OQ-09 | Will stock be held in one location or several at launch, and can pickup orders be collected from more than one location? | Multi-location stock is listed for Release 3, but several pickup locations may require it sooner. | **Resolved.** A single inventory location at launch (DEC-05). The pickup locations themselves remain TBD-05. |
+| OQ-10 | Which legal and regulatory obligations apply, including business licensing, consumer protection, and personal data protection? | Must be known before launch; requires qualified advice. | Open |
+| OQ-11 | In which currency are products priced: one base currency converted to the other, or separate prices in each? | Fundamental to pricing and closely linked to TBD-11. | **Resolved.** Priced in USD, with KHR converted from USD (DEC-08, DEC-09). |
+| OQ-12 | Who is the decision-maker and approver for business documents and release decisions? | Needed to move this and later documents from Draft to Approved. | Open |
+| OQ-13 | Which language or languages must the Administration Dashboard support? *(Added in Version 1.1.)* | Affects staff usability, training, and effort. | Open |
+| OQ-14 | How will stock sold over the counter in the physical store be kept in step with the stock the platform offers online? *(Added in Version 1.1.)* | POS is outside the platform, but store sales may reduce the same stock. Without an approved approach the platform will oversell (RSK-15). | Open — **launch-critical** |
+| OQ-15 | How does a guest prove entitlement to view or act on an order? *(Added in Version 1.1.)* | Guests have no account. Order information must not be exposed to others (RSK-20). | Open |
+| OQ-16 | In which currency or currencies are online payments settled to the business, and which currencies will the payment gateway accept? *(Added in Version 1.1.)* | Affects what customers are charged, reconciliation, and refunds. Depends on TBD-06. | Open |
+| OQ-17 | How long does an unpaid or unconfirmed order hold reserved stock before it expires? *(Added in Version 1.1.)* | Too short loses sales; too long locks stock. | Open |
+| OQ-18 | Through which channels are customers notified, and by which providers? *(Added in Version 1.1.)* | Order notifications are in Release 1 (DEC-24). The channel determines what contact details must be collected. | Open |
+| OQ-19 | How is a customer verified at pickup, how long is an uncollected order held, and what happens to it afterwards? *(Added in Version 1.1.)* | Affects stock release, pay-at-pickup risk, and store procedure (RSK-19). | Open |
 
 ### 22.3 Decision Priority
 
-The grouping below is a **Proposed** order for resolving decisions, based on how much later work each one blocks. It is not a schedule.
+The grouping below is a **Proposed** order for resolving the decisions that remain open, based on how much later work each one blocks. It is not a schedule. Resolved items are no longer listed. BA-002 classifies the open decisions in finer detail.
 
 | Priority | Decisions | Reason |
 |---|---|---|
-| **1 — Needed before detailed requirements** | TBD-03, TBD-04, TBD-05, TBD-11, OQ-01, OQ-04, OQ-09, OQ-11, OQ-12 | These shape the catalog, inventory, and pricing foundations. |
-| **2 — Needed before design and architecture** | TBD-06, TBD-07, TBD-08, TBD-09, TBD-10, TBD-14, TBD-15, TBD-16, OQ-02, OQ-03, OQ-05, OQ-06, OQ-07, OQ-08, OQ-10 | These determine external providers, policies, compliance, and scale. |
-| **3 — Needed before launch** | TBD-01, TBD-02, TBD-12, TBD-13, TBD-17 | These are required to go live but block less of the earlier work. |
+| **Launch-critical** | OQ-14, TBD-06, TBD-10, OQ-10, OQ-12 | A safe commercial launch is not possible without them, and they shape core design. They should be decided first. |
+| **1 — Needed before implementation** | TBD-03, TBD-04, TBD-05, TBD-07, TBD-08, TBD-09, TBD-11, TBD-14, TBD-15, TBD-16, OQ-01, OQ-03, OQ-07, OQ-13, OQ-15, OQ-16, OQ-17, OQ-18, OQ-19 | These determine the catalog, pricing, providers, policies, data, and scale that the affected areas are built around. |
+| **2 — Needed before commercial launch** | TBD-01, TBD-02, TBD-12, TBD-13, TBD-17, OQ-08 | These are required to go live but block less of the earlier work. |
 
 ---
 
@@ -888,7 +1055,8 @@ The following are **possibilities**, not commitments. They are recorded so that 
 | Customer loyalty programs | Reward repeat customers. | Release 3 (preliminary) |
 | Marketing automation | Automate customer communications and campaigns. | Release 3 (preliminary) |
 | Advanced analytics | Deeper insight into sales, customers, and operations. | Release 3 (preliminary) |
-| Multiple warehouses | Hold and fulfill stock from several locations. | Release 3 (preliminary); see [OQ-09](#222-additional-open-questions-raised-during-analysis) |
+| Multiple warehouses | Hold and fulfill stock from several locations. | Release 3 (preliminary). Launch uses a single location (DEC-05) |
+| Point of Sale, or integration with in-store sales | Record over-the-counter sales in the platform, or connect them to it, so that store and online stock stay in step automatically. | Outside the initial scope (DEC-15). One possible answer to [OQ-14](#222-additional-open-questions-raised-during-analysis) |
 | International expansion | Sell to markets beyond Cambodia. | Release 3 (preliminary) |
 | Native mobile applications | Dedicated applications for mobile devices. | Release 3 (preliminary) |
 | Integration with third-party delivery providers | Automated booking and tracking of deliveries. | Under consideration ([TBD-07](#22-unresolved-business-decisions)) |
@@ -898,20 +1066,20 @@ The following are **possibilities**, not commitments. They are recorded so that 
 
 ## 24. Conclusion
 
-This document establishes the business foundation for a commercial, single-vendor e-commerce platform serving Cambodia. It confirms the business model, the two applications, the supported currencies, payment methods, and fulfillment methods, the intended capabilities, and sixteen core business principles that later work must respect.
+This document establishes the business foundation for a commercial, single-vendor e-commerce platform that adds an online sales channel to an existing retail business in Cambodia. It confirms the business model, the two applications, the storefront languages, the pricing and currency approach, the checkout model, the payment and fulfillment methods, the launch scope, the intended capabilities, and seventeen core business principles that later work must respect.
 
 It also proposes objectives, workflows, a release strategy, a technical direction, and success criteria. These remain proposals until the business approves them.
 
-The most important finding is the number of foundational business decisions that remain open. Product categories, store and pickup locations, the currency policy, and the questions about existing systems and stock locations should be resolved first, because detailed requirements depend on them.
+Version 1.1 settles the decisions that most constrained requirements work. Two findings now matter most. First, POS is outside the platform while the store may still sell the same stock, so the business must approve how store sales and online availability are kept in step before launch ([OQ-14](#222-additional-open-questions-raised-during-analysis)). Second, how the business operates today has not been documented, so the size of the transition, including any data migration, is not yet known ([OQ-01](#222-additional-open-questions-raised-during-analysis)).
 
 **Requested actions**
 
 1. Review this document and approve it or request changes.
 2. Confirm or amend the Proposed items: vision, objectives, workflows, release strategy, technical direction, and success criteria.
-3. Decide on the observations in [Section 17.3](#173-observations-requiring-business-validation).
+3. Decide how stock sold in the physical store will be kept in step with the platform ([OQ-14](#222-additional-open-questions-raised-during-analysis)).
 4. Assign owners and target dates to the decisions in [Section 22](#22-unresolved-business-decisions).
 
-**Next step.** Once this document is approved, the next planned document is the Business Requirements document (`docs/01-business-analysis/BUSINESS_REQUIREMENTS.md`). It has not been started and should not begin until this document has been reviewed.
+**Related and next documents.** The Business Requirements Document (BA-002, `docs/01-business-analysis/BUSINESS_REQUIREMENTS.md`) has been drafted against this version. The next planned document is the stakeholder analysis (`docs/01-business-analysis/STAKEHOLDERS.md`). It has not been started.
 
 ---
 
@@ -920,3 +1088,4 @@ The most important finding is the number of foundational business decisions that
 | Version | Date | Author | Status | Description |
 |---|---|---|---|---|
 | 1.0 | 2026-12-06 | Business Analysis | Draft — Pending Review | Initial draft of the Business Overview. |
+| 1.1 | 2026-12-06 | Business Analysis | Revised — Pending Final Review | Recorded the approved business decisions DEC-01 to DEC-17 (Section 3.1) and the approved Release 1 inclusions DEC-18 to DEC-25 (Section 17.4). Updated the business background to an existing retail business; storefront languages; USD base pricing with converted KHR; guest and registered checkout; single inventory location; payment options for delivery and pickup; exclusion of POS; and the commercial launch scope. Added CAP-S-17 to CAP-S-20, CAP-A-20 to CAP-A-22, WF-06, BP-17, ASM-09 to ASM-12, CON-11 to CON-16, RSK-15 to RSK-22, and OQ-13 to OQ-19. Marked OQ-02, OQ-04, OQ-05, OQ-06, OQ-09, and OQ-11 as resolved; OQ-01, TBD-03, and TBD-11 as partly resolved; and ASM-08 as superseded. Revised OBJ-02, SC-02, ASM-02, CON-05, RSK-06, RSK-09, RSK-12, WF-01 to WF-05, and the decision priority. No identifier was removed or renumbered. |
