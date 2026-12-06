@@ -7,18 +7,18 @@
 | Document ID | BA-001 |
 | Document Title | Business Overview |
 | Document Type | Business Overview |
-| Version | 1.1 |
-| Status | Revised — Pending Final Review |
+| Version | 1.2 |
+| Status | Consolidated Planning Baseline — Pending Formal Business Approval |
 | Project Type | Commercial E-commerce Platform |
 | Business Model | Single-Vendor Retail |
 | Initial Market | Cambodia |
 | Date Prepared | 2026-12-06 (Version 1.0) |
-| Date Revised | 2026-12-06 (Version 1.1) |
+| Date Revised | 2026-12-06 (Version 1.1); 2026-12-06 (Version 1.2) |
 | Prepared By | Business Analysis |
-| Reviewers / Approvers | TBD — to be named by the Business Owner |
+| Reviewers / Approvers | The project owner proposes; the Business Owner approves (SEL-01). No formal approval has been given. |
 | File Location | `docs/01-business-analysis/BUSINESS_OVERVIEW.md` |
-| Child Document | BA-002 Business Requirements Document — `docs/01-business-analysis/BUSINESS_REQUIREMENTS.md` |
-| Next Planned Document | `docs/01-business-analysis/STAKEHOLDERS.md` (not yet started) |
+| Child Documents | BA-002 Business Requirements (Version 1.1); BA-003 Stakeholder Analysis (Version 1.1); BA-004 User Personas (Version 1.1); BA-005 Business Rules (Version 1.1). All in `docs/01-business-analysis/`. |
+| Next Planned Document | `docs/02-requirements/SRS.md` (not yet started) |
 
 ### 1.1 Purpose of This Document
 
@@ -37,8 +37,11 @@ Every significant statement is given one of four labels. A statement's label det
 | **Assumption** | Something taken as true so that work can proceed, without confirmation. | Must be validated. If it proves false, dependent work must be reviewed. |
 | **TBD** | An open decision with no answer yet. | Must not be answered by guesswork. Dependent work is blocked or kept flexible. |
 | **Resolved** | A previously open item that has since been decided. The entry is kept for traceability and cites the decision that resolved it. | Rely on the cited decision. |
+| **Selected** | A policy chosen by the project owner at a decision checkpoint. It is pending formal approval by the Business Owner. *(Added in Version 1.2.)* | May be used as the planning baseline for requirements work. It is not a formally approved policy, and a selection marked conditional must not be treated as settled. |
 
 **Version 1.1.** This version records the business decisions approved by the project owner after Version 1.0. They are registered with `DEC-` identifiers in [Section 3.1](#31-approved-business-decisions-version-11) and [Section 17.4](#174-release-1-inclusions-approved-in-version-11) and are **Confirmed**. No identifier from Version 1.0 has been removed or renumbered. Items that no longer apply are kept and marked as resolved or superseded. New items continue the existing numbering. Changes are summarized in [Section 25](#25-document-revision-history).
+
+**Version 1.2.** This version consolidates the policies the project owner selected at three decision checkpoints held after the business analysis documents were drafted. They are registered with `SEL-` identifiers in [Section 3.2](#32-policies-selected-at-checkpoints-a-b-and-c-version-12) and are **Selected**, not Confirmed: under the selected governance model the project owner proposes and the Business Owner approves (SEL-01), and no formal approval has been given. Decisions DEC-01 to DEC-25 keep their Confirmed label as established business context. No identifier from an earlier version has been renumbered or reused.
 
 ### 1.3 Reference Identifiers
 
@@ -47,6 +50,7 @@ Items in this document carry stable identifiers so that later documents can cite
 | Prefix | Item | Section |
 |---|---|---|
 | `DEC-` | Approved business decision | [3.1](#31-approved-business-decisions-version-11), [17.4](#174-release-1-inclusions-approved-in-version-11) |
+| `SEL-` | Policy selected by the project owner, pending formal approval | [3.2](#32-policies-selected-at-checkpoints-a-b-and-c-version-12) |
 | `OBJ-` | Business objective | [6](#6-business-objectives) |
 | `STK-` | Stakeholder | [9](#9-business-stakeholders) |
 | `CAP-S-` | Customer Storefront capability | [14](#14-core-business-capabilities) |
@@ -98,7 +102,7 @@ An **existing retail business** intends to build and operate a production-grade 
 
 The initial market is **Cambodia**. The storefront will be offered in **Khmer and English**. Prices are set in **USD**, and **KHR** prices are converted from USD. Customers may buy as **guests or registered customers**. Orders are fulfilled by **home delivery or in-store pickup**. Delivery orders are paid **online or in cash on delivery**; pickup orders are paid **online or at pickup**. Stock is held at a **single inventory location** at launch.
 
-Within the physical store, the platform covers online orders and pickup only. **Point of Sale (POS) is outside the initial scope.** Because the store may still sell the same stock over the counter, keeping store sales and online availability in step is a launch-critical open decision ([OQ-14](#222-additional-open-questions-raised-during-analysis)).
+Within the physical store, the platform covers online orders and pickup only. **Point of Sale (POS) is outside the initial scope.** The store continues to sell over the counter from its own records. To keep those sales from consuming stock offered online, the project owner has selected a **separate online stock allocation** within the single inventory location (SEL-04, [Section 16.7](#167-inventory-allocation-model-version-12)). This answers the question that Version 1.1 recorded as launch-critical ([OQ-14](#222-additional-open-questions-raised-during-analysis)).
 
 The platform consists of two applications:
 
@@ -107,9 +111,11 @@ The platform consists of two applications:
 
 The platform is to be delivered through a controlled Software Development Life Cycle in staged releases. A three-release strategy is proposed: commercial launch, business operations, and business growth. A technology stack is also proposed. Neither is final.
 
-Version 1.1 resolves several decisions that were open in Version 1.0 and adds eight operational controls to the commercial launch scope ([Section 17.4](#174-release-1-inclusions-approved-in-version-11)). Decisions still open include the business and platform names, the specific product categories, store and pickup locations, the payment gateway, delivery providers and pricing, return and refund policy, tax and invoicing requirements, and the exchange rate source, update frequency, and rounding. How the business operates today has not yet been documented. Open items are listed in [Section 22](#22-unresolved-business-decisions).
+Version 1.1 resolved several decisions that were open in Version 1.0 and added eight operational controls to the commercial launch scope ([Section 17.4](#174-release-1-inclusions-approved-in-version-11)).
 
-This document does not authorize implementation. It is a revised version pending final review.
+Version 1.2 records 42 selections made by the project owner at Checkpoints A, B, and C ([Section 3.2](#32-policies-selected-at-checkpoints-a-b-and-c-version-12)). They cover decision authority, staffing, the inventory model, delivery and pickup, catalog, cancellation and returns, customer accounts and support, localization, accessibility, and commercial readiness. Three subjects were deliberately left open: delivery pricing, the return eligibility period, and tax and invoicing. Detailed payment and currency policies were postponed at the project owner's request (SEL-42). The business and platform names, the exact product categories, the store and pickup address, operating hours, legal obligations, staff assignments, expected volumes, budget, and launch date also remain open. The status of every open decision is kept in one register in BA-002 ([Section 22.4](#224-authoritative-decision-register)).
+
+This document does not authorize implementation. It is a consolidated planning baseline. It has not been formally approved by the Business Owner.
 
 ---
 
@@ -132,8 +138,8 @@ The following background is not available and has not been assumed. It is needed
 - The official name of the business ([TBD-01](#22-unresolved-business-decisions)).
 - The specific product categories. It is confirmed that the business sells general products across multiple categories ([DEC-03](#31-approved-business-decisions-version-11)); the category list has not been provided ([TBD-03](#22-unresolved-business-decisions)).
 - Where the business physically operates ([TBD-04](#22-unresolved-business-decisions), [TBD-05](#22-unresolved-business-decisions)).
-- How the business operates today: its existing systems, records, data, and processes for products, stock, sales, payments, suppliers, and customers ([OQ-01](#222-additional-open-questions-raised-during-analysis)). Nothing about current operations has been assumed. The information to be collected is set out in BA-002.
-- How stock sold over the counter in the physical store will be kept in step with the platform ([OQ-14](#222-additional-open-questions-raised-during-analysis)).
+- How the business operates today, beyond what the project owner has stated. Stock is managed with paper or manual records (SEL-03); no point-of-sale system, spreadsheet, or electronic stock record is assumed. The verified product catalog and the opening stock will be brought into the platform, and historical records only if the business finds it needs them (SEL-39). The rest of current operations remains to be documented ([OQ-01](#222-additional-open-questions-raised-during-analysis)).
+- How much of each product is allocated to online sale at opening, and who approves a transfer between the store's stock and the online allocation. The approach itself is selected (SEL-04); the quantities and the authority are not (BA-002 UBD-61).
 
 ### 3.1 Approved Business Decisions (Version 1.1)
 
@@ -160,6 +166,70 @@ The project owner has approved the decisions below. They are **Confirmed**.
 | DEC-17 | Marketplace functionality | Not supported | Reaffirms CON-01. |
 
 Decisions DEC-18 to DEC-25, which add capabilities to the commercial launch scope, are registered in [Section 17.4](#174-release-1-inclusions-approved-in-version-11).
+
+### 3.2 Policies Selected at Checkpoints A, B, and C (Version 1.2)
+
+The project owner selected the policies below at three decision checkpoints. Each is **Selected**: it is the planning baseline, and it is pending formal approval by the Business Owner. The wording in the "Selected policy" column is the project owner's. Where a subject was left open at a checkpoint, the row says so.
+
+| ID | Checkpoint | Decision | Selected policy | Status | Effect on this document |
+|---|---|---|---|---|---|
+| SEL-01 | A | Decision-making authority | Project owner proposes; business owner approves | Selected | Answers OQ-12. See [Section 3.3](#33-decision-authority-version-12). |
+| SEL-02 | A | Staff organization | One employee may hold multiple business roles | Selected | Establishes ASM-03 as policy. A role is not a headcount. |
+| SEL-03 | A | Existing inventory management | Paper or manual records | Selected | Partly answers OQ-01. No electronic stock system is assumed. |
+| SEL-04 | A | Inventory synchronization | Separate online inventory allocation | Selected | Answers OQ-14. Supersedes ASM-10. Adds CON-17. [Section 16.7](#167-inventory-allocation-model-version-12). |
+| SEL-05 | A | Opening inventory | Physical stock count and verified initial import | Selected | Partly answers OQ-01. Response to RSK-16. |
+| SEL-06 | A | SKU strategy | Every sellable product or variant has a unique SKU | Selected | Establishes ASM-06 as policy. Applies BP-02. |
+| SEL-07 | A | Inventory reservation | Reserve when an order is placed | Selected | Applies BP-04. Consistent with WF-01. |
+| SEL-08 | A | Unpaid online reservation duration | 15 minutes, subject to payment provider compatibility | Selected — conditional | Partly answers OQ-17. Not applied automatically to accepted cash-on-delivery or pay-at-pickup orders. |
+| SEL-09 | A | Inventory deduction | Delivery dispatch or confirmed pickup collection | Selected | New. [Section 16.7](#167-inventory-allocation-model-version-12). |
+| SEL-10 | A | Sensitive operations | Separate approval and execution, with business owner oversight | Selected | Applies BP-15. See [Section 3.3](#33-decision-authority-version-12). |
+| SEL-11 | B | Delivery operating model | Own delivery staff and third-party providers | Selected | Partly answers TBD-07. No provider is selected. |
+| SEL-12 | B | Initial delivery coverage | Phnom Penh, expand later | Selected | Partly answers OQ-03. Adds CON-18. Detailed boundaries remain open. |
+| SEL-13 | B | Delivery pricing | Undecided | Undecided | TBD-08 stays open. An undefined charge is not free delivery. |
+| SEL-14 | B | Delivery assignment | Manual assignment by authorized staff | Selected | WF-02. |
+| SEL-15 | B | Delivery confirmation | Authorized staff confirmation | Selected | Partly answers OQ-07. WF-02. |
+| SEL-16 | B | Pickup verification | Unique pickup code with staff verification | Selected | Partly answers OQ-19. WF-03. |
+| SEL-17 | B | Pickup collection deadline | No fixed deadline; manual review | Selected | Partly answers OQ-19. |
+| SEL-18 | B | Uncollected pickup orders | Notify customer, then authorized staff review | Selected | Partly answers OQ-19. See RSK-19 and RSK-24. |
+| SEL-19 | B | Failed delivery | Staff review, reschedule or cancel, inspect returned goods | Selected | Partly answers OQ-08. Financial consequences are deferred with the payment policies. |
+| SEL-20 | B | Fulfillment estimates | Configurable estimated time or date shown before order confirmation | Selected | New. An estimate is not a guarantee. |
+| SEL-21 | C | Product categories | Multiple configurable categories; exact categories decided later | Selected | TBD-03 stays partly resolved. |
+| SEL-22 | C | Product reviews | Registered customers with verified purchases only | Selected | CAP-S-14. The release in which reviews are delivered remains open. |
+| SEL-23 | C | Out-of-stock visibility | Keep visible with out-of-stock indicator | Selected | New. |
+| SEL-24 | C | Bilingual content ownership | Authorized catalog administrator maintains Khmer and English content | Selected | Response to RSK-17. Does not settle who owns the storefront experience as a whole. |
+| SEL-25 | C | Customer cancellation eligibility | Requests before dispatch or pickup collection; staff review | Selected | WF-06. |
+| SEL-26 | C | Return management | Basic return requests, inspection and tracking in Release 1 | Selected | WF-05. [Section 17.5](#175-release-1-inclusions-selected-in-version-12). |
+| SEL-27 | C | Return eligibility period | Undecided; requires business policy | Undecided | TBD-09 stays open. |
+| SEL-28 | C | Returned inventory | Inspect and classify before restoring sellable stock | Selected | Applies BP-13. |
+| SEL-29 | C | Guest order verification | Order reference and verified contact through a secure mechanism | Selected | Answers OQ-15 as a policy. The mechanism is a design matter. |
+| SEL-30 | C | Registration | Email and password | Selected | CAP-S-01. |
+| SEL-31 | C | Customer support | Contact form and configurable business contact channels | Selected | Answers TBD-12 as a policy. The contact details themselves are still to be provided. |
+| SEL-32 | C | Notifications | In-app for registered users and configurable external notifications for all customers | Selected | Partly answers OQ-18. No external channel or provider is selected. |
+| SEL-33 | C | Default storefront language | Khmer, with English language switching | Selected | CAP-S-19. |
+| SEL-34 | C | Administration Dashboard | English initially; localization-ready | Selected | Answers OQ-13. |
+| SEL-35 | C | Responsive design | Mobile-first storefront; responsive administration dashboard | Selected | Sections 12 and 13. Consistent with ASM-05. |
+| SEL-36 | C | Accessibility | WCAG 2.2 AA as design and testing target | Selected | A target. Not a statement of compliance. |
+| SEL-37 | C | Cart persistence | Preserve across interrupted sessions without guaranteeing stock or prices | Selected | CAP-S-06. |
+| SEL-38 | C | Tax and invoicing | Deferred until business and regulatory requirements are verified | Deferred | TBD-10 stays open. |
+| SEL-39 | C | Existing data migration | Verified product catalog and opening inventory; historical data only if required | Selected | Partly answers OQ-01. Refines ASM-09. |
+| SEL-40 | C | Customer policy publication | Publish delivery, cancellation, return and privacy policies before launch | Selected | Adds CON-19. Response to RSK-22. |
+| SEL-41 | C | Commercial launch approval | Business owner approves after acceptance testing and operational readiness review | Selected | Adds CON-20. |
+| SEL-42 | — | Detailed payment and currency policies | Postponed at the project owner's request | Deferred | TBD-06, TBD-11, and OQ-16 stay open. Adds CON-21. |
+
+**What the selections do not change.** The confirmed context of Version 1.1 stands: an existing single-vendor retail business; general physical products in several categories; stock the business owns or controls; Cambodia; USD base pricing with KHR converted from USD; Khmer and English; guest and registered checkout; a single inventory location; home delivery and in-store pickup; online payment, cash on delivery, and payment at pickup; two separate applications; no marketplace, no third-party sellers, and no POS.
+
+**What was postponed (SEL-42).** The payment gateway, provider eligibility, the online payment instruments offered, transaction and settlement currency, the exchange rate source and update policy, rounding, refund currency and refund execution, payment retry, late-payment handling, and settlement and reconciliation procedures. The payment methods of DEC-12 and DEC-13 and the financial principles BP-08 to BP-11 and BP-17 are unaffected. Requirements work may proceed on the modules that do not depend on these. Commercial launch may not (CON-21).
+
+### 3.3 Decision Authority (Version 1.2)
+
+**Selected (SEL-01).** The project owner proposes business decisions and the Business Owner (STK-01) approves them.
+
+- The selections in Section 3.2 are proposals by the project owner under this model. They are the planning baseline.
+- Formal approval by the Business Owner has not been recorded for this document or for any of BA-002 to BA-005.
+- Whether the project owner and the Business Owner are the same person has not been stated. The two are treated as distinct responsibilities.
+- Commercial launch is approved by the Business Owner after acceptance testing and an operational readiness review (SEL-41).
+
+**Sensitive operations (SEL-10).** Approval and execution of a sensitive operation are separate, with oversight by the Business Owner. One employee may hold several roles (SEL-02), so the separation applies to people, not to roles: a person does not approve their own request merely because they hold two roles. Where there are too few staff to separate a step, the Business Owner's oversight is the control, under an arrangement the Business Owner approves. No monetary approval threshold has been set. Which operations are sensitive, and who approves each, is developed in BA-003 and BA-005.
 
 ---
 
@@ -245,12 +315,12 @@ The objectives below are **Proposed**. They are derived from the confirmed busin
 
 | Aspect | Status |
 |---|---|
-| Specific product categories and their structure | TBD ([TBD-03](#22-unresolved-business-decisions)). General products across multiple categories is confirmed (DEC-03). |
+| Specific product categories and their structure | TBD ([TBD-03](#22-unresolved-business-decisions)). Categories are to be configurable; the exact categories are decided later (SEL-21). |
 | Exchange rate source, update frequency, and rounding | TBD ([TBD-11](#22-unresolved-business-decisions)) |
-| How store sales and online stock are kept in step | TBD — launch-critical ([OQ-14](#222-additional-open-questions-raised-during-analysis)) |
+| How store sales and online stock are kept in step | **Selected in Version 1.2:** a separate online stock allocation (SEL-04). Initial allocation quantities and transfer authority are open. |
 | Payment gateway provider | TBD ([TBD-06](#22-unresolved-business-decisions)) |
-| Delivery by internal personnel, third-party providers, or both | TBD ([TBD-07](#22-unresolved-business-decisions)) — both are under consideration |
-| Delivery pricing | TBD ([TBD-08](#22-unresolved-business-decisions)) |
+| Delivery by internal personnel, third-party providers, or both | **Selected in Version 1.2:** both (SEL-11). The specific providers are TBD ([TBD-07](#22-unresolved-business-decisions)). |
+| Delivery pricing | TBD ([TBD-08](#22-unresolved-business-decisions)). Left undecided at Checkpoint B (SEL-13). |
 | Pricing, margin, and revenue expectations | Not provided. Not assumed. |
 
 ### 7.3 Business Model Overview
@@ -304,7 +374,7 @@ The roles below are **preliminary business responsibilities**. They are not a pe
 | STK-04 | Order Manager | Internal | Administration Dashboard |
 | STK-05 | Accountant | Internal | Administration Dashboard |
 | STK-06 | Customer Support Representative | Internal | Administration Dashboard |
-| STK-07 | Delivery Personnel | Internal or external (TBD) | TBD — see [OQ-07](#222-additional-open-questions-raised-during-analysis) |
+| STK-07 | Delivery Personnel | Internal and external (SEL-11) | None required by the selected policies — see [OQ-07](#222-additional-open-questions-raised-during-analysis) |
 | STK-08 | Supplier | External | None planned — see note below |
 | STK-09 | Customer | External | Customer Storefront |
 
@@ -327,6 +397,8 @@ The roles below are **preliminary business responsibilities**. They are not a pe
 **Note on customers (Version 1.1).** A customer may buy as a registered customer or as a guest (DEC-10). Both are covered by STK-09.
 
 **Note on store staff (Version 1.1).** In-store pickup is handled by staff at the store. Which of the roles above they hold, and how staff who serve walk-in customers relate to the platform, is to be confirmed in the stakeholder analysis.
+
+**Note on staffing and content (Version 1.2).** One employee may hold several of these roles (SEL-02); the list is not a headcount, and no staffing level is assumed. Khmer and English catalog content is maintained by an authorized catalog administrator (SEL-24), a responsibility held within the Administrator role unless the business assigns it elsewhere. Home delivery is carried out by the business's own delivery staff and by third-party providers (SEL-11), so Delivery Personnel are both internal and external. BA-003 holds the full stakeholder register.
 
 ### 9.3 Stakeholder Involvement by Workflow
 
@@ -395,6 +467,18 @@ The following are within the overall scope of the platform. Scope here describes
 - Staff management, role-based access control, system settings, and audit logs.
 - Business analytics and reporting.
 
+**Added to the scope statement in Version 1.2 (Selected):**
+
+- A separate online stock allocation within the single inventory location, with controlled transfers between the store's stock and the online allocation (SEL-04).
+- Verified opening stock, established by physical count (SEL-05).
+- Return requests, return inspection, classification of returned stock, and return tracking (SEL-26, SEL-28).
+- Pickup verification by a unique pickup code (SEL-16).
+- Estimated delivery and pickup readiness times shown before the order is confirmed (SEL-20).
+- Published delivery, cancellation, return, and privacy policies (SEL-40).
+- A contact form and configurable business contact channels (SEL-31).
+- A mobile-first storefront and a responsive Administration Dashboard (SEL-35), designed and tested against WCAG 2.2 AA as a target (SEL-36).
+- A shopping cart that survives an interrupted session (SEL-37).
+
 ### 11.2 Out of Scope
 
 | Item | Basis |
@@ -412,33 +496,33 @@ The following are within the overall scope of the platform. Scope here describes
 | Item | Dependency |
 |---|---|
 | Use of the platform for in-store, over-the-counter sales (point of sale) | **Resolved in Version 1.1.** Excluded from the initial scope (DEC-14, DEC-15). See Section 11.2. |
-| How stock sold in the physical store is kept in step with the platform | Launch-critical and undecided. See [OQ-14](#222-additional-open-questions-raised-during-analysis). |
-| Migration of existing product, stock, customer, or historical data | Depends on what data exists and whether the business wants it migrated. Not assumed. See [OQ-01](#222-additional-open-questions-raised-during-analysis). |
-| An application or interface for delivery personnel | Depends on the delivery model. See [OQ-07](#222-additional-open-questions-raised-during-analysis). |
+| How stock sold in the physical store is kept in step with the platform | **Selected in Version 1.2.** A separate online stock allocation (SEL-04). The store's over-the-counter sales stay outside the platform. See Section 16.7. |
+| Migration of existing product, stock, customer, or historical data | **Partly selected in Version 1.2.** The verified product catalog and the opening stock are brought in; historical data only if the business finds it is required (SEL-39). Whether it is required is open ([OQ-01](#222-additional-open-questions-raised-during-analysis)). |
+| An application or interface for delivery personnel | Not assumed. Deliveries are assigned manually and confirmed by authorized staff (SEL-14, SEL-15), so a dedicated delivery application is not required by the selected policies. See [OQ-07](#222-additional-open-questions-raised-during-analysis). |
 | Integration with accounting or other business systems | Depends on existing systems and tax requirements. See [OQ-01](#222-additional-open-questions-raised-during-analysis), [TBD-10](#22-unresolved-business-decisions). |
 
 ### 11.4 Out of Scope for This Phase
 
-This phase produces this document only. No application code, database schema, API, authentication, infrastructure, or user interface design is produced.
+The business analysis phase produces business documents only. No application code, database schema, API, authentication, infrastructure, or user interface design is produced.
 
 ---
 
 ## 12. Customer Storefront Overview
 
-The Customer Storefront is the public face of the business. It is a responsive web application intended to work on phones, tablets, and desktop computers.
+The Customer Storefront is the public face of the business. It is a responsive web application intended to work on phones, tablets, and desktop computers. It is designed for phones first (SEL-35), and WCAG 2.2 AA is its design and testing target (SEL-36). The target is an aim to be tested against; no claim of compliance is made.
 
 Its purpose is to let a customer complete a purchase with confidence, from finding a product to receiving it.
 
 | Area | What the customer can do |
 |---|---|
-| **Language and currency** | Use the storefront in Khmer or English, and see prices in USD and KHR. |
-| **Account** | Register, sign in, and manage a personal profile and saved addresses. An account is optional: customers may also buy as guests. |
+| **Language and currency** | Use the storefront in Khmer or English, and see prices in USD and KHR. A first-time visitor sees Khmer and can switch to English (SEL-33). |
+| **Account** | Register with an email address and password (SEL-30), sign in, recover access, and manage a personal profile and saved addresses. An account is optional: customers may also buy as guests. |
 | **Discovery** | Browse products by category, search, and filter results. |
-| **Product information** | View product details and choose between variants. |
-| **Selection** | Add products to a shopping cart or save them to a wishlist. |
+| **Product information** | View product details and choose between variants. A product that is out of stock stays visible and is marked as out of stock (SEL-23). |
+| **Selection** | Add products to a shopping cart or save them to a wishlist. The cart is kept across an interrupted session; it does not hold stock or fix prices (SEL-37). |
 | **Purchase** | Check out as a guest or a registered customer, choose delivery or pickup, and choose a payment method available for that choice. |
-| **After purchase** | Registered customers view their order history. Guests look up an individual order through a secure check. All customers track order progress and receive order notifications. |
-| **Feedback** | Rate and review products. |
+| **After purchase** | Registered customers view their order history. Guests look up an individual order with the order reference and a verified contact detail (SEL-29). All customers track order progress and receive order notifications. Customers can ask to cancel before dispatch or collection (SEL-25), ask to return a product (SEL-26), and reach the business through a contact form and its published contact channels (SEL-31). |
+| **Feedback** | Rate and review products. Reviews are limited to registered customers with a verified purchase (SEL-22). |
 
 The storefront displays prices and availability but does not decide them. The business's servers are the authoritative source for both ([BP-01](#16-core-business-principles)).
 
@@ -448,7 +532,7 @@ The individual capabilities are listed in [Section 14.1](#141-customer-storefron
 
 ## 13. Administration Dashboard Overview
 
-The Administration Dashboard is the internal workspace for staff. It is a secure web application available only to authorized staff, and what each person can see and do depends on their role.
+The Administration Dashboard is the internal workspace for staff. It is a secure web application available only to authorized staff, and what each person can see and do depends on their role. It is in English initially and is built so that it can be localized later (SEL-34). It is responsive (SEL-35), and WCAG 2.2 AA is its design and testing target (SEL-36).
 
 Its purpose is to let the business run its operations accurately and accountably.
 
@@ -456,11 +540,11 @@ Its purpose is to let the business run its operations accurately and accountably
 |---|---|
 | **Oversight** | View a business overview dashboard, analytics, and reports. |
 | **Catalog** | Manage products, categories, variants, and SKUs. |
-| **Inventory** | Manage stock levels and review stock movements. |
+| **Inventory** | Manage the online stock allocation, record transfers between the store's stock and the online allocation, and review stock movements. |
 | **Procurement** | Manage suppliers, purchase orders, and goods receiving. |
 | **Sales operations** | Manage orders, payments, and refunds. |
-| **Fulfillment** | Manage home delivery and store pickup. |
-| **Customers** | Manage customer records and support customer enquiries. |
+| **Fulfillment** | Manage home delivery and store pickup, including manual delivery assignment, delivery confirmation, pickup code verification, and review of uncollected and failed orders. |
+| **Customers** | Manage customer records, support customer enquiries, and handle cancellation and return requests. |
 | **Commercial** | Manage promotions and discounts. |
 | **Administration** | Manage staff, roles and access, system settings, and audit logs. |
 
@@ -475,6 +559,7 @@ The capability lists below are **Confirmed** as the intended high-level capabili
 - **R1 / R2 / R3 — Stated** means the capability is named in the preliminary release strategy provided by the business.
 - **Proposed** means the capability was not explicitly placed in a release and a placement is suggested here for approval.
 - **R1 — Confirmed** means the capability was approved for the commercial launch scope in Version 1.1. The approving decision is cited.
+- **R1 — Selected** means the capability was selected for the commercial launch scope by the project owner in Version 1.2 and is pending formal approval. The selection is cited.
 
 Descriptions are high level. Detailed requirements will be defined in the Business Requirements document.
 
@@ -482,12 +567,12 @@ Descriptions are high level. Detailed requirements will be defined in the Busine
 
 | ID | Capability | Description | Release |
 |---|---|---|---|
-| CAP-S-01 | Customer registration and authentication | Customers create an account and sign in securely. | R1 — Stated |
+| CAP-S-01 | Customer registration and authentication | Customers create an account with an email address and password and sign in securely. | R1 — Stated; method selected (SEL-30) |
 | CAP-S-02 | Product browsing | Customers view the product catalog. | R1 — Stated |
 | CAP-S-03 | Product search and filtering | Customers find products by search terms and filters. | R1 — Stated |
 | CAP-S-04 | Product categories | Products are organized into categories for navigation. | R1 — Stated (part of catalog) |
 | CAP-S-05 | Product details and variants | Customers view product information and select a variant. | R1 — Stated (part of catalog) |
-| CAP-S-06 | Shopping cart | Customers collect products before purchase. | R1 — Stated |
+| CAP-S-06 | Shopping cart | Customers collect products before purchase. The cart is kept across an interrupted session. | R1 — Stated; persistence selected (SEL-37) |
 | CAP-S-07 | Wishlist | Customers save products for later. | Proposed — release TBD |
 | CAP-S-08 | Checkout | Customers confirm an order, as a guest or a registered customer. | R1 — Stated |
 | CAP-S-09 | Address management | Customers save and manage delivery addresses. | Proposed R1 — needed for home delivery |
@@ -495,13 +580,17 @@ Descriptions are high level. Detailed requirements will be defined in the Busine
 | CAP-S-11 | Delivery or pickup selection | Customers choose home delivery or in-store pickup. | R1 — Stated |
 | CAP-S-12 | Order history | Customers view their past orders. | Proposed R1 |
 | CAP-S-13 | Order tracking | Customers follow the progress of an order. | Proposed R1 |
-| CAP-S-14 | Product ratings and reviews | Customers rate and review products. | Proposed — release TBD |
+| CAP-S-14 | Product ratings and reviews | Registered customers with a verified purchase rate and review products. | Proposed — release TBD. Eligibility selected (SEL-22) |
 | CAP-S-15 | Customer notifications | Customers are informed of important order events. | R1 — Confirmed for order-related notifications (DEC-24) |
 | CAP-S-16 | Customer profile management | Customers maintain their personal details. | Proposed R1 |
 | CAP-S-17 | Guest checkout | Customers buy without creating an account. *(Added in Version 1.1.)* | R1 — Confirmed (DEC-10) |
-| CAP-S-18 | Guest order lookup | Guests check the progress of their own order through a secure check. *(Added in Version 1.1.)* | Proposed R1 — follows from DEC-10 |
-| CAP-S-19 | Language selection | Customers use the storefront in Khmer or English. *(Added in Version 1.1.)* | R1 — Confirmed (DEC-06) |
+| CAP-S-18 | Guest order lookup | Guests check the progress of their own order through a secure check. *(Added in Version 1.1.)* | Proposed R1 — follows from DEC-10; verification policy selected (SEL-29) |
+| CAP-S-19 | Language selection | Customers use the storefront in Khmer or English. *(Added in Version 1.1.)* | R1 — Confirmed (DEC-06); Khmer default selected (SEL-33) |
 | CAP-S-20 | Dual-currency price display | Customers see prices in USD and in KHR converted from USD. *(Added in Version 1.1.)* | R1 — Confirmed (DEC-07 to DEC-09) |
+| CAP-S-21 | Fulfillment estimates | Customers see an estimated delivery or pickup readiness time before confirming an order. *(Added in Version 1.2.)* | R1 — Selected (SEL-20) |
+| CAP-S-22 | Published customer policies | Customers can read the delivery, cancellation, return, and privacy policies. *(Added in Version 1.2.)* | R1 — Selected (SEL-40) |
+| CAP-S-23 | Cancellation and return requests | Customers ask to cancel an order before dispatch or collection, and ask to return a product. *(Added in Version 1.2.)* | R1 — Selected (SEL-25, SEL-26) |
+| CAP-S-24 | Customer contact and support requests | Customers reach the business through a contact form and its published contact channels. *(Added in Version 1.2.)* | R1 — Selected (SEL-31) |
 
 ### 14.2 Administration Dashboard Capabilities
 
@@ -510,15 +599,15 @@ Descriptions are high level. Detailed requirements will be defined in the Busine
 | CAP-A-01 | Business overview dashboard | A summary view of current business activity. | Proposed R1 (essential form) |
 | CAP-A-02 | Product and category management | Staff create and maintain products and categories. | R1 — Stated |
 | CAP-A-03 | Product variant and SKU management | Staff maintain variants and their unique SKUs. | R1 — Stated (part of catalog) |
-| CAP-A-04 | Inventory management | Staff view and manage stock levels. | R1 — Stated |
+| CAP-A-04 | Inventory management | Staff view and manage stock levels in the online allocation. | R1 — Stated |
 | CAP-A-05 | Stock movement tracking | Every stock change is recorded and reviewable. | R1 — Confirmed (DEC-22) |
 | CAP-A-06 | Supplier management | Staff maintain supplier records. | R2 — Stated |
 | CAP-A-07 | Purchase order management | Staff raise and track purchase orders. | R2 — Stated |
 | CAP-A-08 | Goods receiving | Staff record and verify received goods. | Basic goods receiving: R1 — Confirmed (DEC-23). Receiving against purchase orders: R2 — Stated |
 | CAP-A-09 | Order management | Staff review and progress customer orders. | R1 — Stated |
-| CAP-A-10 | Payment and refund management | Staff view, verify, and reconcile payments and process refunds. | Payments: R1 — Stated. Basic refund management: R1 — Confirmed (DEC-19). Full returns and refunds process: R2 — Stated |
-| CAP-A-11 | Delivery management | Staff assign and track deliveries. | R1 — Stated |
-| CAP-A-12 | Store pickup management | Staff manage pickup readiness and collection. | R1 — Stated |
+| CAP-A-10 | Payment and refund management | Staff view, verify, and reconcile payments and process refunds. | Payments: R1 — Stated. Basic refund management: R1 — Confirmed (DEC-19). Detailed refund mechanisms: deferred (SEL-42) |
+| CAP-A-11 | Delivery management | Authorized staff assign deliveries manually to the business's own delivery staff or a third-party provider, and confirm delivery. | R1 — Stated; method selected (SEL-11, SEL-14, SEL-15) |
+| CAP-A-12 | Store pickup management | Staff manage pickup readiness, verify the pickup code, and confirm collection. | R1 — Stated; verification selected (SEL-16) |
 | CAP-A-13 | Customer management | Staff view and manage customer records. | Proposed R1 (essential form) |
 | CAP-A-14 | Promotions and discounts | Staff create and manage promotional offers. | R2 — Stated |
 | CAP-A-15 | Business analytics and reporting | Staff view reports on business performance. | Essential reporting: Proposed R1. Advanced reporting: R2 — Stated |
@@ -529,6 +618,9 @@ Descriptions are high level. Detailed requirements will be defined in the Busine
 | CAP-A-20 | Order cancellation | Authorized staff cancel orders and release their reserved stock. *(Added in Version 1.1.)* | R1 — Confirmed for basic cancellation (DEC-18) |
 | CAP-A-21 | Exchange rate management | Authorized staff maintain the rate used to convert USD prices to KHR. *(Added in Version 1.1.)* | Proposed R1 — follows from DEC-08, DEC-09 |
 | CAP-A-22 | Customer support handling | Staff look up customers and orders and record how enquiries are handled. *(Added in Version 1.1.)* | Basic support processes: R1 — Confirmed (DEC-25). Extended customer support: R2 — Stated |
+| CAP-A-23 | Online stock allocation and transfers | Authorized staff maintain the online allocation and record transfers between the store's stock and the online allocation, each with a reason. *(Added in Version 1.2.)* | R1 — Selected (SEL-04) |
+| CAP-A-24 | Return management | Staff record return requests, approve or reject them, inspect and classify returned goods, and track each return. *(Added in Version 1.2.)* | R1 — Selected (SEL-26, SEL-28) |
+| CAP-A-25 | Approval of sensitive operations | A sensitive operation is approved by one authorized person and executed by another, with Business Owner oversight. *(Added in Version 1.2.)* | R1 — Selected (SEL-10) |
 
 ### 14.3 Supporting Capabilities
 
@@ -540,7 +632,7 @@ These are implied by the confirmed context and are listed so they are not overlo
 | Inventory reservation | Required by [BP-03](#16-core-business-principles) to [BP-05](#16-core-business-principles). |
 | Multi-currency handling (USD and KHR) | Confirmed: prices are set in USD and KHR prices are converted from USD ([BP-17](#16-core-business-principles)). The rate source, update frequency, and rounding remain open ([TBD-11](#22-unresolved-business-decisions)). |
 | Bilingual customer-facing content (Khmer and English) | Confirmed storefront languages (DEC-06). |
-| Single inventory location | Confirmed for launch (DEC-05). |
+| Single inventory location | Confirmed for launch (DEC-05). Within it, online stock is a separate allocation (SEL-04). |
 
 ---
 
@@ -548,7 +640,7 @@ These are implied by the confirmed context and are listed so they are not overlo
 
 > **Status of these workflows: Proposed.**
 >
-> The workflows below describe the intended sequence of business activity. They are **not** finalized operational policies. Timings, responsibilities, approval levels, exceptions, and eligibility conditions are not defined here. Each workflow lists the policies it depends on that remain open. Detailed workflows and business rules will be documented in later phases.
+> The workflows below describe the intended sequence of business activity. Where the project owner has selected a policy, the workflow follows it and cites the selection; those steps are **Selected**, pending formal approval. Timings, approval levels, and eligibility conditions that have not been selected are not defined here. Each workflow lists the policies it depends on that remain open. Business rules are documented in BA-005.
 
 ### 15.1 WF-01 — Customer Purchase Workflow
 
@@ -567,16 +659,18 @@ flowchart LR
 |---|---|
 | Product discovery | The customer browses, searches, and filters to find products. |
 | Product selection | The customer views product details and chooses a variant. |
-| Shopping cart | The customer collects the items they intend to buy. |
-| Checkout | The customer checks out as a guest or a registered customer, confirms items, chooses delivery or pickup, and provides the necessary details. Prices and availability are confirmed by the business's servers. |
+| Shopping cart | The customer collects the items they intend to buy. The cart is kept if the session is interrupted. It reserves no stock and fixes no price (SEL-37). |
+| Checkout | The customer checks out as a guest or a registered customer, confirms items, chooses delivery or pickup, and provides the necessary details. Prices and availability are confirmed again by the business's servers. The customer is shown an estimated delivery or pickup readiness time (SEL-20). |
 | Payment selection | For home delivery, the customer chooses online payment or cash on delivery. For in-store pickup, the customer chooses online payment or payment at pickup. |
-| Order confirmation | The order is accepted and stock is reserved for it. An online payment counts as successful only once verified. The customer is sent an order confirmation. |
+| Order confirmation | The order is accepted and stock is reserved for it from the online allocation (SEL-07). An online payment counts as successful only once verified. The customer is sent an order confirmation. |
 | Fulfillment | The order follows the Home Delivery ([WF-02](#152-wf-02--home-delivery-workflow)) or Store Pickup ([WF-03](#153-wf-03--store-pickup-workflow)) workflow. |
 | Order completion | The customer has received or collected the order. |
 
 **Changed in Version 1.1:** guest and registered checkout (DEC-10); payment options by fulfillment method (DEC-12, DEC-13).
 
-**Open policies:** payment gateway ([TBD-06](#22-unresolved-business-decisions)); exchange rate source, update frequency, and rounding ([TBD-11](#22-unresolved-business-decisions)); delivery pricing ([TBD-08](#22-unresolved-business-decisions)); how long an unpaid order holds stock ([OQ-17](#222-additional-open-questions-raised-during-analysis)); how a guest proves entitlement to view an order ([OQ-15](#222-additional-open-questions-raised-during-analysis)).
+**Changed in Version 1.2:** cart persistence (SEL-37); fulfillment estimate (SEL-20); reservation at order placement from the online allocation (SEL-04, SEL-07). An unpaid online order holds its reservation for 15 minutes, subject to payment provider compatibility (SEL-08). That period is not applied automatically to an accepted cash-on-delivery or pay-at-pickup order.
+
+**Open policies:** payment gateway ([TBD-06](#22-unresolved-business-decisions)); exchange rate source, update frequency, and rounding ([TBD-11](#22-unresolved-business-decisions)); delivery pricing ([TBD-08](#22-unresolved-business-decisions)); whether the selected reservation period is compatible with the payment provider, and what happens to a payment that arrives after it ([OQ-17](#222-additional-open-questions-raised-during-analysis)).
 
 ### 15.2 WF-02 — Home Delivery Workflow
 
@@ -585,22 +679,28 @@ flowchart LR
     A[Order received] --> B[Order validation]
     B --> C[Inventory preparation]
     C --> D[Packaging]
-    D --> E[Delivery assignment]
-    E --> F[Delivery]
-    F --> G[Confirmation]
+    D --> E[Manual delivery<br/>assignment]
+    E --> F[Dispatch<br/>stock deducted]
+    F --> G[Delivery]
+    G --> H[Confirmation by<br/>authorized staff]
+    G -.->|Delivery fails| X[Staff review:<br/>reschedule, or cancel<br/>and inspect returned goods]
 ```
 
 | Step | Business description |
 |---|---|
 | Order received | A confirmed order for home delivery reaches the operations team. |
 | Order validation | Staff check that the order can be fulfilled, including payment status and delivery details. |
-| Inventory preparation | The reserved items are picked from stock at the single inventory location. |
+| Inventory preparation | The reserved items are picked from the online allocation at the single inventory location. |
 | Packaging | The items are packed for delivery. |
-| Delivery assignment | The order is assigned to internal delivery personnel or a third-party provider. |
+| Delivery assignment | Authorized staff assign the order manually to the business's own delivery staff or to a third-party provider (SEL-11, SEL-14). |
+| Dispatch | The order leaves the business's custody. Stock is deducted and the reservation is consumed at this point, once (SEL-09). |
 | Delivery | The order is taken to the customer. Cash is collected for cash-on-delivery orders. |
-| Confirmation | Delivery is confirmed and the order is completed. |
+| Confirmation | Authorized staff confirm the delivery (SEL-15). The order is completed when delivery is confirmed and payment has been received. |
+| Failed delivery | Staff review a delivery that does not succeed. They reschedule it, or cancel the order where it is eligible. Returned goods are inspected before any stock is restored. A redelivery of the same package does not deduct stock again (SEL-19). |
 
-**Open policies:** delivery providers ([TBD-07](#22-unresolved-business-decisions)); delivery pricing ([TBD-08](#22-unresolved-business-decisions)); delivery coverage ([OQ-03](#222-additional-open-questions-raised-during-analysis)); handling of failed deliveries and refused cash-on-delivery orders ([OQ-08](#222-additional-open-questions-raised-during-analysis)); handover and reconciliation of collected cash ([OQ-08](#222-additional-open-questions-raised-during-analysis)).
+**Changed in Version 1.2:** delivery model (SEL-11); initial coverage of Phnom Penh (SEL-12); manual assignment (SEL-14); confirmation by authorized staff (SEL-15); stock deduction at dispatch (SEL-09); failed delivery handling (SEL-19).
+
+**Open policies:** the specific delivery providers ([TBD-07](#22-unresolved-business-decisions)); delivery pricing ([TBD-08](#22-unresolved-business-decisions)); the detailed boundaries of delivery coverage ([OQ-03](#222-additional-open-questions-raised-during-analysis)); how a third-party provider's outcome reaches the staff who confirm delivery ([OQ-07](#222-additional-open-questions-raised-during-analysis)); the financial consequences of a failed or refused delivery, and the handover and reconciliation of collected cash ([OQ-08](#222-additional-open-questions-raised-during-analysis)).
 
 ### 15.3 WF-03 — Store Pickup Workflow
 
@@ -609,26 +709,30 @@ flowchart LR
     A[Order received] --> B[Order validation]
     B --> C[Inventory preparation]
     C --> D[Ready for pickup]
-    D --> E[Customer notification]
-    E --> F[Customer verification]
-    F --> G[Collection]
+    D --> E[Customer notified<br/>with pickup information]
+    E --> F[Pickup code<br/>verified by staff]
+    F --> G[Collection<br/>stock deducted]
     G --> H[Completion]
+    E -.->|Not collected| U[Customer reminded,<br/>then staff review]
 ```
 
 | Step | Business description |
 |---|---|
 | Order received | A confirmed order for store pickup reaches the operations team. |
 | Order validation | Staff check that the order can be fulfilled, including payment status. A pay-at-pickup order proceeds without prior payment. |
-| Inventory preparation | The reserved items are picked and set aside at the pickup location. |
+| Inventory preparation | The reserved items are picked from the online allocation and set aside at the pickup location, apart from goods on sale in the store. |
 | Ready for pickup | The order is marked as ready to collect. |
-| Customer notification | The customer is told the order is ready. |
-| Customer verification | Staff confirm that the person collecting is entitled to the order. |
-| Collection | For a pay-at-pickup order, payment is taken and recorded before the goods are handed over. The customer then takes the order. |
+| Customer notification | The customer is told the order is ready and receives the information needed to collect it, including a unique pickup code (SEL-16). |
+| Customer verification | The customer presents the pickup code and authorized staff verify it (SEL-16). The code is for collection only; it does not give access to the customer's private information. |
+| Collection | The commercial prerequisites are met: for a pay-at-pickup order, payment is taken and recorded before the goods are handed over. The customer then takes the order. Stock is deducted and the reservation is consumed at confirmed collection, once (SEL-09). |
 | Completion | The order is completed only after collection is confirmed ([BP-14](#16-core-business-principles)). |
+| Uncollected order | There is no fixed collection deadline (SEL-17). The customer is notified, and authorized staff then review the order and decide what to do. Stock is released only through an authorized cancellation or another approved process (SEL-18). |
 
 **Changed in Version 1.1:** payment at pickup is permitted (DEC-13); stock is held at a single inventory location (DEC-05).
 
-**Open policies:** pickup locations ([TBD-05](#22-unresolved-business-decisions)), including how goods reach a pickup location that is not the inventory location; operating hours ([TBD-13](#22-unresolved-business-decisions)); the verification method, how long an uncollected order is held, and what happens afterwards ([OQ-19](#222-additional-open-questions-raised-during-analysis)).
+**Changed in Version 1.2:** pickup code verification (SEL-16); no fixed collection deadline (SEL-17); uncollected orders are notified and then reviewed by staff (SEL-18); stock deduction at confirmed collection (SEL-09).
+
+**Open policies:** pickup locations ([TBD-05](#22-unresolved-business-decisions)), including how goods reach a pickup location that is not the inventory location; operating hours ([TBD-13](#22-unresolved-business-decisions)); payment-specific prerequisites at pickup, which follow the deferred payment policies (SEL-42).
 
 ### 15.4 WF-04 — Procurement Workflow
 
@@ -658,26 +762,28 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A[Customer request] --> B[Eligibility review]
-    B --> C[Product inspection<br/>where applicable]
-    C --> D{Approval or rejection}
-    D -->|Approved| E[Refund processing<br/>where applicable]
-    D -->|Rejected| R[Customer informed]
-    E --> F[Inventory adjustment]
+    A[Return request] --> B{Return approval<br/>or rejection}
+    B -->|Rejected| R[Customer informed]
+    B -->|Approved| C[Goods received<br/>and inspected]
+    C --> D[Returned stock classified]
+    D --> E[Refund request<br/>where one is due]
+    E --> F[Refund approval]
+    F --> G[Refund execution]
 ```
 
 | Step | Business description |
 |---|---|
-| Customer request | The customer asks to return a product or receive a refund. |
-| Eligibility review | Staff assess the request against the return and refund policy. |
-| Product inspection | Where a product is returned, its condition is inspected. |
-| Approval or rejection | The request is approved or rejected, and the customer is informed. |
-| Refund processing | Where a refund is due, it is processed and recorded. |
-| Inventory adjustment | Stock records are updated. Returned or damaged products do not automatically become available for sale ([BP-13](#16-core-business-principles)). |
+| Return request | The customer asks to return a product. The request is recorded and tracked (SEL-26). |
+| Return approval or rejection | Staff assess the request against the return policy and approve or reject it. The customer is informed. |
+| Inspection | Returned goods are received and their condition is inspected (SEL-26). They are held apart from sellable stock until then. |
+| Classification | Inspected goods are classified. Only goods classified as sellable are restored to sellable stock (SEL-28, [BP-13](#16-core-business-principles)). |
+| Refund request, approval, and execution | Where a refund is due, it is requested, approved by one authorized person, and executed by another (SEL-10). A return approval is not a refund approval. |
 
-**Changed in Version 1.1:** basic refund management is part of Release 1 (DEC-19). The full return process remains proposed for Release 2.
+**Changed in Version 1.1:** basic refund management is part of Release 1 (DEC-19).
 
-**Open policies:** the return and refund policy itself ([TBD-09](#22-unresolved-business-decisions)), including eligibility, time limits, refund method, refund currency, and who bears return delivery cost.
+**Changed in Version 1.2:** return requests, inspection, classification of returned stock, and return tracking are part of Release 1 (SEL-26, SEL-28). This supersedes the Version 1.1 statement that the full return process remained proposed for Release 2. Refund approval and execution are separate (SEL-10).
+
+**Open policies:** the return eligibility period and conditions ([TBD-09](#22-unresolved-business-decisions), SEL-27); refund method, refund currency, timing, and calculation, which are deferred with the payment policies (SEL-42); who bears return delivery cost.
 
 ### 15.6 WF-06 — Order Cancellation Workflow
 
@@ -685,23 +791,27 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A[Cancellation requested<br/>or required] --> B[Eligibility check]
-    B --> C[Cancellation confirmed<br/>by authorized staff]
-    C --> D[Stock reservation released]
-    D --> E[Refund where payment<br/>was received]
-    E --> F[Customer notified]
+    A[Cancellation requested<br/>or required] --> B[Staff review]
+    B --> C{Approval}
+    C -->|Rejected| R[Customer informed]
+    C -->|Approved| D[Cancellation executed<br/>status checked again]
+    D --> E[Stock reservation released]
+    E --> F[Refund request where<br/>payment was received]
+    F --> G[Customer notified]
 ```
 
 | Step | Business description |
 |---|---|
-| Cancellation requested or required | The customer asks to cancel, or the business must cancel, for example because an item proves unavailable or a payment is not completed. |
-| Eligibility check | Staff check that the order can still be cancelled at its current stage. |
-| Cancellation confirmed | Authorized staff confirm the cancellation and record the reason. |
+| Cancellation requested or required | The customer asks to cancel before dispatch or pickup collection (SEL-25), or the business must cancel, for example because an item proves unavailable or a payment is not completed. A request does not cancel the order. |
+| Staff review and approval | Authorized staff review the request against the order's current stage and approve or reject it. |
+| Cancellation executed | The order and fulfillment status are checked again when the cancellation is carried out, and the reason is recorded. An order that has been dispatched or collected is not cancelled this way; it follows the failed delivery or return process. |
 | Stock reservation released | Stock held for the order becomes available again ([BP-05](#16-core-business-principles)). |
-| Refund where payment was received | Where the customer has already paid, a refund is raised and recorded. |
+| Refund request where payment was received | Where the customer has already paid, a refund is requested. Its approval and execution are separate steps (SEL-10). |
 | Customer notified | The customer is told that the order has been cancelled and, where applicable, refunded. |
 
-**Open policies:** up to which stage an order may be cancelled, and by whom; whether customers may cancel for themselves; refund method and timing ([TBD-09](#22-unresolved-business-decisions)); how long an unpaid order is held before it expires ([OQ-17](#222-additional-open-questions-raised-during-analysis)).
+**Changed in Version 1.2:** customers may request cancellation before dispatch or pickup collection, and staff review every request (SEL-25).
+
+**Open policies:** refund method and timing ([TBD-09](#22-unresolved-business-decisions), SEL-42); whether the selected period after which an unpaid online order expires is compatible with the payment provider ([OQ-17](#222-additional-open-questions-raised-during-analysis)).
 
 ### 15.7 How the Workflows Relate
 
@@ -778,11 +888,42 @@ flowchart LR
 
 *The specific status values and permitted transitions are not defined in this document. They will be defined with the detailed business rules.*
 
+### 16.7 Inventory Allocation Model (Version 1.2)
+
+**Selected (SEL-04, SEL-07, SEL-09).** The store and the online channel use separate stock allocations within the single inventory location. This applies BP-03, BP-04, BP-05, BP-12, and BP-13. It introduces no second warehouse and no POS.
+
+| Quantity | Meaning |
+|---|---|
+| Physical stock | Every unit the business holds at the inventory location. |
+| Physical retail allocation | Units set aside for over-the-counter sale in the store. The platform does not sell them, and store sales are recorded outside the platform. |
+| Online allocation | Units set aside for sale through the platform. The platform's stock record covers the online allocation. |
+| Sellable online stock | Units in the online allocation that are fit for sale. It includes units reserved for orders. |
+| Reserved online stock | Sellable online units committed to placed orders that have not yet been dispatched or collected. |
+| Available online stock | Sellable online stock minus reserved online stock. It is calculated, never kept as a separate count. |
+| Damaged stock | Units in the online allocation that are not fit for sale. |
+| Returned stock awaiting inspection | Units that have come back and have not yet been inspected and classified. |
+
+Each unit is counted once. A unit in the online allocation is sellable, damaged, or awaiting inspection, and never two of these. Reserved stock is part of sellable stock, not an addition to it.
+
+**Illustration.** The quantities are examples, not targets.
+
+| Event | Sellable online | Reserved online | Available online |
+|---|---|---|---|
+| Starting position | 30 | 5 | 25 |
+| The reservation is cancelled instead | 30 | 0 | 30 |
+| The five reserved units are dispatched or collected instead | 25 | 0 | 25 |
+
+Dispatch or collection reduces sellable stock and consumes the reservation in one step, so available stock is unchanged. Stock is never deducted twice for one order, and a consumed reservation is never released.
+
+**Movement between allocations.** Units move between the store's stock and the online allocation only by a transfer that an authorized person records with a reason. A store sale must not take units that are reserved for an online order. The quantities first allocated to online sale, and who approves a transfer, have not been decided, and no quantity or percentage is assumed.
+
+**Opening stock.** The opening online allocation is established by a physical count and a verified initial import (SEL-05).
+
 ---
 
 ## 17. Preliminary Release Strategy
 
-> **Status: Proposed — subject to business validation, except where marked Confirmed.** The Release 1 inclusions in [Section 17.4](#174-release-1-inclusions-approved-in-version-11) were approved in Version 1.1 and are Confirmed. The remaining release contents are as provided by the business. Release dates are not set ([TBD-17](#22-unresolved-business-decisions)).
+> **Status: Proposed — subject to business validation, except where marked Confirmed or Selected.** The Release 1 inclusions in [Section 17.4](#174-release-1-inclusions-approved-in-version-11) were approved in Version 1.1 and are Confirmed. Those in [Section 17.5](#175-release-1-inclusions-selected-in-version-12) were selected by the project owner in Version 1.2 and are pending formal approval. The remaining release contents are as provided by the business. Release dates are not set ([TBD-17](#22-unresolved-business-decisions)).
 
 **Governing condition (Confirmed):** essential operational requirements must not be postponed if they are necessary for a safe commercial launch. Where this condition conflicts with the release list below, the condition takes precedence.
 
@@ -799,7 +940,7 @@ flowchart LR
 | Release | Theme | Capabilities stated |
 |---|---|---|
 | **Release 1** | Commercial Launch | Customer authentication; product catalog; product search and filtering; shopping cart; checkout, as a guest or a registered customer; online payment, cash on delivery, and payment at pickup; inventory management at a single location; order management; delivery and pickup; essential administration functionality; Khmer and English storefront; prices in USD and KHR. **Added in Version 1.1 (DEC-18 to DEC-25):** basic order cancellation; basic refund management; staff roles and permissions; administrative audit logs; inventory movement tracking; basic goods receiving; order-related customer notifications; basic customer support processes. |
-| **Release 2** | Business Operations | Supplier management; procurement; goods receiving against purchase orders; the full returns and refunds process; promotions; extended customer support; advanced business reporting. *The basic forms of goods receiving, refund management, and customer support moved to Release 1 in Version 1.1.* |
+| **Release 2** | Business Operations | Supplier management; procurement; goods receiving against purchase orders; promotions; extended customer support; advanced business reporting. *The basic forms of goods receiving, refund management, and customer support moved to Release 1 in Version 1.1. Basic return management moved to Release 1 in Version 1.2 (SEL-26). Linking guest orders to accounts and repeat purchasing are proposed for consideration in Release 2.* |
 | **Release 3** | Business Growth | AI-powered product recommendations; customer loyalty programs; marketing automation; advanced analytics; multiple warehouses; international expansion; native mobile applications. |
 
 ### 17.3 Observations Requiring Business Validation
@@ -827,7 +968,7 @@ Applying the governing condition to the release list raises the following points
 | 4 | **Resolved.** Basic goods receiving is in Release 1 (DEC-23). |
 | 5 | **Resolved.** Order-related customer notifications are in Release 1 (DEC-24). Channels remain open ([OQ-18](#222-additional-open-questions-raised-during-analysis)). |
 | 6 | **Resolved.** Basic customer support processes are in Release 1 (DEC-25). Channels remain open ([TBD-12](#22-unresolved-business-decisions)). |
-| 7 | **Open.** Wishlist and ratings and reviews are still not placed in a release. The other capabilities carry proposed placements in [Section 14.1](#141-customer-storefront-capabilities) and BA-002. |
+| 7 | **Partly resolved in Version 1.2.** Review eligibility is selected (SEL-22). Wishlist and ratings and reviews are still not placed in a release. The other capabilities carry proposed placements in [Section 14.1](#141-customer-storefront-capabilities) and BA-002. |
 | 8 | **Resolved for launch.** Stock is held at a single location at launch (DEC-05). If pickup is offered at a place other than the inventory location, how goods reach it is part of [TBD-05](#22-unresolved-business-decisions). |
 
 ### 17.4 Release 1 Inclusions Approved in Version 1.1
@@ -846,6 +987,27 @@ The project owner has approved the following capabilities as part of the commerc
 | DEC-25 | Basic customer support processes | CAP-A-22 |
 
 Advanced procurement, loyalty programs, AI-powered recommendations, and other growth features remain in later releases. What "basic" means for each inclusion is defined at business level in BA-002.
+
+### 17.5 Release 1 Inclusions Selected in Version 1.2
+
+The project owner has selected the following capabilities for the commercial launch scope. They are **Selected**, pending formal approval by the Business Owner. The eight inclusions of Section 17.4 are unchanged.
+
+| Selected Release 1 inclusion | Selection | Related capability |
+|---|---|---|
+| Separate online inventory allocation | SEL-04 | CAP-A-23 |
+| Controlled stock allocation transfers | SEL-04 | CAP-A-23 |
+| Verified opening inventory | SEL-05 | CAP-A-04 |
+| Basic return requests | SEL-26 | CAP-S-23, CAP-A-24 |
+| Return inspection and classification | SEL-26, SEL-28 | CAP-A-24 |
+| Return tracking | SEL-26 | CAP-A-24 |
+| Pickup code verification | SEL-16 | CAP-A-12 |
+| Configurable fulfillment estimates | SEL-20 | CAP-S-21 |
+| Published customer policies | SEL-40 | CAP-S-22 |
+| Responsive storefront and administration dashboard | SEL-35 | Sections 12, 13 |
+| Accessibility design and testing target | SEL-36 | Sections 12, 13 |
+| Persistent shopping cart | SEL-37 | CAP-S-06 |
+
+No capability previously placed in Release 1 has been removed or deferred. Placements in Release 2 and Release 3 remain provisional.
 
 ---
 
@@ -916,14 +1078,14 @@ These have been taken as true in preparing this document. They are **not confirm
 |---|---|---|
 | ASM-01 | The business is, or will be, legally able to trade online in Cambodia and accept payments in USD and KHR. | Scope, payment, and launch plans must be reviewed. |
 | ASM-02 | The existing business has at least one physical store that can serve in-store pickup. *(Reworded in Version 1.1 following DEC-01.)* | In-store pickup cannot be offered at launch. |
-| ASM-03 | The business will have staff to perform the roles in [Section 9](#9-business-stakeholders), though one person may hold several roles. | Workflows and access design must be simplified or adjusted. |
+| ASM-03 | The business will have staff to perform the roles in [Section 9](#9-business-stakeholders), though one person may hold several roles. *(Established as policy in Version 1.2: one employee may hold multiple business roles, SEL-02.)* | Workflows and access design must be simplified or adjusted. |
 | ASM-04 | A payment provider that supports verified online payments in Cambodia in the required currencies can be engaged. | Online payment in Release 1 is at risk. |
 | ASM-05 | Customers will use the storefront mainly through web browsers on phones and computers, so a responsive web application is sufficient for launch. | Native mobile applications may need to be brought forward. |
-| ASM-06 | Every sellable item can be identified by a unique SKU. | Catalog and inventory design must be reviewed. |
-| ASM-07 | Business decisions marked TBD will be made by the Business Owner or a delegate in time to avoid delaying dependent work. | Requirements and design work will be delayed or need rework. |
+| ASM-06 | Every sellable item can be identified by a unique SKU. *(Established as policy in Version 1.2: every sellable product or variant has a unique SKU, SEL-06.)* | Catalog and inventory design must be reviewed. |
+| ASM-07 | Business decisions marked TBD will be made by the Business Owner or a delegate in time to avoid delaying dependent work. *(Refined in Version 1.2: the project owner proposes and the Business Owner approves, SEL-01.)* | Requirements and design work will be delayed or need rework. |
 | ASM-08 | **Superseded in Version 1.1.** The original assumption, that the platform is new with no existing system or data to migrate, no longer holds because the business is an existing retailer (DEC-01). Replaced by ASM-09. | — |
-| ASM-09 | Migration of existing or historical data is not assumed. Existing product, stock, and customer data will be assessed first, and the business will decide what is brought into the platform. | Migration effort and launch timing must be reviewed once the data is known. See [OQ-01](#222-additional-open-questions-raised-during-analysis). |
-| ASM-10 | The physical store will continue to sell over the counter outside the platform, and those sales may draw on the same stock that the platform sells online. | If store stock and online stock are fully separate, RSK-15 is reduced and [OQ-14](#222-additional-open-questions-raised-during-analysis) is simpler to decide. |
+| ASM-09 | Migration of existing or historical data is not assumed. Existing product, stock, and customer data will be assessed first, and the business will decide what is brought into the platform. *(Refined in Version 1.2: the verified product catalog and the opening stock are brought in; historical data only if required, SEL-39.)* | Migration effort and launch timing must be reviewed once the data is known. See [OQ-01](#222-additional-open-questions-raised-during-analysis). |
+| ASM-10 | **Superseded in Version 1.2.** The original assumption was that store sales may draw on the same stock that the platform sells online. The project owner has selected a separate online stock allocation (SEL-04), so store sales draw on the store's stock and not on the online allocation. | If the separation is not kept in practice, RSK-23 applies. |
 | ASM-11 | The single inventory location can supply both home delivery orders and in-store pickup orders. | Order preparation for pickup or delivery must be reconsidered. See [TBD-05](#22-unresolved-business-decisions). |
 | ASM-12 | The business can provide customer-facing product information in both Khmer and English for the products it will sell online. | Launch content will be incomplete in one language (RSK-17). |
 
@@ -947,6 +1109,11 @@ These have been taken as true in preparing this document. They are **not confirm
 | CON-14 | Customers must be able to check out as guests and as registered customers. | Confirmed (DEC-10) |
 | CON-15 | Point of Sale functionality is outside the initial platform scope. Within the physical store, the platform covers online orders and pickup only. | Confirmed (DEC-14, DEC-15) |
 | CON-16 | The commercial launch must include the capabilities registered as DEC-18 to DEC-25. | Confirmed |
+| CON-17 | Stock sold through the platform is a separate online allocation within the single inventory location. Units move between the store's stock and the online allocation only by a recorded, authorized transfer. *(Added in Version 1.2.)* | Selected (SEL-04) |
+| CON-18 | Home delivery covers Phnom Penh at launch and may expand later. *(Added in Version 1.2.)* | Selected (SEL-12) |
+| CON-19 | The delivery, cancellation, return, and privacy policies must be published before commercial launch. *(Added in Version 1.2.)* | Selected (SEL-40) |
+| CON-20 | Commercial launch requires the Business Owner's approval, given after acceptance testing and an operational readiness review. *(Added in Version 1.2.)* | Selected (SEL-41) |
+| CON-21 | Commercial launch is blocked until the payment, financial, and regulatory policies that apply to it are resolved. *(Added in Version 1.2.)* | Selected (SEL-38, SEL-42) |
 
 ---
 
@@ -970,14 +1137,18 @@ These are preliminary business risks identified from the confirmed context and t
 | RSK-12 | **Operational readiness.** Staff, processes, and stock records are not ready when the platform is. As an existing business, staff must also change how they work today. | The platform launches but operations cannot support it. | Plan staffing, training, process transition, and initial stock recording alongside development. |
 | RSK-13 | **Unknown volumes.** Customer and order volumes are not estimated. | The platform or operations are sized incorrectly. | Obtain volume estimates ([TBD-14](#22-unresolved-business-decisions), [TBD-15](#22-unresolved-business-decisions)) before architecture and capacity decisions. |
 | RSK-14 | **Unconfirmed technical direction is treated as final.** Work proceeds as if the proposed stack were approved. | Rework if architecture review reaches a different conclusion. | Keep [Section 18](#18-preliminary-technical-direction) as Proposed until formal architecture decisions are recorded. |
-| RSK-15 | **Stock discrepancy with the physical store.** *(Added in Version 1.1.)* The store sells over the counter outside the platform, and POS is out of scope, so store sales may not be reflected in the stock offered online. | Overselling, cancelled orders, refunds, and loss of customer trust from the first day of trading. | **Launch-critical.** The business must approve an approach before launch ([OQ-14](#222-additional-open-questions-raised-during-analysis)). The options are assessed in BA-002. No approach has been selected. |
-| RSK-16 | **Incorrect opening stock.** *(Added in Version 1.1.)* The quantities first entered into the platform do not match what the business physically holds. | Every later availability figure is wrong, and errors are hard to trace back. | Count and validate stock, and have the opening quantities approved, before launch. |
-| RSK-17 | **Incomplete product information.** *(Added in Version 1.1.)* Products lack prices, images, descriptions, or content in one of the two languages. | Products cannot be published, or are published in a misleading or incomplete state. | Assess existing product data early; agree the minimum information a product needs before it is published. |
-| RSK-18 | **Duplicate or inconsistent SKUs.** *(Added in Version 1.1.)* Existing product identifiers are missing, duplicated, or used inconsistently. | Stock and sales are recorded against the wrong item. | Assess existing identifiers and agree a SKU standard before product data is loaded. |
-| RSK-19 | **Uncollected pickup orders.** *(Added in Version 1.1.)* Customers do not collect, especially where payment is due only at pickup. | Stock stays reserved and unsold; staff time is wasted. | Decide the holding period and what happens afterwards ([OQ-19](#222-additional-open-questions-raised-during-analysis)). |
-| RSK-20 | **Guest checkout misuse and exposure.** *(Added in Version 1.1.)* Guest orders are placed with false details, or a guest's order information is seen by someone else. | Wasted fulfillment effort, refused deliveries, and breach of customer privacy. | Decide how guests are verified ([OQ-15](#222-additional-open-questions-raised-during-analysis)); limit what an order lookup reveals. |
-| RSK-21 | **Data migration failure.** *(Added in Version 1.1.)* Existing data, if migrated, is loaded incompletely or incorrectly. | Wrong products, prices, stock, or customer records at launch. | Do not assume migration. Assess the data first, then validate and reconcile anything that is loaded ([OQ-01](#222-additional-open-questions-raised-during-analysis)). |
-| RSK-22 | **Inadequate return and refund procedures.** *(Added in Version 1.1.)* The business launches without an approved policy or a consistent way to handle requests. | Inconsistent treatment of customers, disputes, and uncontrolled refunds. | Approve and publish the policy before launch ([TBD-09](#22-unresolved-business-decisions)). Basic refund management is in Release 1 (DEC-19). |
+| RSK-15 | **Stock discrepancy with the physical store.** *(Added in Version 1.1.)* The store sells over the counter outside the platform, and POS is out of scope, so store sales may not be reflected in the stock offered online. | Overselling, cancelled orders, refunds, and loss of customer trust from the first day of trading. | **Reduced in Version 1.2.** A separate online stock allocation is selected (SEL-04), so store sales do not draw on online stock. The remaining exposure is that the separation is not kept in practice (RSK-23). |
+| RSK-16 | **Incorrect opening stock.** *(Added in Version 1.1.)* The quantities first entered into the platform do not match what the business physically holds. | Every later availability figure is wrong, and errors are hard to trace back. | Count and validate stock, and have the opening quantities approved, before launch. *Version 1.2:* a physical count and a verified initial import are selected (SEL-05). |
+| RSK-17 | **Incomplete product information.** *(Added in Version 1.1.)* Products lack prices, images, descriptions, or content in one of the two languages. | Products cannot be published, or are published in a misleading or incomplete state. | Assess existing product data early; agree the minimum information a product needs before it is published. *Version 1.2:* an authorized catalog administrator maintains Khmer and English content (SEL-24). |
+| RSK-18 | **Duplicate or inconsistent SKUs.** *(Added in Version 1.1.)* Existing product identifiers are missing, duplicated, or used inconsistently. | Stock and sales are recorded against the wrong item. | Assess existing identifiers and agree a SKU standard before product data is loaded. *Version 1.2:* every sellable product or variant has a unique SKU (SEL-06). Existing records are paper or manual (SEL-03), so identifiers may have to be assigned. |
+| RSK-19 | **Uncollected pickup orders.** *(Added in Version 1.1.)* Customers do not collect, especially where payment is due only at pickup. | Stock stays reserved and unsold; staff time is wasted. | **Version 1.2:** there is no fixed collection deadline. The customer is notified and authorized staff then review the order (SEL-17, SEL-18). See RSK-24. |
+| RSK-20 | **Guest checkout misuse and exposure.** *(Added in Version 1.1.)* Guest orders are placed with false details, or a guest's order information is seen by someone else. | Wasted fulfillment effort, refused deliveries, and breach of customer privacy. | **Version 1.2:** a guest order is looked up with the order reference and a verified contact detail through a secure mechanism (SEL-29). Knowing the reference and the contact detail is not enough. |
+| RSK-21 | **Data migration failure.** *(Added in Version 1.1.)* Existing data, if migrated, is loaded incompletely or incorrectly. | Wrong products, prices, stock, or customer records at launch. | Do not assume migration. Assess the data first, then validate and reconcile anything that is loaded ([OQ-01](#222-additional-open-questions-raised-during-analysis)). *Version 1.2:* only the verified product catalog and the opening stock are brought in; historical data only if required (SEL-39). |
+| RSK-22 | **Inadequate return and refund procedures.** *(Added in Version 1.1.)* The business launches without an approved policy or a consistent way to handle requests. | Inconsistent treatment of customers, disputes, and uncontrolled refunds. | **Version 1.2:** basic return management is in Release 1 (SEL-26) and the policies must be published before launch (SEL-40). The return eligibility period is still undecided (SEL-27, [TBD-09](#22-unresolved-business-decisions)). |
+| RSK-23 | **Allocation drift.** *(Added in Version 1.2.)* Goods are taken from the online allocation for a store sale, or moved the other way, without a recorded transfer. Store records are paper or manual (SEL-03). | The online stock record no longer matches the goods, leading to overselling or to stock that is never offered. | Keep online stock physically identifiable where practicable; record every transfer with a reason; reconcile the online allocation by count. |
+| RSK-24 | **Stock held indefinitely for uncollected orders.** *(Added in Version 1.2.)* With no fixed collection deadline (SEL-17), a reservation ends only when staff act. | Stock stays unavailable for sale, and unpaid pay-at-pickup orders accumulate. | Give staff a view of outstanding pickup orders, how long each has waited, and the reminders sent, so that review happens. Proposed in BA-002 and BA-005. |
+| RSK-25 | **Separation of duties in a small team.** *(Added in Version 1.2.)* One employee may hold several roles (SEL-02), so the person who approves a sensitive operation could also be the person who carries it out. | Refunds, stock adjustments, or access changes are made without an independent check. | Apply the separation to people, not roles (SEL-10). Where it cannot be staffed, the Business Owner's oversight is the control, under an approved arrangement. |
+| RSK-26 | **The selected reservation period does not fit the payment provider.** *(Added in Version 1.2.)* The 15-minute period for unpaid online orders (SEL-08) is conditional, and no provider is selected. | A payment may be confirmed after the reservation has expired, or the period may have to change. | Confirm compatibility when the provider is selected. A late payment confirmation must never create an oversold order. |
 
 ---
 
@@ -985,22 +1156,22 @@ These are preliminary business risks identified from the confirmed context and t
 
 ### 22.1 Decisions To Be Determined
 
-Items below are **TBD** unless marked otherwise. No answer has been assumed for any open item. Owners and target dates are also to be assigned. Two items were partly resolved in Version 1.1 and are marked.
+Items below are **TBD** unless marked otherwise. No answer has been assumed for any open item. Two items were partly resolved in Version 1.1. The Status column was updated in Version 1.2 to show what the project owner selected at Checkpoints A, B, and C; a selection is pending formal approval by the Business Owner.
 
 | ID | Decision | Status | What it affects |
 |---|---|---|---|
 | TBD-01 | Official business name | TBD | Legal documents, invoices, branding, customer communications. |
 | TBD-02 | Official platform name | TBD | Branding, web address, customer communications. |
-| TBD-03 | Product categories | **Partly resolved.** General products across multiple categories is confirmed (DEC-03). The specific categories and their structure remain TBD. | Catalog structure, product attributes and variants, search and filtering, delivery and return rules. |
+| TBD-03 | Product categories | **Partly resolved.** General products across multiple categories is confirmed (DEC-03). Categories are to be configurable (SEL-21). The exact categories and their structure remain TBD. | Catalog structure, product attributes and variants, search and filtering, delivery and return rules. |
 | TBD-04 | Physical store locations | TBD | Pickup, stock locations, delivery origin. |
 | TBD-05 | Pickup locations | TBD | Store Pickup workflow, checkout options, stock allocation. |
-| TBD-06 | Payment gateway provider | TBD | Online payment methods, verification, refunds, fees, currencies. |
-| TBD-07 | Delivery service providers | TBD | Home Delivery workflow, tracking, cash-on-delivery handling. |
-| TBD-08 | Delivery pricing | TBD | Checkout totals, promotions, customer expectations. |
-| TBD-09 | Return and refund policies | TBD | Return and Refund workflow, customer terms, inventory and finance handling. |
-| TBD-10 | Tax and invoicing requirements | TBD | Pricing display, order totals, invoices, financial reporting. |
-| TBD-11 | USD/KHR exchange rate policy | **Partly resolved.** USD is the base pricing currency and KHR prices are converted from USD (DEC-08, DEC-09). The rate source, update frequency, and rounding remain TBD. | Pricing, payment, refunds, reporting, rounding. |
-| TBD-12 | Customer support channels | TBD | Support capability, staffing, storefront contact options. |
+| TBD-06 | Payment gateway provider | TBD. **Deferred** at the project owner's request (SEL-42). | Online payment methods, verification, refunds, fees, currencies. |
+| TBD-07 | Delivery service providers | **Partly resolved in Version 1.2.** The business's own delivery staff and third-party providers (SEL-11). The specific providers remain TBD. | Home Delivery workflow, tracking, cash-on-delivery handling. |
+| TBD-08 | Delivery pricing | TBD. Left undecided at Checkpoint B (SEL-13). | Checkout totals, promotions, customer expectations. |
+| TBD-09 | Return and refund policies | **Partly resolved in Version 1.2.** Basic return management is in Release 1 and returned goods are inspected and classified (SEL-26, SEL-28). The return eligibility period is undecided (SEL-27). Refund policies are deferred (SEL-42). | Return and Refund workflow, customer terms, inventory and finance handling. |
+| TBD-10 | Tax and invoicing requirements | TBD. **Deferred** until business and regulatory requirements are verified (SEL-38). | Pricing display, order totals, invoices, financial reporting. |
+| TBD-11 | USD/KHR exchange rate policy | **Partly resolved.** USD is the base pricing currency and KHR prices are converted from USD (DEC-08, DEC-09). The rate source, update frequency, and rounding remain TBD and are **deferred** (SEL-42). | Pricing, payment, refunds, reporting, rounding. |
+| TBD-12 | Customer support channels | **Selected in Version 1.2.** A contact form and configurable business contact channels (SEL-31). The contact details are still to be provided. | Support capability, staffing, storefront contact options. |
 | TBD-13 | Business operating hours | TBD | Pickup availability, delivery scheduling, support availability. |
 | TBD-14 | Expected customer volume | TBD | Capacity planning, operational staffing, success targets. |
 | TBD-15 | Expected order volume | TBD | Capacity planning, fulfillment staffing, success targets. |
@@ -1009,39 +1180,43 @@ Items below are **TBD** unless marked otherwise. No answer has been assumed for 
 
 ### 22.2 Additional Open Questions Raised During Analysis
 
-These questions were not in the original list of unresolved decisions. They were identified during analysis and are raised for the business to consider. No answers are assumed. Questions resolved in Version 1.1 are kept and marked for traceability.
+These questions were not in the original list of unresolved decisions. They were identified during analysis and are raised for the business to consider. No answers are assumed. Questions resolved in Version 1.1 are kept and marked for traceability. The last column was updated in Version 1.2.
 
-| ID | Question | Why it matters | Status (Version 1.1) |
+| ID | Question | Why it matters | Status (Version 1.2) |
 |---|---|---|---|
-| OQ-01 | Is this a new business or an existing retailer, and are there existing systems, product data, customer data, or stock records to migrate or integrate? | Determines whether migration and integration are in scope. | **Partly resolved.** The business is an existing retailer (DEC-01). Its existing systems, data, and records, and whether any are migrated or integrated, remain open. |
+| OQ-01 | Is this a new business or an existing retailer, and are there existing systems, product data, customer data, or stock records to migrate or integrate? | Determines whether migration and integration are in scope. | **Partly resolved.** The business is an existing retailer (DEC-01). Stock is managed with paper or manual records (SEL-03). The verified product catalog and the opening stock are brought in, and historical data only if required (SEL-39). Whether historical data is required, and the rest of current operations, remain open. |
 | OQ-02 | Which languages must the storefront and customer communications support? | Affects content, design, and effort for both applications. | **Resolved.** Khmer and English (DEC-06). The Administration Dashboard language is carried forward as OQ-13. |
-| OQ-03 | Which areas of Cambodia will home delivery cover at launch? | Affects delivery providers, pricing, and address handling. | Open |
+| OQ-03 | Which areas of Cambodia will home delivery cover at launch? | Affects delivery providers, pricing, and address handling. | **Partly resolved in Version 1.2.** Phnom Penh at launch, expanding later (SEL-12). The detailed boundaries remain open. |
 | OQ-04 | Will the physical stores also sell over the counter, and if so, will those sales use this platform or a separate system? | In-store sales draw on the same stock. If they are recorded elsewhere, overselling becomes harder to prevent. | **Resolved.** Over-the-counter sales and POS are outside the initial platform scope (DEC-14, DEC-15). The resulting stock question is carried forward as OQ-14. |
 | OQ-05 | Must customers register before buying, or is guest checkout to be allowed? | Affects checkout, order tracking, and customer records. | **Resolved.** Guest and registered checkout (DEC-10). Guest order verification is carried forward as OQ-15. |
 | OQ-06 | For in-store pickup, may the customer pay when collecting? | "Cash on delivery" may or may not extend to payment at pickup. | **Resolved.** Pickup orders may be paid online or at pickup (DEC-13). |
-| OQ-07 | How will delivery personnel record assignments, delivery confirmation, and cash collected? | Determines whether a delivery-facing interface is needed. | Open |
-| OQ-08 | What happens when a delivery fails or a cash-on-delivery order is refused, and how is collected cash handed over and reconciled? | Affects stock release, cost recovery, and financial control. | Open |
+| OQ-07 | How will delivery personnel record assignments, delivery confirmation, and cash collected? | Determines whether a delivery-facing interface is needed. | **Partly resolved in Version 1.2.** Authorized staff assign deliveries manually and confirm delivery (SEL-14, SEL-15). How a third-party provider's outcome and collected cash are reported remains open. |
+| OQ-08 | What happens when a delivery fails or a cash-on-delivery order is refused, and how is collected cash handed over and reconciled? | Affects stock release, cost recovery, and financial control. | **Partly resolved in Version 1.2.** Staff review a failed delivery, reschedule or cancel it, and inspect returned goods (SEL-19). The financial consequences and cash handover are deferred (SEL-42). |
 | OQ-09 | Will stock be held in one location or several at launch, and can pickup orders be collected from more than one location? | Multi-location stock is listed for Release 3, but several pickup locations may require it sooner. | **Resolved.** A single inventory location at launch (DEC-05). The pickup locations themselves remain TBD-05. |
 | OQ-10 | Which legal and regulatory obligations apply, including business licensing, consumer protection, and personal data protection? | Must be known before launch; requires qualified advice. | Open |
 | OQ-11 | In which currency are products priced: one base currency converted to the other, or separate prices in each? | Fundamental to pricing and closely linked to TBD-11. | **Resolved.** Priced in USD, with KHR converted from USD (DEC-08, DEC-09). |
-| OQ-12 | Who is the decision-maker and approver for business documents and release decisions? | Needed to move this and later documents from Draft to Approved. | Open |
-| OQ-13 | Which language or languages must the Administration Dashboard support? *(Added in Version 1.1.)* | Affects staff usability, training, and effort. | Open |
-| OQ-14 | How will stock sold over the counter in the physical store be kept in step with the stock the platform offers online? *(Added in Version 1.1.)* | POS is outside the platform, but store sales may reduce the same stock. Without an approved approach the platform will oversell (RSK-15). | Open — **launch-critical** |
-| OQ-15 | How does a guest prove entitlement to view or act on an order? *(Added in Version 1.1.)* | Guests have no account. Order information must not be exposed to others (RSK-20). | Open |
-| OQ-16 | In which currency or currencies are online payments settled to the business, and which currencies will the payment gateway accept? *(Added in Version 1.1.)* | Affects what customers are charged, reconciliation, and refunds. Depends on TBD-06. | Open |
-| OQ-17 | How long does an unpaid or unconfirmed order hold reserved stock before it expires? *(Added in Version 1.1.)* | Too short loses sales; too long locks stock. | Open |
-| OQ-18 | Through which channels are customers notified, and by which providers? *(Added in Version 1.1.)* | Order notifications are in Release 1 (DEC-24). The channel determines what contact details must be collected. | Open |
-| OQ-19 | How is a customer verified at pickup, how long is an uncollected order held, and what happens to it afterwards? *(Added in Version 1.1.)* | Affects stock release, pay-at-pickup risk, and store procedure (RSK-19). | Open |
+| OQ-12 | Who is the decision-maker and approver for business documents and release decisions? | Needed to move this and later documents from Draft to Approved. | **Selected in Version 1.2.** The project owner proposes and the Business Owner approves (SEL-01). Formal approval has not yet been given. |
+| OQ-13 | Which language or languages must the Administration Dashboard support? *(Added in Version 1.1.)* | Affects staff usability, training, and effort. | **Selected in Version 1.2.** English initially; localization-ready (SEL-34). |
+| OQ-14 | How will stock sold over the counter in the physical store be kept in step with the stock the platform offers online? *(Added in Version 1.1.)* | POS is outside the platform, but store sales may reduce the same stock. Without an approved approach the platform will oversell (RSK-15). | **Selected in Version 1.2.** A separate online stock allocation (SEL-04). Initial allocation quantities and transfer authority remain open. |
+| OQ-15 | How does a guest prove entitlement to view or act on an order? *(Added in Version 1.1.)* | Guests have no account. Order information must not be exposed to others (RSK-20). | **Selected in Version 1.2.** The order reference and a verified contact detail, through a secure mechanism (SEL-29). The mechanism is a design matter. |
+| OQ-16 | In which currency or currencies are online payments settled to the business, and which currencies will the payment gateway accept? *(Added in Version 1.1.)* | Affects what customers are charged, reconciliation, and refunds. Depends on TBD-06. | Open. **Deferred** (SEL-42). |
+| OQ-17 | How long does an unpaid or unconfirmed order hold reserved stock before it expires? *(Added in Version 1.1.)* | Too short loses sales; too long locks stock. | **Partly resolved in Version 1.2.** 15 minutes for an unpaid online order, subject to payment provider compatibility (SEL-08). Not applied automatically to accepted cash-on-delivery or pay-at-pickup orders. |
+| OQ-18 | Through which channels are customers notified, and by which providers? *(Added in Version 1.1.)* | Order notifications are in Release 1 (DEC-24). The channel determines what contact details must be collected. | **Partly resolved in Version 1.2.** In-app notifications for registered customers and configurable external notifications for all customers (SEL-32). External channels and providers remain open. |
+| OQ-19 | How is a customer verified at pickup, how long is an uncollected order held, and what happens to it afterwards? *(Added in Version 1.1.)* | Affects stock release, pay-at-pickup risk, and store procedure (RSK-19). | **Selected in Version 1.2.** A unique pickup code verified by staff (SEL-16); no fixed collection deadline (SEL-17); the customer is notified and authorized staff then review (SEL-18). |
 
 ### 22.3 Decision Priority
 
-The grouping below is a **Proposed** order for resolving the decisions that remain open, based on how much later work each one blocks. It is not a schedule. Resolved items are no longer listed. BA-002 classifies the open decisions in finer detail.
+The grouping below is a **Proposed** order for resolving the decisions that remain open after Version 1.2. It is not a schedule. Items selected at the checkpoints are no longer listed, although each still awaits formal approval. BA-002 classifies every open decision by what it blocks.
 
 | Priority | Decisions | Reason |
 |---|---|---|
-| **Launch-critical** | OQ-14, TBD-06, TBD-10, OQ-10, OQ-12 | A safe commercial launch is not possible without them, and they shape core design. They should be decided first. |
-| **1 — Needed before implementation** | TBD-03, TBD-04, TBD-05, TBD-07, TBD-08, TBD-09, TBD-11, TBD-14, TBD-15, TBD-16, OQ-01, OQ-03, OQ-07, OQ-13, OQ-15, OQ-16, OQ-17, OQ-18, OQ-19 | These determine the catalog, pricing, providers, policies, data, and scale that the affected areas are built around. |
-| **2 — Needed before commercial launch** | TBD-01, TBD-02, TBD-12, TBD-13, TBD-17, OQ-08 | These are required to go live but block less of the earlier work. |
+| **Blocks commercial launch** | TBD-06, TBD-10, TBD-11, OQ-10, OQ-16 | Payment, currency, tax, and legal obligations. Deferred or unresolved. Launch is blocked until they are settled (CON-21). |
+| **Needed before the affected requirements are final** | TBD-08, TBD-09, TBD-14, TBD-15, TBD-16, OQ-17 | Delivery pricing, the return eligibility period, expected volumes, budget, and the provider-dependent reservation period shape the requirements they touch. |
+| **Needed before commercial launch** | TBD-01, TBD-02, TBD-03, TBD-04, TBD-05, TBD-07, TBD-13, TBD-17, OQ-01, OQ-03, OQ-07, OQ-08, OQ-18 | Names, the exact categories, locations, providers, hours, the launch date, and the remaining operational detail. They do not prevent requirements work. |
+
+### 22.4 Authoritative Decision Register
+
+This document records what was asked (Sections 22.1 and 22.2) and what the project owner selected (Section 3.2). The status of every open decision, in all five business analysis documents, is kept in one place: the **Consolidated Business Decision Register in BA-002, Section 31**. Where a status here differs from that register, the register governs. BA-003, BA-004, and BA-005 cross-reference it and keep no separate status.
 
 ---
 
@@ -1056,11 +1231,13 @@ The following are **possibilities**, not commitments. They are recorded so that 
 | Marketing automation | Automate customer communications and campaigns. | Release 3 (preliminary) |
 | Advanced analytics | Deeper insight into sales, customers, and operations. | Release 3 (preliminary) |
 | Multiple warehouses | Hold and fulfill stock from several locations. | Release 3 (preliminary). Launch uses a single location (DEC-05) |
-| Point of Sale, or integration with in-store sales | Record over-the-counter sales in the platform, or connect them to it, so that store and online stock stay in step automatically. | Outside the initial scope (DEC-15). One possible answer to [OQ-14](#222-additional-open-questions-raised-during-analysis) |
+| Point of Sale, or integration with in-store sales | Record over-the-counter sales in the platform, or connect them to it, so that store and online stock could be managed as one. The alternatives considered before the separate online allocation was selected (SEL-04) are kept in BA-005 as decision history. | Outside the initial scope (DEC-14, DEC-15) |
 | International expansion | Sell to markets beyond Cambodia. | Release 3 (preliminary) |
 | Native mobile applications | Dedicated applications for mobile devices. | Release 3 (preliminary) |
-| Integration with third-party delivery providers | Automated booking and tracking of deliveries. | Under consideration ([TBD-07](#22-unresolved-business-decisions)) |
+| Integration with third-party delivery providers | Automated booking and tracking of deliveries. At launch, deliveries are assigned manually (SEL-14). | Under consideration ([TBD-07](#22-unresolved-business-decisions)) |
 | Additional payment methods | Further ways for customers to pay as the market requires. | Dependent on [TBD-06](#22-unresolved-business-decisions) |
+| Delivery beyond Phnom Penh | Extend home delivery to further areas. | Selected direction: expand later (SEL-12) |
+| Linking guest orders to an account; repeat purchasing; product comparison | Conveniences identified in BA-004 (RG-04, RG-05, RG-07). | Proposed for Release 2 consideration (RG-04, RG-05); proposed deferral (RG-07) |
 
 ---
 
@@ -1070,16 +1247,16 @@ This document establishes the business foundation for a commercial, single-vendo
 
 It also proposes objectives, workflows, a release strategy, a technical direction, and success criteria. These remain proposals until the business approves them.
 
-Version 1.1 settles the decisions that most constrained requirements work. Two findings now matter most. First, POS is outside the platform while the store may still sell the same stock, so the business must approve how store sales and online availability are kept in step before launch ([OQ-14](#222-additional-open-questions-raised-during-analysis)). Second, how the business operates today has not been documented, so the size of the transition, including any data migration, is not yet known ([OQ-01](#222-additional-open-questions-raised-during-analysis)).
+Version 1.1 settled the decisions that most constrained requirements work. Version 1.2 records the project owner's selections on the questions that remained most pressing: who decides, how the store's stock and online stock are kept apart, when stock is reserved and deducted, how delivery and pickup run, how cancellations and returns are handled, and what must be in place before launch. What now stands between this baseline and a commercial launch is formal approval by the Business Owner, and the payment, currency, tax, and legal policies that were deferred.
 
 **Requested actions**
 
-1. Review this document and approve it or request changes.
+1. Business Owner: review this document and BA-002 to BA-005, and approve the selections of Section 3.2 or request changes.
 2. Confirm or amend the Proposed items: vision, objectives, workflows, release strategy, technical direction, and success criteria.
-3. Decide how stock sold in the physical store will be kept in step with the platform ([OQ-14](#222-additional-open-questions-raised-during-analysis)).
-4. Assign owners and target dates to the decisions in [Section 22](#22-unresolved-business-decisions).
+3. Decide the initial online allocation and who approves allocation transfers (BA-002 UBD-61).
+4. Assign owners and target dates to the decisions that remain open (BA-002, Section 31), beginning with those that block commercial launch.
 
-**Related and next documents.** The Business Requirements Document (BA-002, `docs/01-business-analysis/BUSINESS_REQUIREMENTS.md`) has been drafted against this version. The next planned document is the stakeholder analysis (`docs/01-business-analysis/STAKEHOLDERS.md`). It has not been started.
+**Related and next documents.** BA-002 Business Requirements, BA-003 Stakeholder Analysis, BA-004 User Personas, and BA-005 Business Rules have been consolidated against this version, each at Version 1.1. The next planned document is the Software Requirements Specification (`docs/02-requirements/SRS.md`). It has not been started.
 
 ---
 
@@ -1089,3 +1266,4 @@ Version 1.1 settles the decisions that most constrained requirements work. Two f
 |---|---|---|---|---|
 | 1.0 | 2026-12-06 | Business Analysis | Draft — Pending Review | Initial draft of the Business Overview. |
 | 1.1 | 2026-12-06 | Business Analysis | Revised — Pending Final Review | Recorded the approved business decisions DEC-01 to DEC-17 (Section 3.1) and the approved Release 1 inclusions DEC-18 to DEC-25 (Section 17.4). Updated the business background to an existing retail business; storefront languages; USD base pricing with converted KHR; guest and registered checkout; single inventory location; payment options for delivery and pickup; exclusion of POS; and the commercial launch scope. Added CAP-S-17 to CAP-S-20, CAP-A-20 to CAP-A-22, WF-06, BP-17, ASM-09 to ASM-12, CON-11 to CON-16, RSK-15 to RSK-22, and OQ-13 to OQ-19. Marked OQ-02, OQ-04, OQ-05, OQ-06, OQ-09, and OQ-11 as resolved; OQ-01, TBD-03, and TBD-11 as partly resolved; and ASM-08 as superseded. Revised OBJ-02, SC-02, ASM-02, CON-05, RSK-06, RSK-09, RSK-12, WF-01 to WF-05, and the decision priority. No identifier was removed or renumbered. |
+| 1.2 | 2026-12-06 | Business Analysis | Consolidated Planning Baseline — Pending Formal Business Approval | Consolidation of Version 1.1 after Checkpoints A (business operations and inventory), B (delivery and store pickup), and C (commercial policies and release scope). Registered the project owner's selections SEL-01 to SEL-42 (Section 3.2) and the decision authority (Section 3.3). **Policy changes:** separate online stock allocation, reservation at order placement, a conditional 15-minute period for unpaid online orders, and stock deduction at dispatch or confirmed collection (Section 16.7); own and third-party delivery, Phnom Penh coverage, manual assignment, staff confirmation; pickup code, no fixed collection deadline; cancellation by request with staff review; basic return management in Release 1; email and password registration; secure guest order lookup; Khmer default; English dashboard; mobile-first and responsive design; WCAG 2.2 AA as a target; persistent cart; published policies; Business Owner launch approval. **Additions:** label Selected; capabilities CAP-S-21 to CAP-S-24 and CAP-A-23 to CAP-A-25; constraints CON-17 to CON-21; risks RSK-23 to RSK-26; Section 17.5; Section 22.4. **Corrected:** WF-05 no longer places the return process in Release 2; refund approval and execution are separate; ASM-10 superseded; RSK-15 reduced. **Workflows revised:** WF-01, WF-02, WF-03, WF-05, WF-06. **Still open:** delivery pricing, the return eligibility period, tax and invoicing, payment and currency policies (deferred), names, exact categories, locations, hours, legal obligations, staff assignments, volumes, budget, and launch date. **Approval:** selected by the project owner; formal approval by the Business Owner has not been given. No identifier was renumbered or reused. |
