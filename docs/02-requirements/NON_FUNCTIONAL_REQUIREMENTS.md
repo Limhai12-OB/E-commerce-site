@@ -7,16 +7,17 @@
 | Document ID | NFR-001 |
 | Document title | Non-Functional Requirements |
 | Project | Commercial E-commerce Platform |
-| Version | 1.0 |
+| Version | 1.1 |
 | Phase | Software Requirements Engineering |
 | Status | Draft — Pending Requirements Review |
-| Parent document | SRS-001 Software Requirements Specification, Version 1.0 |
-| Related document | FR-001 Functional Requirements, Version 1.0 |
+| Parent document | SRS-001 Software Requirements Specification, Version 1.1 |
+| Related documents | FR-001 Functional Requirements, Version 1.1; UC-001 Version 1.0; AC-001 Version 1.0 |
+| Consolidation | SRS-001 Section 30 (Task 10) |
 | Business baseline | Consolidated Phase 01 documentation; formal Business Owner approval pending |
 | Repository baseline | Commit `351e478eeb4d3e91df48575d461c1273acc24c03` (`main` and `origin/main`) |
 | Date | 2026-12-06 |
 | Approval status | Pending |
-| Next planned document | Use Cases and Acceptance Criteria (Tasks 10–11) |
+| Next planned document | Combined Product and UX/UI Design (Task 11) |
 
 ### 1.1 Sources Verified
 
@@ -117,7 +118,7 @@ A requirement takes the least mature status of its SRS sources; it may be marked
 
 | Domain | Requirements | Established | Derived | Selected | Proposed | Proposed engineering target | Conditional | Deferred | Must | Should | Could |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| [SEC Security](#61-security-sec) | 35 | 2 | 10 | 1 | 11 | 9 | 2 | 0 | 34 | 1 | 0 |
+| [SEC Security](#61-security-sec) | 35 | 2 | 10 | 1 | 11 | 9 | 2 | 0 | 35 | 0 | 0 |
 | [PRV Privacy](#62-privacy-prv) | 9 | 1 | 1 | 0 | 4 | 0 | 3 | 0 | 8 | 1 | 0 |
 | [PER Performance](#63-performance-per) | 7 | 0 | 0 | 0 | 0 | 2 | 4 | 1 | 6 | 1 | 0 |
 | [SCL Scalability](#64-scalability-scl) | 6 | 0 | 0 | 0 | 2 | 0 | 4 | 0 | 5 | 1 | 0 |
@@ -135,7 +136,7 @@ A requirement takes the least mature status of its SRS sources; it may be marked
 | [DEP Deployability and Environment Management](#616-deployability-and-environment-management-dep) | 8 | 0 | 0 | 0 | 5 | 2 | 1 | 0 | 6 | 2 | 0 |
 | [CFG Configuration](#617-configuration-cfg) | 4 | 0 | 1 | 0 | 2 | 0 | 1 | 0 | 3 | 1 | 0 |
 | [RES Resource Efficiency](#618-resource-efficiency-res) | 6 | 0 | 0 | 0 | 1 | 2 | 3 | 0 | 1 | 4 | 1 |
-| **Total** | **187** | **7** | **31** | **23** | **67** | **17** | **41** | **1** | **156** | **29** | **2** |
+| **Total** | **187** | **7** | **31** | **23** | **67** | **17** | **41** | **1** | **157** | **28** | **2** |
 
 All 187 requirements target Release 1. 49 requirements carry a proposed priority, marked "(proposed)" in the tables; where it differs from the priority their SRS sources would give, both are shown. Proposed priorities need review with the requirements.
 
@@ -168,8 +169,8 @@ Security is a Release 1 foundation. Authentication protocols, libraries, identit
 |---|---|---|---|---|---|---|---|
 | NFR-SEC-001 | **Adaptive password hashing.** The system shall store customer and staff passwords only as salted hashes produced by an adaptive, deliberately slow password-hashing algorithm whose work factor is recorded and can be raised without forcing password resets. *A database disclosure must not reveal usable passwords.* | Inspection finds no reversible or unsalted password storage; the work factor is documented and reviewed at each security review; hashes created under an older work factor are upgraded at next sign-in. *TST; IN, ST.* | SRS-NFR-001, FR-ACC-001; BR-CUS-001, BR-SEC-003; BAC-05, BAC-32 | M01, M02 | Must Have, R1, Derived | — | Mass account takeover after any data exposure. |
 | NFR-SEC-002 | **Password rules.** The system shall enforce minimum password lengths, reject passwords on a list of common or breached passwords, impose no composition rules, and allow pasting and password managers. *Length and blocklists resist guessing better than composition rules, and paste support aids accessible authentication.* | Lengths per TGT-21; tests show rejection of short and listed passwords and acceptance of pasted passwords. *TST; AT, ST.* | SRS-NFR-001, FR-ACC-001, FR-STA-001; BR-CUS-001, BR-SEC-003; BAC-05, BAC-32 | M01, M02 | Must Have, R1, Proposed engineering target | TGT-21 | Weak passwords enable guessing attacks. |
-| NFR-SEC-003 | **Credential confidentiality.** The system shall never display, log, return in a response, place in a URL, or send by notification any password, session credential, verification code, or recovery token. *Credentials exposed anywhere become usable by others.* | Log, response, and URL review across all authentication flows finds none; automated log scanning in test finds none. *TST; IN, ST.* | SRS-NFR-001, SRS-NFR-040; BR-CUS-001, BR-SEC-003; BAC-05, BAC-32 | All | Must Have, R1, Derived | UBD-29 | Credential theft through logs or browser history. |
-| NFR-SEC-004 | **Account and order enumeration prevention.** The system shall give the same response, in content and observable timing, to sign-in, account recovery, and guest verification requests whether or not the account or order exists. *Confirming that an account or order exists helps targeted attacks.* | Comparison tests of existing and non-existing accounts and orders show no distinguishable response; registration behaviour per Section 12.2, finding 1. *TST; ST.* | SRS-NFR-008, SRS-CUS-011, FR-ACC-003, FR-ACC-004; BR-CUS-008, BR-SEC-010; BAC-06 | M01 | Must Have, R1, Proposed | — | Attackers can list customers or orders. |
+| NFR-SEC-003 | **Credential confidentiality.** The system shall deliver passwords, session credentials, verification codes, recovery tokens, and pickup codes only through their intended flow to the authorized recipient, and shall never expose them through logs, analytics, error reports, unrelated responses, insecure channels, or unauthorized access. *Credentials exposed anywhere become usable by others.* | Intended flows (Version 1.1): session establishment over an encrypted connection; verification and recovery messages to the contact detail recorded on the account or order; pickup codes to the order's customer and authorized staff. Passwords are never displayed or sent after entry. A single-use, time-limited recovery or verification link is permitted if the approved flow uses one; the channel and token format are not decided (UBD-25). Review of all authentication flows and automated log and analytics scanning in test find no credential outside these flows. *TST; IN, ST.* | SRS-NFR-001, SRS-NFR-040; BR-CUS-001, BR-SEC-003; BAC-05, BAC-32 | All | Must Have, R1, Derived | UBD-29 | Credential theft through logs or browser history. |
+| NFR-SEC-004 | **Account and order enumeration prevention.** The system shall answer sign-in, registration, account recovery, and guest verification requests without revealing through message content, status, or a readily observable difference in response time whether a given account or order exists, and shall limit the rate of such requests. *Confirming that an account or order exists helps targeted attacks.* | Comparison tests for existing and non-existing accounts and orders show the same message and status; response times are not distinguishable by a simple timing comparison in the test environment (mathematically identical timing is not required); rate limits of NFR-SEC-023 apply. Registration per FR-ACC-001 Version 1.1; response wording is a Task 11 user-experience decision. *TST; ST.* | SRS-NFR-008, SRS-CUS-011, FR-ACC-003, FR-ACC-004; BR-CUS-008, BR-SEC-010; BAC-06 | M01 | Must Have, R1, Proposed | — | Attackers can list customers or orders. |
 | NFR-SEC-005 | **Sign-in abuse protection.** The system shall slow and then temporarily block repeated failed sign-ins per account and per source, without permanently locking an account, and record each block as a security event. *Prevents password guessing without letting attackers lock customers out.* | Limits per TGT-17; test shows delays apply, legitimate sign-in resumes after the block period, and events are recorded. *TST; ST, AT.* | SRS-NFR-008, SRS-NFR-009; BR-CUS-008, BR-SEC-006, BR-SEC-010; BAC-06, BAC-24 | M01, M02 | Must Have, R1, Proposed engineering target | UBD-48, TGT-17 | Password guessing succeeds; or customers are locked out maliciously. |
 | NFR-SEC-006 | **Account recovery security.** The system shall issue account recovery tokens that are random, single-use, time-limited, and bound to one account, and shall end all sessions of the account when its password is reset. *Recovery is the most common route to account takeover.* | Token lifetime per TGT-19; reuse, expiry, and cross-account use are refused in test; other sessions end after reset. *TST; ST, AT.* | SRS-NFR-002, SRS-CUS-005, FR-ACC-004; BR-CUS-001, BR-SEC-003, BR-SEC-010; BAC-05, BAC-06, BAC-32 | M01 | Must Have, R1, Conditional | UBD-25, TGT-19 | Account takeover through recovery. |
 | NFR-SEC-007 | **Compromised account handling.** The system shall let authorized staff end all sessions of a customer account and require a password reset, and shall let a staff account be suspended with immediate effect, recording each action. *A suspected compromise must be containable at once.* | Demonstration: after suspension or forced sign-out, the next request from an existing session is refused. *TST; DM, ST.* | SRS-NFR-002, FR-STA-002; BR-SEC-003, BR-SEC-010; BAC-06, BAC-32 | M01, M02 | Must Have, R1, Proposed | — | An attacker keeps access after detection. |
@@ -182,7 +183,7 @@ Security is a Release 1 foundation. Authentication protocols, libraries, identit
 | NFR-SEC-014 | **Server-side enforcement.** The system shall enforce every authorization decision on the server for each request, whatever the user interface shows or hides. *Hidden buttons do not prevent direct requests.* | Security test sends each staff operation directly, without the dashboard, from accounts lacking the permission: all refused and recorded. *TST; ST.* | SRS-NFR-004, SRS-SEC-003, SRS-SEC-010, FR-STA-006; BR-SAL-005, BR-SEC-001, BR-SEC-005, BR-SEC-008, BR-SEC-009; BAC-07, BAC-23 | All | Must Have, R1, Derived | UBD-27 | Broken access control (OWASP Top 10). |
 | NFR-SEC-015 | **Object-level authorization.** The system shall check, for every request naming a specific order, address, account, inquiry, return, or refund, that the requester may access that record. *Customer data isolation depends on per-record checks.* | Test: changing a record identifier in a request never returns another customer's record. *TST; ST.* | SRS-SEC-014, SRS-CUS-008, FR-ACC-007; BR-CUS-004, BR-ORD-004, BR-SEC-010; BAC-05, BAC-06, BAC-13 | M01, M08, M11, M12 | Must Have, R1, Established Baseline | — | One customer reads another's orders and addresses. |
 | NFR-SEC-016 | **Privilege escalation prevention.** The system shall prevent a staff member from granting or widening their own access or approving their own role change. *Access control is only as strong as control of access changes.* | Test: self-assignment and self-approval are refused. *TST; ST.* | SRS-SEC-006, SRS-SEC-011, FR-STA-003; BR-ADM-008, BR-SEC-001, BR-SEC-005; BAC-23 | M02 | Must Have, R1, Conditional | UBD-27, UBD-43 | A staff member obtains unauthorized authority. |
-| NFR-SEC-017 | **Independent approval enforcement.** The system shall compare the individual people, not their roles, at each step of a sensitive operation, refuse self-approval and approver execution, and provide no bypass or emergency override unless the business explicitly authorizes one. *Multiple roles per person must not defeat separation (SEL-02, SEL-10).* | Test with one person holding several roles: every forbidden combination is refused; the oversight arrangement (FR-STA-008) is the only exception and is recorded. *TST; ST, AT.* | SRS-SEC-007, SRS-SEC-008, SRS-SEC-009, FR-STA-007; BR-SEC-002, BR-SEC-005; BAC-23, BAC-40 | M02, M04, M16, M17 | Should Have (Must Have recommended, Section 12.1), R1, Selected — Pending Formal Business Approval | UBD-27, UBD-43, UBD-44 | Stock or money moves without a second person. |
+| NFR-SEC-017 | **Independent approval enforcement.** The system shall compare the individual people, not their roles, at each step of a sensitive operation, refuse self-approval and approver execution, and provide no bypass or emergency override unless the business explicitly authorizes one. *Multiple roles per person must not defeat separation (SEL-02, SEL-10).* | Test with one person holding several roles: every forbidden combination is refused; the oversight arrangement (FR-STA-008) is the only exception and is recorded. *TST; ST, AT.* | SRS-SEC-007, SRS-SEC-008, SRS-SEC-009, FR-STA-007; BR-SEC-002, BR-SEC-005; BAC-23, BAC-40 | M02, M04, M16, M17 | Must Have (engineering safeguard; business priority of BR-SEC-002 remains Should Have pending amendment BA-A01, SRS-001 Section 30), R1, Selected — Pending Formal Business Approval | UBD-27, UBD-43, UBD-44 | Stock or money moves without a second person. |
 | NFR-SEC-018 | **Injection prevention.** The system shall pass user-supplied values to databases, search, and other interpreters only as data, never as part of a command or query text. *Injection gives attackers direct data access.* | Static analysis and security testing for injection find no exploitable case. *TST; ST, IN.* | SRS-NFR-003; BR-SAL-005, BR-SEC-003; BAC-07, BAC-32 | All | Must Have, R1, Derived | — | Data theft or alteration. |
 | NFR-SEC-019 | **Cross-site scripting prevention.** The system shall encode all output for its context, sanitize staff-entered rich content, and restrict which scripts a page may run. *Product content and inquiries are shown to other users.* | Security testing with script payloads in every input, including product content and contact forms, finds none executed. *TST; ST.* | SRS-NFR-003; BR-SAL-005, BR-SEC-003; BAC-07, BAC-32 | M03, M06, M12, M14 | Must Have, R1, Derived | — | Session theft and defacement. |
 | NFR-SEC-020 | **Cross-site request forgery prevention.** The system shall reject state-changing requests that do not prove they originate from the platform's own pages, wherever authentication relies on browser-sent credentials. *Prevents actions made through a signed-in user's browser without intent.* | Test: a forged cross-site request to change an address, cancel an order, or perform a staff action is refused. *TST; ST.* | SRS-NFR-002; BR-SEC-003, BR-SEC-010; BAC-06, BAC-32 | All | Must Have, R1, Derived | — | Unwanted cancellations or staff actions. |
@@ -292,7 +293,7 @@ Behaviour under failure, repetition, and delay. The mechanisms (transactions, me
 | NFR-INT-007 | **Quantities agree with movements.** The system shall be able to recompute every quantity from the approved opening stock and the movement history and report any disagreement. *Detects corruption or out-of-process changes.* | Scheduled check reports zero disagreements; any disagreement raises a critical alert (NFR-OBS-006). *TST, PRD; AT, MON.* | SRS-INV-011, SRS-INV-009; BR-INV-002, BR-INV-006, BR-INV-013; BAC-21, BAC-22 | M04 | Must Have, R1, Derived | — | Undetected stock corruption. |
 | NFR-INT-008 | **Authorized movements only.** The system shall change stock quantities only through recorded movements with a cause, and no interface shall allow a quantity to be edited directly. *Stock changes must be explainable.* | Inspection of every stock-changing path; NFR-INT-007 detects any out-of-process change. *TST; IN, AT.* | SRS-INV-009, SRS-INV-010, SRS-INV-015; BR-INV-006, BR-INV-008, BR-INV-013, BR-SEC-009; BAC-21, BAC-23 | M04 | Must Have, R1, Derived | UBD-45 | Unexplained stock changes. |
 | NFR-INT-009 | **Physical discrepancy handling.** The system shall record a counted shortage without altering quantities, show by how much physical stock falls short of reservations, identify the affected orders, keep their reservations intact, and let authorized staff resolve each order. *Physical loss happens; the software must not hide it or decide for the business.* | Scenario test of Section 7.6: counted 10 against sellable 20 and reserved 15 produces the stated outcome; the system chooses no order to cancel. *TST; AT.* | SRS-INV-017, SRS-INV-018, FR-INV-011, FR-INV-012; BR-INV-008, BR-INV-012; BAC-21, BAC-22 | M04, M08, M11 | Must Have, R1, Proposed | UBD-45, UBD-61 | Orders accepted that cannot be fulfilled. |
-| NFR-INT-010 | **Sales hold during discrepancy.** The system shall let authorized staff place a SKU on sales hold so that no new reservation is made for it until the discrepancy is resolved, if the business approves this control. *Stops further sales of stock known to be short.* | Proposed control. Test: a held SKU shows as unavailable and accepts no new order; existing reservations are unchanged. *TST; AT.* | FR-INV-011, SRS-INV-018; BR-INV-012; BAC-22 | M04, M06 | Should Have (proposed; SRS sources Must Have), R1, Proposed | UBD-45, UBD-61 | Further unfulfillable orders during investigation. |
+| NFR-INT-010 | **Sales hold during discrepancy.** The system shall create no new reservation for a SKU while it is on sales hold (FR-INV-024), including for placements in progress when the hold takes effect. *Stops further sales of stock known to be short.* | Proposed control requiring approval. Concurrency test: placements submitted while the hold is applied create no reservation once the hold has taken effect; existing reservations are unchanged; NFR-INT-001 holds. *TST; AT.* | FR-INV-011, SRS-INV-018; BR-INV-012; BAC-22 | M04, M06 | Should Have (proposed; SRS sources Must Have), R1, Proposed | UBD-45, UBD-61 | Further unfulfillable orders during investigation. |
 | NFR-INT-011 | **Historical order preservation.** The system shall keep order lines, amounts, rates, contact details, and addresses exactly as placed, whatever later changes occur. *Orders are business records.* | Test changes products, prices, rates, and profiles after placement; orders unchanged. *TST; AT.* | SRS-ORD-003, SRS-ORD-004, SRS-ORD-005, SRS-ORD-006; BR-CUR-006, BR-ORD-007; BAC-14 | M08 | Must Have, R1, Derived | UBD-10 | Disputes cannot be resolved. |
 | NFR-INT-012 | **Record integrity.** The system shall give business records unique identifiers never reused, relate every order line to one SKU, every payment and refund to one order, and every movement to one SKU, and keep every order total equal to its components. *Relationships carry business meaning.* | Integrity checks over test and production data report zero orphaned records and zero total mismatches. *TST, PRD; AT, MON.* | SRS-DAT-001, SRS-DAT-003, SRS-DAT-004; BR-CAT-004, BR-CUR-008, BR-INV-006, BR-ORD-002, BR-PAY-005, BR-PAY-011; BAC-07, BAC-13, BAC-21, BAC-26, BAC-29 | All | Must Have, R1, Derived | — | Orphaned or inconsistent records. |
 | NFR-INT-013 | **Exact monetary values.** The system shall store and calculate money as exact decimal values with an explicit currency, applying rounding only where an approved rule says so. *Rounding errors accumulate and cannot be reconciled.* | Tests compare calculations with exact expected values; inspection finds no binary floating point for money. Rounding rules remain deferred (UBD-09). *TST; AT, IN.* | SRS-CUR-010, SRS-CUR-011; BR-CUR-007, BR-CUR-008; BAC-07, BAC-26 | M07, M08, M17 | Must Have, R1, Established Baseline | UBD-09 | Amounts that do not reconcile. |
@@ -552,7 +553,7 @@ Illustrative case: recorded sellable 20, reserved 15, available 5; verified phys
 |---|---|---|
 | Count recorded | The count and its difference of 10 from sellable stock are recorded; quantities do not change | FR-INV-012, NFR-INT-009 |
 | Shortage against reservations | The system shows that physical stock is 5 short of reserved stock | NFR-INT-009 |
-| Further sales | With no hold, the 5 available units could still be sold. **Proposed control:** authorized staff may place the SKU on sales hold, stopping new reservations (requires approval) | NFR-INT-010 |
+| Further sales | With no hold, the 5 available units could still be sold. **Proposed control, recommended:** authorized staff place the SKU on sales hold until authorized reconciliation, stopping new reservations (requires Business Owner approval) | FR-INV-024, NFR-INT-010 |
 | Affected orders | All orders holding reservations for the SKU are listed as order exceptions; their reservations stay intact | FR-INV-011, NFR-INT-009 |
 | Which orders are affected | Not decided by the system. Authorized staff decide which orders to fulfill, delay, or cancel, with reasons | FR-RET-004 |
 | Correcting stock | The reduction is applied by an approved adjustment once reserved stock no longer exceeds what will remain | FR-INV-010, FR-INV-011 |
@@ -570,7 +571,7 @@ Illustrative case: recorded sellable 20, reserved 15, available 5; verified phys
 | Person with several roles attempts two steps | Refused for whichever step comes second |
 | Oversight arrangement | Only as configured by the Business Owner (FR-STA-008); every use recorded and reported |
 | Emergency bypass | None exists unless the business explicitly authorizes one |
-| Priority | NFR-SEC-017 carries Should Have from SRS-SEC-007 and SRS-SEC-008; Must Have is recommended (Section 12.1, finding 1) |
+| Priority | Must Have as an engineering safeguard from Version 1.1; the business priority of BR-SEC-002 remains Should Have pending amendment BA-A01 (SRS-001 Section 30) |
 
 ### 7.8 Financial Integrity
 
@@ -659,7 +660,7 @@ Every value below is **proposed**, has not been validated against real infrastru
 | TGT-18 | Guest verification | Challenge valid 10 minutes and single use; 5 attempts per challenge; 5 challenges per order per hour; verified access lasts 30 minutes | Limits guessing and replay of the only guest protection | Channel undecided (UBD-25) | Security tests | Automated and security test | Security owner; Business Owner | Proposed — not approved | Channel selected | NFR-SEC-033 |
 | TGT-19 | Account recovery | Token valid 30 minutes, single use | Short window limits interception risk | Channel undecided (UBD-25) | Security tests | Automated test | Security owner | Proposed — not approved | Channel selected | NFR-SEC-006 |
 | TGT-20 | Pickup code guessing resistance | Probability of guessing a valid code for a given order within the allowed attempts ≤ 1 in 1,000,000; after 5 failed verifications the order is flagged for staff review | Protects goods without inventing a code format | Staff verify against a specific order | Analysis of code space and attempt limits | Analysis and security test | Security owner; Business Owner for the review step | Proposed — not approved | Code format decided in design | NFR-SEC-034 |
-| TGT-21 | Password length | Customers at least 8 characters; staff at least 12; at least 64 accepted | Length resists guessing; staff accounts carry more authority | Blocklist applied (NFR-SEC-002) | Tests | Automated test | Security owner | Proposed — not approved | — | NFR-SEC-002 |
+| TGT-21 | Password length | Customers at least 8 characters (15 offered as an option for the security owner, since customer accounts use passwords alone); staff at least 15 characters while staff use passwords alone; at least 64 accepted; no composition rules | Length resists guessing; staff accounts carry more authority. Version 1.1 aligns staff with current guidance for password-only accounts (NIST SP 800-63B revision 4, used as guidance) | Blocklist applied (NFR-SEC-002) | Tests | Automated test | Security owner | Proposed — not approved | — | NFR-SEC-002 |
 | TGT-22 | Recovery Point Objective (database) | ≤ 1 hour of committed data at risk | Orders and payments in the last hour can usually be reconstructed from provider and staff records; less loss costs more | Backup capability of the chosen platform | Restoration test | Restoration test | Business Owner, weighing cost | Proposed — not approved | Cost review or order volume known | NFR-REC-001 |
 | TGT-23 | Recovery Time Objective | Service restored within 4 hours of a decision to restore | Achievable by a small team with documented procedures | Operations arrangement undecided (UBD-48) | Restoration test, timed | Restoration test | Business Owner | Proposed — not approved | Operations arrangement decided | NFR-REC-002 |
 | TGT-24 | Backup frequency | Daily full backup plus continuous or at least hourly capture of changes | Needed to meet TGT-22 | — | Backup records | Inspection, monitoring | Technical lead | Proposed — not approved | TGT-22 changes | NFR-REC-001 |
@@ -672,6 +673,48 @@ Every value below is **proposed**, has not been validated against real infrastru
 | TGT-31 | Critical alert latency | Alert raised within 5 minutes of detection | Allows action before many customers are affected | Monitoring arrangement undecided (UBD-48) | Injected failures | Demonstration | Technical lead | Proposed — not approved | — | NFR-OBS-006 |
 | TGT-32 | Deployment recovery | Failed deployment rolled back or forward-fixed within 30 minutes | Limits outage from a bad release | — | Deployment exercise | Demonstration | Technical lead | Proposed — not approved | — | NFR-DEP-007 |
 | TGT-33 | External call timeout | Synchronous external calls time out within 10 s; a customer waiting on a provider is told the status within 30 s | Prevents stalls when providers are slow | Provider limits unknown (UBD-11, UBD-25) | Simulator tests | Integration test | Technical lead | Proposed — not approved | Provider selected and its limits known | NFR-REL-007 |
+
+### 9.1 Target Review (Version 1.1)
+
+Each target was reviewed for what it needs before it can be relied on. "Yes" means the target needs that step; an architecture input may be used as a design assumption now and revised later. No target has been measured, validated, or approved, and the hypothetical workloads are not customer traffic.
+
+| Target | Initial architecture design input | Infrastructure validation | Business workload information | Security approval | Business approval | Other dependency |
+|---|---|---|---|---|---|---|
+| TGT-01 | Yes | Yes | Yes | — | Yes | — |
+| TGT-02 | Yes | Yes | Yes | — | — | — |
+| TGT-03 | Yes | Yes | Yes | — | — | — |
+| TGT-04 | Yes | Yes | Yes | — | Yes | Payment provider time excluded until UBD-11 |
+| TGT-05 | Yes | Yes | Yes | — | — | — |
+| TGT-06 | Yes | Yes | Yes | — | — | — |
+| TGT-07 | Yes | Yes | Yes | — | — | — |
+| TGT-08 | Yes | Yes | — | — | Yes | Device and network data (UBD-53) |
+| TGT-09 | Yes | — | — | — | — | Device and network data (UBD-53) |
+| TGT-10 | Yes | Yes | Yes | — | — | — |
+| TGT-11 | — | — | Yes | — | Yes | Hypothetical until UBD-34 is answered |
+| TGT-12 | Yes | Yes | Yes | — | — | — |
+| TGT-13 | Yes | Yes | Yes | — | Yes | Operations arrangement (UBD-48) and budget (UBD-35) |
+| TGT-14 | — | — | — | — | Yes | Operating hours (UBD-33) |
+| TGT-15 | Yes | — | — | Yes | Yes | — |
+| TGT-16 | Yes | — | — | Yes | Yes | Staff shift patterns (UBD-52) |
+| TGT-17 | Yes | — | — | Yes | — | — |
+| TGT-18 | Yes | — | — | Yes | Yes | Channel (UBD-25) |
+| TGT-19 | Yes | — | — | Yes | — | Channel (UBD-25) |
+| TGT-20 | Yes | — | — | Yes | Yes | Code format chosen in technical design |
+| TGT-21 | Yes | — | — | Yes | — | Revised in Version 1.1 |
+| TGT-22 | Yes | Yes | — | — | Yes | Cost (UBD-35) |
+| TGT-23 | Yes | Yes | — | — | Yes | Operations arrangement (UBD-48) |
+| TGT-24 | Yes | Yes | — | — | — | — |
+| TGT-25 | — | Yes | — | — | Yes | Kept apart from legal retention (UBD-29) |
+| TGT-26 | — | — | — | — | — | Technical lead |
+| TGT-27 | Yes | Yes | — | — | — | — |
+| TGT-28 | Yes | — | — | — | — | Development constraint only |
+| TGT-29 | Yes | — | — | — | — | Catalog administrator consulted |
+| TGT-30 | — | — | — | Yes | — | Operations arrangement (UBD-48) |
+| TGT-31 | Yes | Yes | — | — | — | Operations arrangement (UBD-48) |
+| TGT-32 | Yes | Yes | — | — | — | — |
+| TGT-33 | Yes | Yes | — | — | — | Provider limits (UBD-11, UBD-25) |
+
+Totals: initial architecture design input 28; infrastructure validation 19; business workload information 11; security approval 8; business approval 13. Targets needing no approval beyond the technical lead: TGT-02, TGT-03, TGT-05, TGT-06, TGT-07, TGT-09, TGT-10, TGT-12, TGT-24, TGT-26, TGT-27, TGT-28, TGT-29, TGT-31, TGT-32, TGT-33.
 
 **Not engineering targets.** These remain business or legal decisions: legal record retention (UBD-29), currency rounding and presentation (UBD-09, UBD-54), exchange rate source and frequency (UBD-07, UBD-08), payment provider performance (UBD-11), delivery pricing (UBD-14), expected volumes (UBD-34), operations and support arrangement (UBD-48), and any service-level agreement.
 
@@ -833,6 +876,20 @@ Each is preserved for Task 12 (Requirements Consolidation). No source document w
 | 4 | Compound requirement | SRS-NFR-024 combines staff guidance with operations documentation, and SRS-NFR-002 combines session protection, sign-out, and inactivity. | Split here: SRS-NFR-024 into NFR-MNT-007 (staff guidance, decisions) and NFR-REC-008 (recovery procedures); SRS-NFR-002 into NFR-SEC-009 to NFR-SEC-012. |
 | 5 | Missing values | SRS-NFR-011, SRS-NFR-017, SRS-NFR-018, SRS-NFR-028, and SRS-NFR-029 depend on targets the business has not set. | Proposed engineering targets in Section 9; all require approval. |
 
+### 12.3 Consolidation Status (Version 1.1)
+
+| Item | Status in Version 1.1 |
+|---|---|
+| 12.1 finding 1 | NFR-SEC-017 Must Have as an engineering safeguard; business priority awaits amendment BA-A01 |
+| 12.1 findings 2, 4, 5, 8 | Recorded in SRS-001 Section 30 with the decisions they need; finding 4 resolved with FR-INV-024 and the reworded NFR-INT-010 |
+| 12.1 finding 3 | Staff session period proposed (TGT-16); approval pending |
+| 12.1 findings 6, 7 | Target review in Section 9.1; BAC-34 and BAC-42 have acceptance criteria in AC-001 |
+| 12.2 item 1 | Resolved: FR-ACC-001 neutral response; NFR-SEC-004 reworded for practical enumeration resistance |
+| 12.2 items 2 to 5 | No change beyond SRS-001 classification notes; SRS-NFR-012 and SRS-NFR-027 priority recommendations remain open |
+| Credential confidentiality | NFR-SEC-003 reworded to permit intended delivery to the authorized recipient while forbidding accidental disclosure |
+| Password length | TGT-21 revised: staff at least 15 while passwords are the only factor; still proposed |
+| Correction to the Version 1.0 completion report | The report gave 155 Must Have and 30 Should Have; the Version 1.0 document itself gave 156 and 29. Version 1.1 gives 157 and 28 |
+
 ---
 
 ## 13. Validation Performed
@@ -855,6 +912,8 @@ Each is preserved for Task 12 (Requirements Consolidation). No source document w
 
 **Limitations.** No requirement or target has been tested, measured, or validated against infrastructure. Automated checks cover identifiers, references, derived fields, structure, and the placement of numbers, not meaning. No stakeholder has reviewed this document.
 
+**Version 1.1.** The checks above describe Version 1.0. Version 1.1 changes were checked by the Task 10 cross-document validation reported in AC-001 Section 11.
+
 ---
 
 ## 14. Approval and Revision History
@@ -871,3 +930,4 @@ Each is preserved for Task 12 (Requirements Consolidation). No source document w
 | Version | Date | Author | Summary |
 |---|---|---|---|
 | 1.0 | 2026-12-06 | Software Requirements Engineering | Initial version: 187 non-functional requirements in 18 domains, 33 proposed engineering targets, 12 quality attribute scenarios; covers all 42 non-functional SRS requirements. No requirement or target is approved. |
+| 1.1 | 2026-12-06 | Software Requirements Engineering | Task 10 consolidation: NFR-SEC-003 and NFR-SEC-004 reworded; NFR-SEC-017 Must Have as an engineering safeguard; NFR-INT-010 restated as the quality condition of FR-INV-024; TGT-21 revised; Section 9.1 target review and Section 12.3 added. Still 187 requirements and 33 proposed targets. Nothing approved or measured. |

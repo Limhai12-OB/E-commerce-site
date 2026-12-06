@@ -7,7 +7,7 @@
 | Document ID | SRS-001 |
 | Document title | Software Requirements Specification |
 | Project | Commercial E-commerce Platform |
-| Version | 1.0 |
+| Version | 1.1 |
 | Phase | Software Requirements Engineering |
 | Status | Draft — Pending Requirements Review |
 | Business baseline | Consolidated Phase 01 documentation (commit `3fa9a5b70ddc7aa7e7d4692797a6895fa335f205`) |
@@ -16,7 +16,9 @@
 | Date | 2026-12-06 |
 | Source documents | BA-001 Version 1.2, BA-002 Version 1.1, BA-003 Version 1.1, BA-004 Version 1.1, BA-005 Version 1.1 |
 | Guidance | ISO/IEC/IEEE 29148, used as guidance for organization and requirement quality. No conformance or certification is claimed. |
-| Next planned document | Detailed Functional Requirements (Task 08) |
+| Related documents | FR-001 Version 1.1, NFR-001 Version 1.1, UC-001 Version 1.0, AC-001 Version 1.0 |
+| Consolidation | Section 30 (Task 10, requirements finalization) |
+| Next planned document | Combined Product and UX/UI Design (Task 11) |
 
 **Approval.** This specification has not been reviewed or approved. Its business sources are a consolidated planning baseline that the Business Owner has not formally approved. Nothing here authorizes implementation.
 
@@ -657,8 +659,8 @@ The selected model (SEL-04) is: **available online stock = sellable online stock
 | SRS-INV-014 | **Restoration only by decision.** The system shall move returned or recovered goods into sellable online stock only through a recorded staff classification decision and never automatically. *Rationale: Returned goods re-enter sale only by decision (SEL-28).* | BR-INV-010, BR-RET-005 | RULE-INV-014, RULE-RET-006 | Inventory Manager (STK-03) | Must Have, R1 | Established Baseline | — | FT, DI |
 | SRS-INV-015 | **Stock adjustments.** The system shall let authorized staff record a stock adjustment with its reason and shall reject an adjustment without a reason. *Rationale: Corrections must be explained.* | BR-INV-008, BR-SEC-009 | RULE-INV-015, RULE-AUD-003 | Inventory Manager (STK-03) | Must Have, R1 | Established Baseline | UBD-45 | FT, ST |
 | SRS-INV-016 | **Adjustment approval.** The system shall apply a stock adjustment only after approval by a person other than the person who executes it, under the sensitive operation controls of SRS-SEC-007. *Rationale: Separate approval and execution (SEL-10).* | BR-INV-008, BR-SEC-002 | RULE-INV-017, RULE-AUT-006 | Inventory Manager (STK-03) | Must Have, R1 | Selected — Pending Formal Business Approval | UBD-45, SRS-SEC-007; via rules: UBD-27 | ST, FT |
-| SRS-INV-017 | **Adjustments that break reservations.** The system shall, when an approved reduction would leave sellable online stock below reserved online stock, identify the orders whose reservations can no longer be met and record them as order exceptions. *Rationale: Stock shortfalls must surface as exceptions, not silent oversells.* | BR-INV-008 | RULE-INV-016, RULE-ORD-015 | Inventory Manager (STK-03) | Must Have, R1 | Derived | — | FT, DI |
-| SRS-INV-018 | **Reconciliation by count.** The system shall let authorized staff record a physical count of the online allocation for each SKU, show its difference from the recorded quantity, and correct the difference only through a recorded adjustment. *Rationale: Recorded stock must be compared with the shelf.* | BR-INV-012 | RULE-INV-019, RULE-INV-015 | Inventory Manager (STK-03) | Must Have, R1 | Proposed | UBD-45, UBD-61 | FT, BAT |
+| SRS-INV-017 | **Adjustments that break reservations.** The system shall, when an approved reduction would leave sellable online stock below reserved online stock, not apply the reduction, identify the orders whose reservations can no longer be met, and record them as order exceptions for authorized staff to resolve. *Rationale: Stock shortfalls must surface as exceptions, not silent oversells. Consistent with SRS-INV-005 (Section 30, finding 03).* | BR-INV-008 | RULE-INV-016, RULE-ORD-015 | Inventory Manager (STK-03) | Must Have, R1 | Derived | — | FT, DI |
+| SRS-INV-018 | **Reconciliation by count.** The system shall let authorized staff record a physical count of the online allocation for each SKU, show its difference from the recorded quantity, and correct the difference only through a recorded adjustment. *Rationale: Recorded stock must be compared with the shelf. Recording a count changes no quantity; the proposed sales hold is FR-INV-024 (Section 30.3).* | BR-INV-012 | RULE-INV-019, RULE-INV-015 | Inventory Manager (STK-03) | Must Have, R1 | Proposed | UBD-45, UBD-61 | FT, BAT |
 | SRS-INV-019 | **Low-stock visibility.** The system shall show authorized staff the SKUs whose available online stock is at or below a level the business configures for each SKU. *Rationale: Staff must see what is running low.* | BR-INV-011 | RULE-INV-020 | Inventory Manager (STK-03) | Should Have, R1 | Proposed | — | FT |
 | SRS-INV-020 | **Stock visibility.** The system shall show authorized staff, for each SKU, its sellable, reserved, available, damaged, and returned-awaiting-inspection online quantities. *Rationale: Staff need the full quantity model.* | BR-ADM-003, BR-INV-003 | RULE-INV-006 | Inventory Manager (STK-03) | Must Have, R1 | Established Baseline | via rules: UBD-61 | FT |
 | SRS-INV-021 | **Reservation at order placement.** The system shall reserve stock for every line of an order from available online stock at the moment the order is placed, in the same operation that creates the order. *Rationale: Reserve when an order is placed (SEL-07).* | BR-INV-004 | RULE-RSV-002, RULE-RSV-003 | System | Must Have, R1 | Established Baseline | — | FT, DI |
@@ -757,7 +759,7 @@ Customers may request cancellation before dispatch or collection, and staff deci
 | SRS-ORD-021 | **A request changes nothing.** The system shall leave the order, its reservations, and its payment unchanged by a cancellation request until authorized staff approve it. *Rationale: A request is not a cancellation.* | BR-ORD-011 | RULE-CAN-011 | System | Should Have, R1 | Selected — Pending Formal Business Approval | — | FT, DI |
 | SRS-ORD-022 | **No request after dispatch.** The system shall refuse a customer cancellation request for an order already dispatched or collected and shall direct the customer to the return route. *Rationale: Dispatched orders follow failed delivery or return routes.* | BR-ORD-011, BR-ORD-005 | RULE-CAN-007, RULE-CAN-006 | Customer (STK-09) | Should Have, R1 | Selected — Pending Formal Business Approval | via rules: UBD-19, UBD-20 | FT |
 | SRS-ORD-023 | **Staff cancellation review.** The system shall let authorized staff approve or reject a cancellation request, or cancel an order on their own decision before handover, recording who decided, when, and why. *Rationale: Staff review every request (SEL-25).* | BR-ORD-005 | RULE-CAN-001, RULE-CAN-002, RULE-CAN-008 | Order Manager (STK-04) | Must Have, R1 | Selected — Pending Formal Business Approval | UBD-40 | FT |
-| SRS-ORD-024 | **Effects of cancellation.** The system shall, on cancellation before handover, release the order's reservations, mark its fulfillment cancelled, and record that no stock deduction is reversed. *Rationale: Cancelling before handover needs no stock return.* | BR-ORD-005 | RULE-CAN-003, RULE-CAN-010, RULE-RSV-007 | System | Must Have, R1 | Selected — Pending Formal Business Approval | — | FT, DI |
+| SRS-ORD-024 | **Effects of cancellation.** The system shall apply the effects of cancellation according to the order's stage: before handover, release the order's reservations and mark its fulfillment cancelled; after a failed delivery, keep the consumed reservation and the recorded deduction and send any returned goods to inspection. *Rationale: Cancelling before handover needs no stock return; after dispatch, stock changes only through inspection (Section 30, finding 09).* | BR-ORD-005 | RULE-CAN-003, RULE-CAN-010, RULE-RSV-007 | System | Must Have, R1 | Selected — Pending Formal Business Approval | — | FT, DI |
 | SRS-ORD-025 | **Cancelling a paid order.** The system shall raise a refund request for the amount paid when a paid order is cancelled, without paying any refund by the cancellation itself. *Rationale: Cancellation does not pay a refund.* | BR-ORD-005, BR-PAY-008 | RULE-CAN-004, RULE-CAN-005 | System | Must Have, R1 | Conditional · payment-dependent | UBD-21; via rules: UBD-44 | FT |
 | SRS-ORD-026 | **Cancellation notification.** The system shall notify the customer when their order is cancelled, with the reason. *Rationale: Customers learn of cancellation.* | BR-NOT-006 | RULE-CAN-009 | System | Must Have, R1 | Established Baseline | UBD-25 | FT |
 | SRS-RET-001 | **Return request recording.** The system shall let a customer, or staff on the customer's behalf, record a return request against a delivered or collected order and track it to its outcome. *Rationale: Selected basic return management (SEL-26).* | BR-RET-001 | RULE-RET-001, RULE-RET-004 | Customer (STK-09) | Should Have, R1 | Selected — Pending Formal Business Approval | UBD-20 | FT |
@@ -853,8 +855,8 @@ The dashboard serves staff according to their roles; not every staff member has 
 | SRS-ADM-006 | **Fulfillment administration.** The system shall let authorized staff manage delivery and pickup from preparation to completion. *Rationale: Fulfillment administration.* | BR-ADM-006 | RULE-DLV-005, RULE-PUP-009 | Order Manager (STK-04) | Must Have, R1 | Established Baseline | via rules: UBD-12 | FT |
 | SRS-ADM-007 | **Customer administration.** The system shall let authorized staff find and view customer records needed to support customers, and record staff corrections to personal information. *Rationale: Support needs customer records.* | BR-ADM-007 | RULE-AUT-010, RULE-DAT-004 | Customer Support Representative (STK-06) | Should Have, R1 | Proposed | UBD-29; via rules: UBD-27 | FT |
 | SRS-ADM-008 | **Business settings.** The system shall let authorized staff maintain the business information and operating values the platform relies on, recording each change and who made it. *Rationale: Settings drive behaviour.* | BR-ADM-009 | RULE-AUT-013 | Administrator (STK-02) | Should Have, R1 | Proposed | UBD-27 | FT |
-| SRS-ADM-009 | **Operational overview.** The system shall give the Business Owner and managers an overview of current orders, stock, payments, and outstanding exceptions. *Rationale: Oversight at a glance.* | BR-ADM-010 | — | Business Owner (STK-01) | Should Have, R1 | Proposed | — | FT, BAT |
-| SRS-ADM-010 | **Responsive dashboard.** The system shall present the Administration Dashboard so that it adapts to the screen sizes staff use. *Rationale: Selected responsive dashboard (SEL-35).* | BR-ADM-011 | — | Authorized staff (roles per UBD-27) | Should Have, R1 | Selected — Pending Formal Business Approval | UBD-52 | DM, FT |
+| SRS-ADM-009 | **Operational overview.** The system shall give the Business Owner and managers an overview of current orders, stock, payments, and outstanding exceptions. *Rationale: Oversight at a glance. Proposed content in FR-ADM-002.* | BR-ADM-010 | — | Business Owner (STK-01) | Should Have, R1 | Proposed | — | FT, BAT |
+| SRS-ADM-010 | **Responsive dashboard.** The system shall present the Administration Dashboard so that it adapts to the screen sizes staff use. *Rationale: Selected responsive dashboard (SEL-35). Classification: non-functional; elaborated by NFR-USA-002.* | BR-ADM-011 | — | Authorized staff (roles per UBD-27) | Should Have, R1 | Selected — Pending Formal Business Approval | UBD-52 | DM, FT |
 | SRS-ADM-011 | **Staff alerts.** The system shall alert responsible staff to events that need their action, including order exceptions, failed notifications, failed deliveries, and pending approvals. *Rationale: Staff must act on exceptions.* | BR-NOT-008 | RULE-NOT-011, RULE-NOT-008 | Authorized staff (roles per UBD-27) | Should Have, R1 | Proposed | via rules: UBD-25 | FT |
 
 ### 14.14 Staff Authorization and Governance
@@ -879,7 +881,7 @@ Registered customers see notifications in their account; all customers receive e
 |---|---|---|---|---|---|---|---|---|
 | SRS-NOT-001 | **Order confirmation notification.** The system shall notify the customer when their order is accepted. *Rationale: Confirmed notification.* | BR-NOT-001 | RULE-NOT-001 | System | Must Have, R1 | Established Baseline | UBD-25 | FT |
 | SRS-NOT-002 | **Payment confirmation notification.** The system shall notify the customer when a payment for their order is confirmed, where applicable. *Rationale: Confirmed notification.* | BR-NOT-002 | RULE-NOT-002 | System | Should Have, R1 | Established Baseline | UBD-25 | FT |
-| SRS-NOT-003 | **Order status notifications.** The system shall notify the customer of significant changes to their order. *Rationale: Confirmed notification.* | BR-NOT-003 | RULE-NOT-004 | System | Should Have, R1 | Established Baseline | UBD-25 | FT |
+| SRS-NOT-003 | **Order status notifications.** The system shall notify the customer of the order status changes defined in FR-NOT-003. *Rationale: Confirmed notification; "significant changes" defined in Version 1.1 (Section 30, finding 10).* | BR-NOT-003 | RULE-NOT-004 | System | Should Have, R1 | Established Baseline | UBD-25 | FT |
 | SRS-NOT-004 | **Delivery notifications.** The system shall notify the customer when their order is out for delivery and when it is delivered. *Rationale: Confirmed notification.* | BR-NOT-004 | RULE-NOT-005 | System | Should Have, R1 | Established Baseline | UBD-25, UBD-12 | FT |
 | SRS-NOT-005 | **Ready-for-pickup notification.** The system shall notify the customer when a pickup order is ready, stating where and when to collect and how to present the pickup code. *Rationale: Ready-for-pickup notification is confirmed.* | BR-FUL-009, BR-NOT-005 | RULE-PUP-005 | System | Must Have, R1 | Established Baseline | UBD-25, UBD-33 | FT |
 | SRS-NOT-006 | **Refund notification.** The system shall notify the customer when a refund is made. *Rationale: Confirmed notification.* | BR-NOT-007 | RULE-REF-013 | System | Must Have, R1 | Established Baseline | UBD-25 | FT |
@@ -1037,7 +1039,7 @@ No screen, layout, or component is specified.
 | SRS-INT-004 | **Media storage.** The system shall store product images and serve them to the Customer Storefront and the Administration Dashboard. *Rationale: Products are presented with images.* | BR-CAT-006 | RULE-CAT-006 | System | Must Have, R1 | Proposed | via rules: UBD-41 | IT |
 | SRS-INT-005 | **External service failure.** The system shall handle the unavailability of an external service without leaving partial business records and shall make the failure visible to staff. *Rationale: External failures must not corrupt records.* | BR-NOT-008, BR-PAY-004 | RULE-NOT-007, RULE-CHK-014 | System | Must Have, R1 | Derived | — | IT |
 | SRS-INT-006 | **Delivery provider integration.** The system shall exchange delivery bookings and tracking with third-party delivery providers where the business decides to integrate them. *Rationale: Release 2 option.* | BR-FUL-014 | — | System | Could Have, R2 | Proposed | UBD-12 | IT |
-| SRS-INT-007 | **No mandatory special hardware.** The system shall not require barcode scanners, label printers, payment terminals, or point-of-sale hardware in Release 1. *Rationale: Point of sale is excluded (CON-15); no hardware is confirmed.* | BR-ADM-001 | — | System | Must Have, R1 | Derived | UBD-52 | IN |
+| SRS-INT-007 | **No mandatory special hardware.** The system shall not require barcode scanners, label printers, payment terminals, or point-of-sale hardware in Release 1. *Rationale: Point of sale is excluded (CON-15); no hardware is confirmed. Classification: constraint; elaborated by NFR-CMP-004.* | BR-ADM-001 | — | System | Must Have, R1 | Derived | UBD-52 | IN |
 
 No endpoint, payload, schema, or protocol contract is defined.
 
@@ -1099,7 +1101,7 @@ The entities are conceptual business information. Tables, keys, data types, inde
 | SRS-DAT-001 | **Unique identifiers.** The system shall give SKUs, orders, payment transactions, refunds, return requests, goods receipts, and stock movements identifiers that are unique and never reused. *Rationale: Business identifiers are unique.* | BR-ORD-002, BR-CAT-004, BR-PAY-005 | RULE-DAT-001, RULE-PAY-005 | System | Must Have, R1 | Derived | — | DI |
 | SRS-DAT-002 | **Preserved transaction history.** The system shall not alter or delete recorded orders, payments, refunds, stock movements, or goods receipts, and shall correct them only by further records. *Rationale: Transaction history is preserved.* | BR-ORD-006, BR-INV-006, BR-PAY-011 | RULE-DAT-002 | System | Must Have, R1 | Derived | — | DI, ST |
 | SRS-DAT-003 | **Consistent financial figures.** The system shall keep every order total equal to the sum of its components, and the amount paid less the amount refunded equal to the net amount received. *Rationale: Financial figures must agree.* | BR-CUR-008, BR-PAY-011 | RULE-DAT-008, RULE-PRI-015 | System | Must Have, R1 | Derived | — | DI |
-| SRS-DAT-004 | **Related records.** The system shall relate every order line to one SKU, every payment and refund to one order, and every stock movement to one SKU. *Rationale: Records must be reconcilable.* | BR-PAY-005, BR-INV-006 | RULE-PAY-005, RULE-FIN-002, RULE-SKU-012 | System | Must Have, R1 | Derived | — | DI |
+| SRS-DAT-004 | **Related records.** The system shall relate every order line to one SKU, every payment and refund to one order, and every stock movement to one SKU. *Rationale: Records must be reconcilable. Classification: data integrity; elaborated by NFR-INT-012.* | BR-PAY-005, BR-INV-006 | RULE-PAY-005, RULE-FIN-002, RULE-SKU-012 | System | Must Have, R1 | Derived | — | DI |
 | SRS-DAT-005 | **Personal information retention.** The system shall be able to remove or reduce a customer's personal information as the approved retention policy requires while keeping the transaction records that refer to it. *Rationale: Preservation is not indefinite retention.* | BR-CUS-005 | RULE-DAT-003, RULE-GST-009 | Platform operations (STK-14) | Must Have, R1 | Conditional | UBD-29 | FT, IN |
 | SRS-DAT-006 | **Record retention.** The system shall keep business records for the periods the approved retention policy and the law require. *Rationale: Retention periods are unresolved.* | BR-ORD-006 | RULE-DAT-007 | Platform operations (STK-14) | Must Have, R1 | Conditional | UBD-29 | IN |
 | SRS-DAT-007 | **Recorded personal data corrections.** The system shall let a customer or authorized staff correct the customer's personal information and shall record corrections made by staff. *Rationale: Corrections must be attributable.* | BR-CUS-010, BR-ADM-007 | RULE-DAT-004 | Customer Support Representative (STK-06) | Should Have, R1 | Proposed | UBD-29 | FT |
@@ -1316,15 +1318,15 @@ BA-005 DT-12 lists the sensitive administrative actions. The software applies SR
 | SRS-SEC-004 | **Multiple roles per person.** The system shall allow one staff member to hold several roles. *Rationale: One employee may hold multiple roles (SEL-02).* | BR-SEC-001, BR-SEC-002 | RULE-AUT-006 | Administrator (STK-02) | Must Have, R1 | Selected — Pending Formal Business Approval | UBD-27 | FT |
 | SRS-SEC-005 | **Configurable role assignments.** The system shall let the business configure which roles exist, which operations each grants, and which operations are treated as sensitive, without a fixed assignment of people to roles. *Rationale: Actual assignments are undecided.* | BR-SEC-001, BR-ADM-008 | RULE-AUT-012, RULE-PUP-011, RULE-REF-003, RULE-FIN-008 | Administrator (STK-02) | Must Have, R1 | Conditional | UBD-27, UBD-43; via rules: UBD-44, UBD-46, UBD-47 | FT, IN |
 | SRS-SEC-006 | **Access approval.** The system shall grant or widen staff access only after approval by the person the business appoints, recorded with the change. *Rationale: Access is approved before it is granted.* | BR-ADM-008, BR-SEC-005 | RULE-AUT-003, RULE-AUT-008 | Administrator (STK-02) | Must Have, R1 | Conditional | UBD-27, UBD-43 | FT, ST |
-| SRS-SEC-007 | **Sensitive operation workflow.** The system shall carry out each sensitive operation as a request, an approval, and an execution, recording who performed each step. *Rationale: Selected separation of approval and execution (SEL-10).* | BR-SEC-002, BR-SEC-005 | RULE-AUT-005, RULE-AUT-015, RULE-AUD-004 | System | Should Have, R1 | Selected — Pending Formal Business Approval | UBD-27 | FT, ST |
-| SRS-SEC-008 | **No self-approval.** The system shall prevent the requester of a sensitive operation from approving it and the approver from executing it, whatever roles they hold. *Rationale: Multiple roles must not bypass approval.* | BR-SEC-002 | RULE-AUT-006, RULE-REF-002 | System | Should Have, R1 | Selected — Pending Formal Business Approval | via rules: UBD-27, UBD-44 | ST |
+| SRS-SEC-007 | **Sensitive operation workflow.** The system shall carry out each sensitive operation as a request, an approval, and an execution, recording who performed each step. *Rationale: Selected separation of approval and execution (SEL-10).* | BR-SEC-002, BR-SEC-005 | RULE-AUT-005, RULE-AUT-015, RULE-AUD-004 | System | Must Have (engineering safeguard; business priority of BR-SEC-002 remains Should Have pending amendment BA-A01, Section 30), R1 | Selected — Pending Formal Business Approval | UBD-27 | FT, ST |
+| SRS-SEC-008 | **No self-approval.** The system shall prevent the requester of a sensitive operation from approving it and the approver from executing it, whatever roles they hold. *Rationale: Multiple roles must not bypass approval.* | BR-SEC-002 | RULE-AUT-006, RULE-REF-002 | System | Must Have (engineering safeguard; business priority of BR-SEC-002 remains Should Have pending amendment BA-A01, Section 30), R1 | Selected — Pending Formal Business Approval | via rules: UBD-27, UBD-44 | ST |
 | SRS-SEC-009 | **Oversight arrangement.** The system shall allow a sensitive operation to proceed without full separation only under an oversight arrangement the Business Owner has approved and configured, and shall record each use. *Rationale: Too few staff to separate a step (AUT-007).* | BR-SEC-002 | RULE-AUT-007 | Business Owner (STK-01) | Should Have, R1 | Selected — Pending Formal Business Approval | UBD-43; via rules: UBD-27 | FT, ST |
 | SRS-SEC-010 | **Unauthorized attempts.** The system shall refuse an operation attempted without authority and record the attempt. *Rationale: Unauthorized attempts must be visible.* | BR-SEC-005, BR-SEC-009, BR-SEC-008 | RULE-AUT-011, RULE-AUT-005 | System | Must Have, R1 | Derived | via rules: UBD-27 | ST |
 | SRS-SEC-011 | **Administering accounts is not approving.** The system shall not let the authority to manage staff accounts confer authority to approve access, refunds, or adjustments, or to set prices. *Rationale: Separates account administration from approval.* | BR-ADM-008, BR-SEC-001 | RULE-AUT-008 | System | Must Have, R1 | Proposed | UBD-27 | ST |
 | SRS-SEC-012 | **Restricted financial and personal data.** The system shall show customer personal information and financial records only to staff whose role requires them. *Rationale: Sensitive information is restricted.* | BR-SEC-003, BR-SEC-004 | RULE-AUT-010 | System | Must Have, R1 | Established Baseline | UBD-27 | ST |
 | SRS-SEC-013 | **Reconciliation separate from collection.** The system shall prevent a person from reconciling cash they collected, where the business configures this control. *Rationale: Reconciliation responsibility is deferred.* | BR-SEC-004 | RULE-AUT-009 | Accountant (STK-05) | Must Have, R1 | Conditional | UBD-46 | ST |
 | SRS-SEC-014 | **Customer order access.** The system shall make order information available only to the customer it belongs to, after authentication or guest verification, and to authorized staff. *Rationale: Order information is private.* | BR-SEC-010 | RULE-CUS-008, RULE-GST-004 | System | Must Have, R1 | Established Baseline | — | ST |
-| SRS-SEC-015 | **Staff authentication.** The system shall require staff to authenticate before using the Administration Dashboard and shall end inactive staff sessions. *Rationale: Administrative access must be protected.* | BR-ADM-001, BR-SEC-001 | RULE-AUT-002 | Authorized staff (roles per UBD-27) | Must Have, R1 | Derived | via rules: UBD-52 | ST |
+| SRS-SEC-015 | **Staff authentication.** The system shall require staff to authenticate before using the Administration Dashboard and shall end inactive staff sessions. *Rationale: Administrative access must be protected. The inactivity period is proposed in NFR-SEC-011 (TGT-16).* | BR-ADM-001, BR-SEC-001 | RULE-AUT-002 | Authorized staff (roles per UBD-27) | Must Have, R1 | Derived | via rules: UBD-52 | ST |
 
 ---
 
@@ -1451,7 +1453,7 @@ Release 1 provides operational reports. Advanced analytics are Release 2 (BR-RPT
 | SRS-RPT-006 | **Refund report.** The system shall report refunds with amounts, currencies, and reasons over a chosen period. *Rationale: Refund visibility.* | BR-RPT-006 | RULE-REF-014 | Accountant (STK-05) | Should Have, R1 | Proposed | — | FT |
 | SRS-RPT-007 | **Fulfillment report.** The system shall report delivery and pickup outcomes, including failed deliveries and uncollected orders, over a chosen period. *Rationale: Fulfillment visibility.* | BR-RPT-007 | RULE-DLV-011, RULE-PUP-010 | Order Manager (STK-04) | Should Have, R1 | Proposed · payment-dependent | via rules: UBD-19, UBD-21 | FT |
 | SRS-RPT-008 | **Cancellation and return report.** The system shall report cancellations and returns with their reasons and outcomes over a chosen period. *Rationale: Proposed decomposition of order and refund reporting.* | BR-RPT-002, BR-RPT-006 | RULE-CAN-008, RULE-RET-008 | Order Manager (STK-04) | Should Have, R1 | Proposed | — | FT |
-| SRS-RPT-009 | **Performance summary.** The system shall give the Business Owner a summary of how the online business is performing over a chosen period, without predefined targets. *Rationale: No targets are set (UBD-34).* | BR-RPT-008 | — | Business Owner (STK-01) | Should Have, R1 | Proposed | UBD-34 | FT, BAT |
+| SRS-RPT-009 | **Performance summary.** The system shall give the Business Owner a summary of how the online business is performing over a chosen period, without predefined targets. *Rationale: No targets are set (UBD-34). Proposed content in FR-ADM-008.* | BR-RPT-008 | — | Business Owner (STK-01) | Should Have, R1 | Proposed | UBD-34 | FT, BAT |
 | SRS-RPT-010 | **Reconciliation reports.** The system shall provide the reports the Accountant needs to reconcile payments and refunds against orders. *Rationale: Reconciliation support.* | BR-RPT-009 | RULE-FIN-011 | Accountant (STK-05) | Must Have, R1 | Conditional | UBD-23, UBD-46 | FT, BAT |
 | SRS-RPT-011 | **Administrative activity report.** The system shall let appointed reviewers view the audit record of administrative actions by period, person, and action type. *Rationale: Audit review by someone other than the actor.* | BR-SEC-006 | RULE-AUD-007, RULE-AUT-014 | Business Owner (STK-01) | Must Have, R1 | Proposed | UBD-27 | FT, ST |
 | SRS-RPT-012 | **Report access.** The system shall show each report only to staff whose role grants it. *Rationale: Reports expose financial data.* | BR-SEC-004 | RULE-AUT-010 | System | Must Have, R1 | Established Baseline | UBD-27 | ST |
@@ -1460,7 +1462,7 @@ Release 1 provides operational reports. Advanced analytics are Release 2 (BR-RPT
 
 | ID | Requirement | Source requirements | Business rules | Actor | Priority, release | Maturity | Dependencies | Verification |
 |---|---|---|---|---|---|---|---|---|
-| SRS-SEC-016 | **Audit record of administrative actions.** The system shall record important administrative actions with who performed them, what was done, to which record, and when. *Rationale: Administrative audit logs are confirmed.* | BR-SEC-006, BR-SEC-007 | RULE-AUD-001, RULE-AUD-002 | System | Must Have, R1 | Established Baseline | — | FT, DI |
+| SRS-SEC-016 | **Audit record of administrative actions.** The system shall record the administrative actions listed in NFR-OBS-009 with who performed them, what was done, to which record, and when. *Rationale: Administrative audit logs are confirmed; scope defined in Version 1.1 (Section 30, finding 10).* | BR-SEC-006, BR-SEC-007 | RULE-AUD-001, RULE-AUD-002 | System | Must Have, R1 | Established Baseline | — | FT, DI |
 | SRS-SEC-017 | **Values before and after.** The system shall record, for an action that changes a value, the previous and the resulting value. *Rationale: Changes must be explainable.* | BR-SEC-006, BR-SEC-007 | RULE-AUD-002 | System | Must Have, R1 | Proposed | — | DI |
 | SRS-SEC-018 | **Reasons for sensitive actions.** The system shall require a reason for stock adjustments, cancellations by staff, refunds, and price changes outside the normal course. *Rationale: Sensitive actions are explained.* | BR-SEC-005 | RULE-AUD-003 | Authorized staff (roles per UBD-27) | Must Have, R1 | Proposed | — | FT |
 | SRS-SEC-019 | **Tamper-resistant audit record.** The system shall prevent staff from altering or deleting the audit record. *Rationale: The record cannot be altered.* | BR-SEC-006 | RULE-AUD-005 | System | Must Have, R1 | Established Baseline | — | ST, DI |
@@ -1476,10 +1478,10 @@ Release 1 provides operational reports. Advanced analytics are Release 2 (BR-RPT
 
 | Release | Must Have | Should Have | Could Have | Won't Have | Total |
 |---|---|---|---|---|---|
-| R1 | 297 | 53 | 2 | 0 | 352 |
+| R1 | 299 | 51 | 2 | 0 | 352 |
 | R2 | 0 | 1 | 3 | 0 | 4 |
 | R3 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **297** | **54** | **5** | **0** | **356** |
+| **Total** | **299** | **52** | **5** | **0** | **356** |
 
 The business baseline places 167 business requirements in Release 1, 10 in Release 2, and 3 in Release 3 (BA-002 Section 28). Release 3 items have no SRS requirement yet. No Won't Have requirement is specified; the Won't Have business requirements are listed as exclusions in Section 7.2.
 
@@ -1520,7 +1522,7 @@ These are recommendations from this specification. None has been applied.
 |---|---|---|---|
 | SRS-NFR-012 Reporting isolation | Must Have, from its sources | Should Have | Keeping reports from delaying order placement is a quality refinement of Must Have sales and reporting needs; Should Have is recommended. |
 | SRS-NFR-027 Input preserved on error | Must Have, from its sources | Should Have | Preserving entered information on error improves a Must Have purchasing need but is not essential to it; Should Have is recommended. |
-| SRS-SEC-007, SRS-SEC-008 (and BR-SEC-002) | Should Have, from BR-SEC-002 | Raise to Must Have | Must Have requirements depend on them (finding 1 in Section 26.7). |
+| SRS-SEC-007, SRS-SEC-008 (and BR-SEC-002) | Should Have, from BR-SEC-002 | Raise to Must Have | Must Have requirements depend on them (finding 1 in Section 26.7). Version 1.1 applies Must Have to SRS-SEC-007 and SRS-SEC-008 as an engineering safeguard; the business priority awaits amendment BA-A01 (Section 30). |
 | BR-CUS-012 placement | Release 2 | Keep, or confirm with UBD-38 | The brief lists reviews in the storefront; the baseline does not place them in Release 1. |
 
 ---
@@ -2155,9 +2157,126 @@ No business document and no part of this specification has been formally approve
 
 ---
 
-## 30. Approval and Revision History
+## 30. Requirements Consolidation
 
-### 30.1 Approval
+### 30.1 Scope and Baseline
+
+Task 10 (requirements finalization) reviewed this specification together with FR-001 and NFR-001, and created UC-001 (Use Cases) and AC-001 (Acceptance Criteria). The repository baseline was commit `b2a7fbb` on `main`, equal to `origin/main`. The figures recorded earlier were recounted from the documents:
+
+| Item | Reported | Found |
+|---|---|---|
+| Business requirements | 180 | 180 |
+| Business rules | 331 | 331 |
+| Business decisions (UBD) | 63 | 63 |
+| Business acceptance criteria (BAC) | 43 | 43 |
+| SRS requirements | 356 | 356 |
+| Functional requirements | 219 | 219 before Version 1.1; 220 after (FR-INV-024 added) |
+| Non-functional requirements | 187 | 187 |
+| Proposed engineering targets | 33 | 33 |
+
+Consolidation rules: no identifier was renumbered or removed; only inconsistencies that need no new business decision were corrected; everything that needs a decision is marked pending and listed in Sections 30.4 and 30.5. The five Business Analysis documents were not changed; amendments to them are proposed in Section 30.4. Nothing in this section has been approved.
+
+### 30.2 Findings
+
+| No. | Finding | Requirements reviewed | Outcome | Status | Approval needed |
+|---|---|---|---|---|---|
+| 01 | Sensitive operation approval priority | BR-SEC-002 (Should Have), SRS-SEC-007, SRS-SEC-008, FR-STA-007, NFR-SEC-017 (all Should Have in Version 1.0); Must Have operations relying on them: FR-STA-003, FR-INV-008, FR-INV-010, FR-MIG-006, FR-PAY-019, SRS-INV-008, SRS-INV-016, SRS-RET-010 | Mandatory refunds, adjustments, transfers, opening stock, and access changes must not depend on an optional control. SRS-SEC-007, SRS-SEC-008, FR-STA-007, and NFR-SEC-017 now carry Must Have as an **engineering safeguard**. The business priority of BR-SEC-002 is unchanged; amendment BA-A01 proposes Must Have | Safeguard applied; business priority pending | Business Owner (BA-A01) |
+| 02 | Separation of duties | SRS-SEC-007 to SRS-SEC-009, FR-STA-004, FR-STA-007, FR-STA-008, NFR-SEC-016, NFR-SEC-017 | Preserved: requester, approver, and executor are compared as individual people; holding several roles never allows two steps of one operation; no self-approval; no emergency bypass. The Business Owner oversight arrangement (SRS-SEC-009, FR-STA-008) stays the only exception, configured by the Business Owner, with every use recorded and reported | Preserved; staffing open | Business Owner: who holds which role (UBD-27, UBD-43), refund and adjustment approvers (UBD-44, UBD-45), store staff duties (UBD-47), and the scope of the oversight arrangement (BA-A02) |
+| 03 | Inventory discrepancy handling | SRS-INV-005, SRS-INV-017, SRS-INV-018, FR-INV-011, FR-INV-012, NFR-INT-009, NFR-INT-010 | SRS-INV-017 reworded so that a reduction below reserved stock is not applied, consistent with SRS-INV-005 and FR-INV-011. Consolidated behaviour in Section 30.3. FR-INV-024 adds a **sales hold** as a proposed operational control; NFR-INT-010 now states its quality condition. Reservations are kept; the system never chooses which customers lose them | Contradiction resolved; sales hold proposed | Business Owner: sales hold (BA-A05); adjustment approver (UBD-45) |
+| 04 | Credential confidentiality | NFR-SEC-003, NFR-SEC-006, NFR-SEC-033, NFR-SEC-034, FR-ACC-004, FR-ACC-011, FR-PUP-005 | NFR-SEC-003 forbade sending any verification code or token by notification, which would prevent legitimate recovery and verification. Reworded: credentials go only through their intended flow to the authorized recipient (session establishment, messages to the recorded contact detail, pickup code to the order's customer and staff) and are never exposed through logs, analytics, error reports, unrelated responses, insecure channels, or unauthorized access | Resolved editorially | None; channel and token format stay open (UBD-25) |
+| 05 | Account enumeration | FR-ACC-001, FR-ACC-003, FR-ACC-004, NFR-SEC-004 | FR-ACC-001 told the requester that an address was already registered, contrary to NFR-SEC-004. FR-ACC-001 now creates no duplicate account and answers without confirming that an account exists; NFR-SEC-004 requires practical resistance (same message and status, no readily observable timing difference, rate limits) and no longer demands identical timing | Resolved in requirements; wording open | Task 11 user-experience review of the neutral message and the notice to the address holder; the notice depends on UBD-25 |
+| 06 | Password and session security | NFR-SEC-002, NFR-SEC-005, NFR-SEC-008, NFR-SEC-010, NFR-SEC-011, TGT-15, TGT-16, TGT-17, TGT-21 | Password-manager support, breached-password screening, adaptive hashing, and abuse protection are kept. TGT-21 revised: staff at least 15 characters while staff use passwords alone (current guidance for password-only accounts); customers at least 8, with 15 as an option. A second factor for staff holding sensitive permission groups (NFR-SEC-008) is recommended before commercial launch. Session values TGT-15 and TGT-16 unchanged | Proposed | Security owner and Business Owner for all values and for adopting a second factor |
+| 07 | Account lifecycle | SRS-CUS-002, SRS-CUS-014, FR-ACC-001, FR-ACC-013, NFR-PRV-005, NFR-PRV-006 | No reuse policy chosen; the address of a closed account stays reserved meanwhile. Consequences of allowing reuse: the earlier holder's orders must never become visible to the new holder (privacy and order history); recovery must never reach the earlier account through the reused address; messages about earlier orders must not go to the new holder; any retention or deletion duty may apply (UBD-29). Consequences of permanent reservation: a former customer cannot register again with the same address | Open decision | Business Owner with legal input (UBD-29); amendment BA-A03 proposes adding the decision to the BA-002 register |
+| 08 | Uncollected pickup | SRS-FUL-027 to SRS-FUL-030, SRS-INV-031, FR-PUP-009 to FR-PUP-012, FR-INV-022, FR-ADM-003 | Preserved: no fixed collection deadline, reminders sent by staff, visibility of waiting time, review by authorized staff, no automatic cancellation or release. FR-PUP-009 adds an optional configurable waiting level that only highlights orders and raises a staff alert | Preserved; waiting level proposed | Business Owner for any waiting level value; Uncollected trigger (BA-A04) |
+| 09 | Cancellation and failed delivery | SRS-ORD-022, SRS-ORD-024, SRS-INV-026, SRS-FUL-015, FR-RET-003 to FR-RET-005, FR-DLV-008, FR-DLV-010 | SRS-ORD-024 now covers both stages. A customer request applies only before handover; after a failed delivery, cancellation is a staff resolution that keeps the consumed reservation and the deduction, restores nothing automatically, and sends returned goods to inspection | Resolved | None beyond UBD-19 (failed delivery procedures) |
+| 10 | Requirement classification and quality | See Section 30.6 | Ambiguous scope defined by reference (SRS-NOT-003, SRS-SEC-016); content proposed for SRS-RPT-009 and SRS-ADM-009; missing value referenced (SRS-SEC-015); classification notes on SRS-ADM-010, SRS-INT-007, SRS-DAT-004; functional behaviour moved from NFR-INT-010 to FR-INV-024; stale section references corrected in FR-001 | Resolved editorially, with listed exceptions | Remaining priority recommendations (Section 24.5) |
+| 11 | Business acceptance traceability | BAC-01 to BAC-43 | Every criterion is accounted for in AC-001 Section 10. BAC-34 is operational and is a commercial launch criterion, not a software test. BAC-42 is covered by non-functional acceptance criteria | Resolved | None |
+| 12 | Engineering target review | TGT-01 to TGT-33 | All remain proposed. NFR-001 Section 9.1 classifies each by the steps it needs: architecture input, infrastructure validation, business workload information, security approval, business approval | Reviewed | As listed per target |
+
+### 30.3 Consolidated Inventory Discrepancy Behaviour
+
+Illustrative case: recorded sellable online stock 20, reserved 15, available 5; verified physical count 10.
+
+| Step | Behaviour | Requirements |
+|---|---|---|
+| 1. Count recorded | The count of 10 and its difference of 10 from sellable stock are recorded. No quantity changes | SRS-INV-018, FR-INV-012 |
+| 2. Shortage shown | Physical stock is shown to be 5 short of reserved stock | NFR-INT-009 |
+| 3. New sales | **Proposed control (requires approval):** authorized staff place the SKU on sales hold; no new reservation is created and the product shows as unavailable. Without the hold, the 5 available units could still be sold | FR-INV-024, NFR-INT-010 |
+| 4. Adjustment requested | A reduction of 10 is requested with a reason. Because it would leave sellable (10) below reserved (15), it is not applied | SRS-INV-005, SRS-INV-017, FR-INV-009, FR-INV-011 |
+| 5. Orders identified | Every order holding a reservation for the SKU is recorded as an order exception; all reservations stay intact | SRS-INV-017, FR-INV-011, FR-ORD-011 |
+| 6. Resolution | Authorized staff decide, order by order and with reasons, which to fulfill, delay, or cancel. The system makes no such choice | FR-RET-004 |
+| 7. Adjustment applied | Once reserved stock no longer exceeds the reduced sellable stock, the approved adjustment is executed by a different person from the approver | FR-INV-010, FR-STA-007 |
+| 8. Hold lifted | The hold is lifted by authorized staff after reconciliation | FR-INV-024 |
+| 9. Evidence | Count, hold, exceptions, decisions, approval, and adjustment appear in the audit record; quantities agree with movements | NFR-OBS-009, NFR-INT-001, NFR-INT-007 |
+
+### 30.4 Proposed Business Analysis Amendments
+
+These amendments are proposed only. The Business Analysis documents were not changed.
+
+| ID | Document | Proposed amendment | Reason | Approver |
+|---|---|---|---|---|
+| BA-A01 | BA-002 | Raise BR-SEC-002 Separation of Business Responsibilities from Should Have to Must Have | Finding 01 | Business Owner |
+| BA-A02 | BA-003 Section 16.4; BA-005 RULE-AUT-007 | State what the oversight arrangement may allow, who reviews its use and how often, and that no emergency bypass exists | Finding 02 | Business Owner |
+| BA-A03 | BA-002 decision register | Add a decision on whether the email address of a closed account may be registered again, with the consequences in finding 07 | Finding 07 | Business Owner, with legal input |
+| BA-A04 | BA-005 SM-06 | Define the event that makes a pickup order Uncollected; the first reminder sent by staff is proposed | FR-001 Section 12.2, item 2 | Business Owner |
+| BA-A05 | BA-005 inventory rules | Add the sales hold during an open discrepancy, if approved | Finding 03 | Business Owner |
+| BA-A06 | BA-005 decision for SEL-16 | State whether a person other than the customer may collect a pickup order with the code | Section 26.7, finding 6 | Business Owner |
+| BA-A07 | BA-001 | List stakeholders STK-10 to STK-16 defined in BA-003 | Section 26.7, finding 5 | Project owner |
+
+### 30.5 Unresolved Decisions by Blocker Type
+
+Identifiers are from the BA-002 decision register; no other register exists. A **design** blocker prevents product or technical design of the capability; an **implementation** blocker prevents building it; a **testing** blocker prevents its acceptance tests; a **launch** blocker prevents commercial launch.
+
+| Decision area | Decisions | Design | Implementation | Testing | Launch |
+|---|---|---|---|---|---|
+| Payment gateway, instruments, detailed verification | UBD-11, UBD-57 | Payment boundary only | Yes, online payment | Yes, provider tests | Yes |
+| Exchange rate source and frequency | UBD-07, UBD-08 | No | Yes, KHR derivation | Yes | Yes |
+| Currency rounding | UBD-09 | No | Yes | Yes | Yes |
+| Transaction, settlement, and reporting currencies | UBD-10, UBD-59 | No | Yes | Yes | Yes |
+| Refund mechanisms | UBD-21 | No | Yes, refund completion | Yes | Yes |
+| Delivery pricing | UBD-14 | No | Yes, delivery charge | Yes | Yes |
+| Detailed delivery boundaries and providers | UBD-12, UBD-13 | No | Configuration only | Yes | Yes |
+| Failed delivery procedures | UBD-19 | No | Rescheduling limits | Yes | Yes |
+| Return eligibility periods and conditions | UBD-20 | No | Configuration only | Yes | Yes |
+| Tax and invoicing | UBD-22, UBD-23 | No | Yes | Yes | Yes |
+| Legal, regulatory, privacy, and retention | UBD-29 | Partly (retention design) | Retention and reduction | Yes | Yes |
+| Employee assignments and approval authority | UBD-27, UBD-43, UBD-44, UBD-45, UBD-47 | No (roles are configurable) | No | Business acceptance | Yes |
+| External notification channels | UBD-25 | Partly (verification flow) | Guest verification, recovery, external messages | Yes | Yes |
+| Business volume | UBD-34 | No (hypothetical workloads used) | No | Performance targets | Yes |
+| Production budget | UBD-35 | Infrastructure choices | No | No | Yes |
+| Launch date | UBD-36 | No | No | No | Yes |
+| Reservation expiry for unpaid online orders | UBD-15 | No | Expiry period | Yes | Yes |
+| Order modification and partial fulfillment | UBD-56 | No | Not offered until decided | Yes | Yes |
+| Cart retention | UBD-58 | No | Retention period | Yes | Yes |
+| Default language behaviour | UBD-54 | Partly | Currency display | Yes | Yes |
+| Technical maintenance and support | UBD-48 | Operations design | No | Restoration and alert tests | Yes |
+| Closed-account email reuse | Proposed decision (BA-A03) | No | No (address reserved meanwhile) | Yes | Yes |
+
+The **15-minute unpaid online reservation** remains conditional on payment decisions (SEL-08, UBD-15). It applies only to online payments not yet verified and is not applied to accepted cash-on-delivery or pay-at-pickup orders, whose reservations stay until staff resolve the order (FR-INV-019, FR-INV-020).
+
+### 30.6 Classification and Quality Corrections
+
+| Requirement | Problem | Correction in Version 1.1 |
+|---|---|---|
+| SRS-NOT-003 | "Significant changes" undefined | Refers to the events of FR-NOT-003 |
+| SRS-SEC-016 | "Important administrative actions" undefined | Refers to the coverage list of NFR-OBS-009 |
+| SRS-RPT-009 | No defined content | Content proposed in FR-ADM-008, for review |
+| SRS-ADM-009 | Content unverifiable | Content proposed in FR-ADM-002 |
+| SRS-SEC-015 | Inactivity period missing | Proposed in NFR-SEC-011 (TGT-16) |
+| SRS-INV-017 | Contradicted SRS-INV-005 | Reworded (finding 03) |
+| SRS-ORD-024 | Unobservable wording; failed-delivery case missing | Reworded (finding 09) |
+| SRS-ADM-010, SRS-INT-007, SRS-DAT-004 | Quality requirements in functional domains | Kept in place to preserve identifiers; marked with their classification and elaborating NFR |
+| NFR-INT-010 | Functional behaviour in a non-functional requirement | Behaviour moved to FR-INV-024; NFR-INT-010 restated as its quality condition |
+| SRS-NFR-002, SRS-NFR-024 | Compound | Already split in NFR-001 (NFR-SEC-009 to NFR-SEC-012; NFR-MNT-007 and NFR-REC-008); no change here |
+| FR-ACC-013, FR-INV-011, FR-PUP-011, FR-ADM-008 | Referred to a non-existent "Section 21" of FR-001 | Corrected to Section 12.2 |
+
+Remaining inconsistencies, not corrected because they need a decision or wider review: the Should Have recommendations for SRS-NFR-012 and SRS-NFR-027 (Section 24.5); the ambiguous wording of SRS-FUL-020; the Uncollected trigger (BA-A04); collection by another person (BA-A06); BR-CUS-012 placement (UBD-38); 49 proposed priorities in NFR-001 awaiting review; and FR-INV-024, whose proposed Should Have is lower than its Must Have sources because it is an optional control.
+
+---
+
+## 31. Approval and Revision History
+
+### 31.1 Approval
 
 | Role | Name | Decision | Date |
 |---|---|---|---|
@@ -2165,8 +2284,9 @@ No business document and no part of this specification has been formally approve
 | Project owner (STK-16) | Not recorded | Pending | — |
 | Requirements review | Not recorded | Pending | — |
 
-### 30.2 Revision History
+### 31.2 Revision History
 
 | Version | Date | Author | Status | Description |
 |---|---|---|---|---|
 | 1.0 | 2026-12-06 | Software Requirements Engineering | Draft — Pending Requirements Review | Initial Software Requirements Specification derived from the consolidated Phase 01 baseline (commit `3fa9a5b`). Defines 356 requirements (CAT 22, INV 34, CUS 21, SAL 26, ORD 26, FUL 31, RET 15, PAY 22, CUR 14, SUP 6, ADM 11, SEC 22, NOT 14, RPT 12, LOC 13, NFR 42, MIG 11, DAT 7, INT 7), 25 software invariants, 30 exception cases, and 32 information entities; traces all 180 business requirements and cites 322 of 331 business rules. No requirement is approved. |
+| 1.1 | 2026-12-06 | Software Requirements Engineering | Draft — Pending Requirements Review | Task 10 requirements finalization. Added Section 30 (consolidation findings, consolidated discrepancy behaviour, proposed Business Analysis amendments, decision impact). Must Have applied to SRS-SEC-007 and SRS-SEC-008 as an engineering safeguard (business priority unchanged). Reworded SRS-INV-017, SRS-ORD-024, SRS-NOT-003, SRS-SEC-016; clarified SRS-SEC-015, SRS-INV-018, SRS-RPT-009, SRS-ADM-009; classification notes on SRS-ADM-010, SRS-INT-007, SRS-DAT-004. No identifier added, removed, or renumbered; still 356 requirements. Nothing approved. |
