@@ -11,7 +11,7 @@ name: commerce
 
 services:
   postgres:
-    image: postgres:18.7-alpine3.24
+    image: postgres:19.0-alpine3.24
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?missing in .env - run scripts/dev.sh setup}
