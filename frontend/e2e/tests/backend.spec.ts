@@ -1,26 +1,15 @@
 import { expect, test } from '@playwright/test';
 
-import { ADMIN_URL, STOREFRONT_URL } from '../playwright.config';
+import { ADMIN_URL, BACKEND_URL, STOREFRONT_URL } from '../playwright.config';
 
-const BACKEND_URL = process.env.BACKEND_INTERNAL_URL ?? 'http://localhost:8080';
-
-/** Runs only when the backend is reachable (scripts/dev.sh db-up and scripts/dev.sh backend). */
+/** The global setup has already failed the run if the backend is not ready (no skipping, Task 14 finding F-03). */
 test.describe('backend connection', () => {
-  test.beforeAll(async ({ request }) => {
-    const reachable = await request
-      .get(`${BACKEND_URL}/actuator/health/readiness`, { timeout: 2000 })
-      .then((r) => r.ok())
-      .catch(() => false);
-    test.skip(!reachable, `Backend not reachable at ${BACKEND_URL}`);
+  test('the backend readiness probe answers', async ({ request }) => {
+    expect((await request.get(`${BACKEND_URL}/actuator/health/readiness`)).ok()).toBe(true);
   });
 
   test('storefront reports the backend as ready', async ({ page }) => {
     await page.goto(`${STOREFRONT_URL}/en`);
-    await expect(page.getByTestId('backend-status')).toHaveAttribute('data-state', 'ready');
-  });
-
-  test('dashboard reports the backend as ready', async ({ page }) => {
-    await page.goto(`${ADMIN_URL}/admin`);
     await expect(page.getByTestId('backend-status')).toHaveAttribute('data-state', 'ready');
   });
 
@@ -51,6 +40,6 @@ test.describe('backend connection', () => {
   test('a state-changing request without a CSRF token is rejected', async ({ request }) => {
     const response = await request.post(`${STOREFRONT_URL}/api/v1/store/cart`, { data: {} });
     expect(response.status()).toBe(403);
-    expect((await response.json()).code).toBe('FORBIDDEN');
+    expect((await response.json()).code).toBe('CSRF_TOKEN_INVALID');
   });
 });

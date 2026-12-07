@@ -12,6 +12,9 @@ server:
 app:
   security:
     cookie-secure: true
+    # Required and without a default: NFR-SEC-008 is proposed, so the operator states the policy
+    # (SENSITIVE_PERMISSIONS or ALL_STAFF). There is no value that turns the second factor off.
+    staff-second-factor: ${APP_STAFF_SECOND_FACTOR:}
 
 logging:
   structured:

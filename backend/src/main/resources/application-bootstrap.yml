@@ -1,0 +1,18 @@
+# One-time operator command that creates the first Business Owner, then the first Administrator
+# (scripts/dev.sh bootstrap-owner locally; docs/09-deployment/BOOTSTRAP.md for production). It starts
+# no web server and exits when done. Never enabled in the running application.
+spring:
+  session:
+    jdbc:
+      # No session cleanup job in a one-off task.
+      cleanup-cron: "-"
+  main:
+    web-application-type: none
+    # Only the bootstrap command and what it uses are created; no scheduled job starts.
+    lazy-initialization: true
+    banner-mode: off
+
+app:
+  # No scheduled job may keep the one-off command running after it finishes.
+  scheduling:
+    enabled: false

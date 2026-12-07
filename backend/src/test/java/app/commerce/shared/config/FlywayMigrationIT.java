@@ -38,7 +38,8 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
             .filter(info -> info.getVersion() != null)
             .map(info -> info.getVersion().getVersion())
             .toList();
-        assertThat(applied).containsExactly("202612070900", "202612070910");
+        assertThat(applied).containsExactly("202612070900", "202612070910", "202612071000", "202612071010",
+            "202612071020", "202612071030", "202612071040", "202612071050", "202612071060", "202612071070");
         assertThat(Arrays.stream(flyway.info().all()).map(MigrationInfo::getState))
             .allMatch(state -> state == MigrationState.SUCCESS);
         assertThat(flyway.info().pending()).isEmpty();
@@ -58,7 +59,10 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
         assertThat(jdbc.queryForList("select distinct tableowner from pg_tables where schemaname = 'commerce'",
             String.class)).containsExactly(OWNER_ROLE);
         assertThat(jdbc.queryForList("select tablename from pg_tables where schemaname = 'commerce' order by 1",
-            String.class)).containsExactly("flyway_schema_history", "spring_session", "spring_session_attributes");
+            String.class)).containsExactly("approval_policy", "approval_request", "audit_record", "business_setting",
+                "customer_account", "flyway_schema_history", "idempotency_record", "notification", "permission",
+                "request_throttle", "role", "role_permission", "spring_session", "spring_session_attributes",
+                "staff_account", "staff_recovery_code", "staff_role_assignment", "verification_challenge");
     }
 
     @Test
@@ -95,6 +99,23 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
             Boolean.class)).isTrue();
         assertThat(jdbc.queryForObject("select has_table_privilege('commerce.spring_session', 'TRUNCATE')",
             Boolean.class)).isFalse();
+    }
+
+    @Test
+    void auditRecordIsAppendOnlyForTheRuntimeRole() {
+        assertThat(jdbc.queryForObject("select has_table_privilege('commerce.audit_record', 'SELECT, INSERT')",
+            Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject(
+            "select has_table_privilege('commerce.audit_record', 'UPDATE') or has_table_privilege('commerce.audit_record', 'DELETE')"
+                + " or has_table_privilege('commerce.audit_record', 'TRUNCATE')", Boolean.class)).isFalse();
+    }
+
+    @Test
+    void permissionCatalogueIsReadOnlyForTheRuntimeRole() {
+        assertThat(jdbc.queryForObject("select has_table_privilege('commerce.permission', 'SELECT')", Boolean.class))
+            .isTrue();
+        assertThatThrownBy(() -> jdbc.update("insert into permission (code, permission_group, description) values ('X', 'PG-X', 'x')"))
+            .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("permission denied");
     }
 
     @Test

@@ -2,9 +2,20 @@
 #   SPRING_PROFILES_ACTIVE=production,migrate java -jar commerce-backend.jar
 # Flyway uses the schema owner (commerce_owner); the process exits when migration finishes.
 spring:
+  session:
+    jdbc:
+      # No session cleanup job in a one-off task.
+      cleanup-cron: "-"
   main:
     web-application-type: none
+    # Only Flyway runs; beans that need application keys are never created.
+    lazy-initialization: true
   flyway:
     enabled: true
     user: ${APP_DB_MIGRATION_USER}
     password: ${APP_DB_MIGRATION_PASSWORD}
+
+app:
+  # No scheduled job may keep the migration task running after it finishes.
+  scheduling:
+    enabled: false

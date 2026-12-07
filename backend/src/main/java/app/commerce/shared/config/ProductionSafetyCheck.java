@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 @Profile("production")
 class ProductionSafetyCheck implements InitializingBean {
 
-    static final List<String> DEVELOPMENT_PROFILES = List.of("local", "test");
+    static final List<String> DEVELOPMENT_PROFILES = List.of("local", "test", "dev-notifications");
 
     private final Environment environment;
     private final AppProperties properties;
@@ -53,6 +53,25 @@ class ProductionSafetyCheck implements InitializingBean {
         }
         if (environment.getProperty("spring.flyway.enabled", Boolean.class, false) && !active.contains("migrate")) {
             violations.add("schema migration runs only in the separate 'migrate' task, not in the running application");
+        }
+        if (!active.contains("migrate")) {
+            if (properties.security().allowedOrigins().isEmpty()) {
+                violations.add("app.security.allowed-origins must list the storefront and dashboard origins");
+            }
+            properties.security().allowedOrigins().stream().filter(origin -> !"https".equals(origin.getScheme()))
+                .forEach(origin -> violations.add("allowed origin " + origin + " must use https"));
+            for (var link : java.util.Arrays.asList(properties.links().storeBaseUrl(), properties.links().adminBaseUrl())) {
+                if (link == null || !"https".equals(link.getScheme())) {
+                    violations.add("app.links.store-base-url and app.links.admin-base-url must be https addresses");
+                    break;
+                }
+            }
+            // NFR-SEC-008 is proposed, not approved: production must state the policy explicitly rather than inherit
+            // a default nobody decided on.
+            String policy = environment.getProperty("app.security.staff-second-factor");
+            if (policy == null || policy.isBlank()) {
+                violations.add("app.security.staff-second-factor (APP_STAFF_SECOND_FACTOR) must be set explicitly");
+            }
         }
         return violations;
     }

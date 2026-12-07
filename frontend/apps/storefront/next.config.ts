@@ -24,6 +24,7 @@ const config: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL('../..', import.meta.url)),
   transpilePackages: [
     '@commerce/api-client',
+    '@commerce/config',
     '@commerce/tokens',
     '@commerce/ui',
     '@commerce/validation',

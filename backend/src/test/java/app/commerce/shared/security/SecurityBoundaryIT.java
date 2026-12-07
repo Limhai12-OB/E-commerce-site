@@ -62,9 +62,10 @@ class SecurityBoundaryIT extends PostgresIntegrationTest {
 
     @Test
     void stateChangingRequestWithoutCsrfTokenIsRefused() throws Exception {
+        // A specific code, so the frontends can fetch a fresh token and retry once (API_SPECIFICATION.md Section 4).
         mvc.perform(post("/api/v1/store/orders").contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            .andExpect(jsonPath("$.code").value("CSRF_TOKEN_INVALID"));
     }
 
     @Test

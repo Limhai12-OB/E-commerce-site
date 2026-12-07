@@ -1,42 +1,51 @@
 package app.commerce.shared.security;
 
+import java.time.Clock;
+
 import app.commerce.shared.config.AppProperties;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.context.DelegatingSecurityContextRepository;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
-import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.savedrequest.NullRequestCache;
-import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.session.web.http.HttpSessionIdResolver;
 
 /**
- * Deny-by-default security foundation (NFR-SEC-013, docs/04-system-architecture/SECURITY_ARCHITECTURE.md).
+ * Deny-by-default security (NFR-SEC-013, docs/04-system-architecture/SECURITY_ARCHITECTURE.md Section 3): one filter
+ * chain per audience, each with its own session cookie, CSRF cookie, and realm check.
  *
  * <ul>
- * <li>Only the health probes are public, plus API documentation where a development profile enables it. Every other
- * request is refused. Milestone 1 adds the customer and staff authentication and the per-endpoint permission rules;
- * an endpoint without an explicit rule stays refused.</li>
- * <li>No HTTP Basic, form login, default user, or generated password.</li>
- * <li>CSRF protection stays on: the token is issued in the {@code XSRF-TOKEN} cookie and must be returned in the
- * {@code X-XSRF-TOKEN} header on state-changing requests.</li>
- * <li>No CORS: the browser reaches the API on the same origin as the frontend.</li>
+ * <li>{@code /api/v1/admin/**}: staff. Only sign-in, the session summary, and credential setup are public. A session
+ * waiting for the second factor reaches only the second-factor endpoint; a session that must first enrol reaches only
+ * enrollment, its profile, and sign-out. Everything else requires a full staff session, and each operation checks its
+ * permission on the service method.</li>
+ * <li>{@code /api/v1/store/**} and {@code /api/v1/public/**}: customers and visitors.</li>
+ * <li>Everything else: health probes, API documentation where enabled, and the error page; the rest is refused.</li>
  * </ul>
+ *
+ * No HTTP Basic, form login, default user, or CORS. CSRF protection stays on everywhere: the token comes in a cookie
+ * and returns in the {@code X-XSRF-TOKEN} header; state-changing requests from foreign origins are refused as well.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
+@EnableMethodSecurity
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class SecurityConfiguration {
 
@@ -45,51 +54,123 @@ class SecurityConfiguration {
     static final String[] DOCUMENTATION_ENDPOINTS = {"/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html",
         "/swagger-ui/**"};
 
+    static final String ADMIN = "/api/v1/admin";
+    static final String STORE = "/api/v1/store";
+
+    private static final String FULL_STAFF = AuthStage.FULL.authority();
+
     @Bean
-    SecurityFilterChain applicationSecurity(HttpSecurity http, ProblemSecurityHandlers problemHandlers,
-            AppProperties properties,
+    @Order(1)
+    SecurityFilterChain adminSecurity(HttpSecurity http, Common common, PrincipalRefresher refresher, Clock clock)
+            throws Exception {
+        http.securityMatcher(ADMIN + "/**")
+            .authorizeHttpRequests(requests -> requests
+                .requestMatchers(HttpMethod.POST, ADMIN + "/auth/sessions").permitAll()
+                .requestMatchers(HttpMethod.GET, ADMIN + "/auth/session").permitAll()
+                .requestMatchers(HttpMethod.POST, ADMIN + "/auth/credential-setups").permitAll()
+                .requestMatchers(HttpMethod.POST, ADMIN + "/auth/sessions/current/second-factor")
+                    .hasAuthority(AuthStage.SECOND_FACTOR.authority())
+                .requestMatchers(HttpMethod.DELETE, ADMIN + "/auth/sessions/current")
+                    .hasAuthority(Realm.STAFF.authority())
+                .requestMatchers(HttpMethod.GET, ADMIN + "/me").hasAnyAuthority(FULL_STAFF,
+                    AuthStage.ENROLLMENT.authority())
+                .requestMatchers(ADMIN + "/me/second-factor-enrollment", ADMIN + "/me/second-factor-enrollment/**")
+                    .hasAnyAuthority(FULL_STAFF, AuthStage.ENROLLMENT.authority())
+                .anyRequest().hasAuthority(FULL_STAFF))
+            .addFilterAfter(new SessionPrincipalFilter(Realm.STAFF, refresher, clock), SecurityContextHolderFilter.class);
+        return common.apply(http).build();
+    }
+
+    @Bean
+    @Order(2)
+    SecurityFilterChain storeSecurity(HttpSecurity http, Common common, PrincipalRefresher refresher, Clock clock)
+            throws Exception {
+        String customer = Realm.CUSTOMER.authority();
+        http.securityMatcher(STORE + "/**", "/api/v1/public/**")
+            .authorizeHttpRequests(requests -> requests
+                .requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
+                .requestMatchers(HttpMethod.GET, STORE + "/session").permitAll()
+                .requestMatchers(HttpMethod.POST, STORE + "/auth/registrations", STORE + "/auth/sessions",
+                    STORE + "/auth/recovery-requests", STORE + "/auth/recovery-completions").permitAll()
+                .requestMatchers(HttpMethod.DELETE, STORE + "/auth/sessions/current").hasAuthority(customer)
+                .requestMatchers(STORE + "/account", STORE + "/account/**").hasAuthority(customer)
+                .anyRequest().denyAll())
+            .addFilterAfter(new SessionPrincipalFilter(Realm.CUSTOMER, refresher, clock),
+                SecurityContextHolderFilter.class);
+        return common.apply(http).build();
+    }
+
+    @Bean
+    @Order(3)
+    SecurityFilterChain applicationSecurity(HttpSecurity http, Common common,
             @Value("${springdoc.api-docs.enabled:false}") boolean documentationEnabled) throws Exception {
-        boolean secureCookies = properties.security().cookieSecure();
+        http.authorizeHttpRequests(requests -> {
+            requests.requestMatchers(HttpMethod.GET, HEALTH_ENDPOINTS).permitAll();
+            if (documentationEnabled) {
+                requests.requestMatchers(HttpMethod.GET, DOCUMENTATION_ENDPOINTS).permitAll();
+            }
+            // Error rendering for requests that were already authorized or refused.
+            requests.requestMatchers("/error").permitAll();
+            requests.anyRequest().denyAll();
+        });
+        return common.apply(http).build();
+    }
 
-        CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
-        csrfTokens.setCookieCustomizer(cookie -> cookie.path("/").sameSite("Lax").secure(secureCookies));
+    @Bean
+    Common commonSecurity(ProblemSecurityHandlers problemHandlers, AudienceCsrfTokenRepository csrfTokens,
+            SecurityContextRepository contexts, AppProperties properties) {
+        return new Common(problemHandlers, csrfTokens, contexts, properties);
+    }
 
-        http
-            .authorizeHttpRequests(requests -> {
-                requests.requestMatchers(HttpMethod.GET, HEALTH_ENDPOINTS).permitAll();
-                if (documentationEnabled) {
-                    requests.requestMatchers(HttpMethod.GET, DOCUMENTATION_ENDPOINTS).permitAll();
-                }
-                // Error rendering for requests that were already authorized or refused.
-                requests.requestMatchers("/error").permitAll();
-                requests.anyRequest().denyAll();
-            })
-            .csrf(csrf -> csrf
-                .csrfTokenRepository(csrfTokens)
-                .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
-            .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
-            .cors(AbstractHttpConfigurer::disable)
-            .httpBasic(AbstractHttpConfigurer::disable)
-            .formLogin(AbstractHttpConfigurer::disable)
-            .logout(AbstractHttpConfigurer::disable)
-            .anonymous(anonymous -> { })
-            .requestCache(cache -> cache.requestCache(new NullRequestCache()))
-            .exceptionHandling(exceptions -> exceptions
-                .authenticationEntryPoint(problemHandlers)
-                .accessDeniedHandler(problemHandlers))
-            .headers(headers -> headers
-                .frameOptions(frame -> frame.deny())
-                .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
-                .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
-                    new OrRequestMatcher(
-                        PathPatternRequestMatcher.pathPattern("/api/**"),
-                        PathPatternRequestMatcher.pathPattern("/actuator/**")),
-                    new ContentSecurityPolicyHeaderWriter("default-src 'none'; frame-ancestors 'none'"))));
-        return http.build();
+    @Bean
+    AudienceCsrfTokenRepository audienceCsrfTokenRepository(AppProperties properties) {
+        return new AudienceCsrfTokenRepository(properties.security().cookieSecure());
+    }
+
+    @Bean
+    SecurityContextRepository securityContextRepository() {
+        return new DelegatingSecurityContextRepository(new RequestAttributeSecurityContextRepository(),
+            new HttpSessionSecurityContextRepository());
     }
 
     @Bean
     HttpSessionIdResolver httpSessionIdResolver(AppProperties properties) {
         return new AudienceSessionIdResolver(properties.security().cookieSecure());
+    }
+
+    /** Settings shared by every chain. */
+    record Common(ProblemSecurityHandlers problemHandlers, AudienceCsrfTokenRepository csrfTokens,
+            SecurityContextRepository contexts, AppProperties properties) {
+
+        HttpSecurity apply(HttpSecurity http) throws Exception {
+            return http
+                .securityContext(context -> context.securityContextRepository(contexts))
+                .csrf(csrf -> csrf
+                    .csrfTokenRepository(csrfTokens)
+                    .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
+                .addFilterBefore(new OriginCheckFilter(properties.security().allowedOrigins(), problemHandlers),
+                    CsrfFilter.class)
+                .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
+                .sessionManagement(session -> session.sessionFixation(fixation -> fixation.none()))
+                .cors(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .anonymous(anonymous -> { })
+                .requestCache(cache -> cache.requestCache(new NullRequestCache()))
+                .exceptionHandling(exceptions -> exceptions
+                    .authenticationEntryPoint(problemHandlers)
+                    .accessDeniedHandler(problemHandlers))
+                .headers(headers -> {
+                    headers.frameOptions(frame -> frame.deny())
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+                        .addHeaderWriter(
+                            new ContentSecurityPolicyHeaderWriter("default-src 'none'; frame-ancestors 'none'"));
+                    if (properties.security().cookieSecure()) {
+                        headers.httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true)
+                            .maxAgeInSeconds(31_536_000));
+                    }
+                });
+        }
     }
 }

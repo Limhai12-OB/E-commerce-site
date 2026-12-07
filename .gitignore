@@ -26,6 +26,7 @@ coverage/
 .turbo/
 next-env.d.ts
 frontend/e2e/test-results/
+frontend/e2e/stack-logs/
 frontend/e2e/playwright-report/
 frontend/e2e/.cache/
 .eslintcache

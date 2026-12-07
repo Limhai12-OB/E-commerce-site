@@ -1,0 +1,14 @@
+# Local delivery of notifications to Mailpit (docker-compose.yml, profile mail; scripts/dev.sh db-up --mail). Development only: the production
+# profile refuses to start with this profile active, so production never falls back to it.
+spring:
+  mail:
+    host: ${APP_MAIL_HOST:localhost}
+    port: ${APP_MAIL_PORT:1025}
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
+app:
+  notifications:
+    from: no-reply@commerce.localhost

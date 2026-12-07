@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DB-003 |
 | Title | Data Dictionary |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -1727,8 +1727,31 @@ Constraints and notes:
 
 Task 13 creates no business tables; it creates the Flyway baseline and verifies the migration pipeline. Financial tables (ERD Section 12) are not created before Milestone 6.
 
+### 6.1 Milestone 1 as Implemented (Task 14)
+
+| Migration | Module | Tables |
+|---|---|---|
+| `V202612070900__shared_baseline` (Task 13) | shared | Schema `commerce` and privileges |
+| `V202612070910__identity_create_spring_session` | identity | `spring_session`, `spring_session_attributes` |
+| `V202612071000__shared_create_idempotency_record` | shared | `idempotency_record` |
+| `V202612071010__audit_create_audit_record` | audit | `audit_record` (no `UPDATE` or `DELETE` for the runtime role; hash chain) |
+| `V202612071020__approval_create_approval_tables` | approval | `approval_policy`, `approval_request`; policies for `ACCESS_GRANT` and `STAFF_MFA_RESET` (approve `ACCESS_APPROVE`, execute `STAFF_MANAGE`) |
+| `V202612071030__access_create_staff_and_roles` | access | `staff_account`, `staff_recovery_code`, `role`, `permission`, `role_permission`, `staff_role_assignment` |
+| `V202612071040__access_insert_permission_catalogue_and_reference_roles` | access | Reference data: permission catalogue, Business Owner and Administrator roles |
+| `V202612071050__identity_create_customer_and_challenge_tables` | identity | `customer_account`, `verification_challenge`, `request_throttle` |
+| `V202612071060__configuration_create_business_setting` | configuration | `business_setting` |
+| `V202612071070__notification_create_notification` | notification | `notification` |
+
+Differences from the plan above:
+
+- `staff_recovery_code` is a separate table (one row per second-factor recovery code, stored as an Argon2id hash with its use time), rather than a column of `staff_account`.
+- `notification` is created in Milestone 1, not Milestone 5, because account recovery and staff setup links need the outbox. Messages wait in it until a channel is configured; none is configured in production.
+- `event_publication` is not created: Milestone 1 publishes no module events. Messages are written to the `notification` outbox in the same transaction instead. The table will be added with the first event listener.
+- No migration applied before Task 14 was changed.
+
 ## 7. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial data dictionary for Task 12. Not approved. |
+| 1.1 | 2026-12-07 | Task 14: Section 6.1, Milestone 1 migrations as implemented and differences from the plan. Not approved. |

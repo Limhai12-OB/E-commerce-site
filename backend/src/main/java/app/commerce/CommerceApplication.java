@@ -1,6 +1,7 @@
 package app.commerce;
 
 import org.springframework.boot.SpringApplication;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.modulith.Modulithic;
@@ -16,6 +17,11 @@ import org.springframework.modulith.Modulithic;
 public class CommerceApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(CommerceApplication.class, args);
+        ConfigurableApplicationContext context = SpringApplication.run(CommerceApplication.class, args);
+        if (context.getEnvironment().matchesProfiles("bootstrap | migrate")) {
+            // One-off tasks end when their work is done, even if a library started a background thread (for example
+            // the session cleanup scheduler); a failure has already ended the run with a non-zero status.
+            System.exit(SpringApplication.exit(context));
+        }
     }
 }

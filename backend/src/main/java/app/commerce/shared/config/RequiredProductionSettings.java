@@ -14,7 +14,10 @@ import org.springframework.core.env.ConfigurableEnvironment;
  */
 public class RequiredProductionSettings implements ApplicationListener<ApplicationEnvironmentPreparedEvent> {
 
-    static final List<String> REQUIRED = List.of("APP_DB_URL", "APP_DB_USER", "APP_DB_PASSWORD");
+    static final List<String> REQUIRED_ALWAYS = List.of("APP_DB_URL", "APP_DB_USER", "APP_DB_PASSWORD");
+    /** Needed by the running application, not by the migration task. */
+    static final List<String> REQUIRED_FOR_APPLICATION = List.of("APP_DATA_KEY", "APP_LOOKUP_KEY",
+            "APP_ALLOWED_ORIGINS", "APP_STORE_BASE_URL", "APP_ADMIN_BASE_URL", "APP_STAFF_SECOND_FACTOR");
     static final List<String> REQUIRED_FOR_MIGRATION = List.of("APP_DB_MIGRATION_USER", "APP_DB_MIGRATION_PASSWORD");
 
     @Override
@@ -31,8 +34,8 @@ public class RequiredProductionSettings implements ApplicationListener<Applicati
             return List.of();
         }
         List<String> names = profiles.contains("migrate")
-                ? concat(REQUIRED, REQUIRED_FOR_MIGRATION)
-                : REQUIRED;
+                ? concat(REQUIRED_ALWAYS, REQUIRED_FOR_MIGRATION)
+                : concat(REQUIRED_ALWAYS, REQUIRED_FOR_APPLICATION);
         return names.stream().filter(name -> {
             String value = environment.getProperty(name);
             return value == null || value.isBlank();

@@ -10,7 +10,8 @@
     "./tsconfig/nextjs.json": "./tsconfig/nextjs.json",
     "./eslint/library": "./eslint/library.js",
     "./eslint/next": "./eslint/next.js",
-    "./prettier": "./prettier.json"
+    "./prettier": "./prettier.json",
+    "./security": "./security/csp.ts"
   },
   "dependencies": {
     "@eslint/js": "catalog:",

@@ -9,6 +9,16 @@ import { renderWithLocale } from '@/test/render';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
+type Href = string | { pathname: string; query?: Record<string, string>; hash?: string };
+
+function toPath(href: Href): string {
+  if (typeof href === 'string') {
+    return href;
+  }
+  const query = new URLSearchParams(href.query ?? {}).toString();
+  return `${href.pathname}${query ? `?${query}` : ''}${href.hash ? `#${href.hash}` : ''}`;
+}
+
 vi.mock('@/i18n/navigation', () => ({
   usePathname: () => '/',
   Link: ({
@@ -16,11 +26,19 @@ vi.mock('@/i18n/navigation', () => ({
     locale,
     children,
     ...props
-  }: ComponentProps<'a'> & { href: string; locale?: string }) => (
-    <a href={`/${locale ?? 'km'}${href === '/' ? '' : href}`} {...props}>
-      {children}
-    </a>
-  ),
+  }: Omit<ComponentProps<'a'>, 'href'> & { href: Href; locale?: string }) => {
+    const path = toPath(href);
+    return (
+      <a href={`/${locale ?? 'km'}${path === '/' ? '' : path}`} {...props}>
+        {children}
+      </a>
+    );
+  },
+}));
+
+// The header asks the backend whether a customer is signed in; here nobody is.
+vi.mock('@/lib/api', () => ({
+  store: { session: () => Promise.resolve({ authenticated: false, customer: null }) },
 }));
 
 afterEach(() => {

@@ -1,3 +1,11 @@
 export { Button, buttonVariants, type ButtonProps } from './Button';
 export { TextInput, type TextInputProps } from './TextInput';
 export { cn } from './cn';
+export { Alert, type AlertProps, type Tone } from './Alert';
+export { Badge } from './Badge';
+export { ConfirmDialog, type ConfirmDialogProps } from './Dialog';
+export { EmptyState } from './EmptyState';
+export { Pagination, type PaginationProps } from './Pagination';
+export { PasswordInput, type PasswordInputProps } from './PasswordInput';
+export { Select, type SelectProps } from './Select';
+export { TextArea, type TextAreaProps } from './TextArea';

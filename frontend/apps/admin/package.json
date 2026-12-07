@@ -19,6 +19,7 @@
     "@commerce/validation": "workspace:*",
     "next": "catalog:",
     "next-intl": "catalog:",
+    "qrcode-generator": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "server-only": "catalog:"

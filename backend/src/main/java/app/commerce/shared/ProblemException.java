@@ -12,6 +12,9 @@ import org.springframework.http.HttpStatus;
  */
 public class ProblemException extends RuntimeException {
 
+    /** Problem property whose value, in seconds, is also sent as the {@code Retry-After} header. */
+    public static final String RETRY_AFTER = "retryAfterSeconds";
+
     private final HttpStatus status;
     private final String code;
     private final Map<String, Object> properties;

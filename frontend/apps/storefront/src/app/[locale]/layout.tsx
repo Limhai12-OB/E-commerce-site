@@ -16,9 +16,11 @@ interface LocaleLayoutProps {
   params: Promise<{ locale: string }>;
 }
 
-export function generateStaticParams() {
-  return routing.locales.map((locale) => ({ locale }));
-}
+/**
+ * Rendered per request: every page carries the request's CSP nonce (Task 14 finding F-01), which static HTML could
+ * not. Revisit with hash-based Subresource Integrity when catalog pages need static generation.
+ */
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({
   params,

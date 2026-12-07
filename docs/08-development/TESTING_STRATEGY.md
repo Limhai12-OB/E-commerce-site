@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-002 |
 | Title | Testing Strategy |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -111,8 +111,36 @@ Production data is never copied to lower environments without approved reduction
 - Acceptance criteria that need business decisions are marked "blocked by" the decision and are not counted as failed or passed.
 - Acceptance criteria that are procedural (AC-LCH-001 to AC-LCH-010, parts of AC-REC and AC-DEP) are checked by inspection or demonstration and recorded in the release record.
 
+## 9A. Milestone 1 Test Set-Up (Task 14)
+
+### 9A.1 Full-Stack End-to-End Tests
+
+`scripts/e2e-stack.sh` (also `scripts/dev.sh e2e`, and the `End-to-end` CI workflow) runs the critical Milestone 1 journeys against real services:
+
+| Part | How |
+|---|---|
+| Database | A fresh `commerce_e2e` database in the local PostgreSQL 18 container for every run; migrations applied by the backend at start. The development database and the Docker volumes are not touched |
+| Backend | The packaged jar, profiles `local` and `dev-notifications`, port 18080; second-factor policy `SENSITIVE_PERMISSIONS`; outbox polled every second |
+| First accounts | The real bootstrap command creates the Business Owner and the Administrator, with random passwords passed through standard input and the environment only |
+| Messages | Mailpit receives recovery messages; tests read them through the Mailpit API |
+| Applications | Production builds of both Next.js applications on ports 13000 and 13001 (production Content Security Policy) |
+| Second factor | Tests compute RFC 6238 codes from the setup key shown on screen and never reuse a time step, as the server refuses that |
+| Isolation | One worker; files run in order and share only the accounts of this run (`test-results/.e2e-state.json`, Git-ignored, excluded from CI artifacts) |
+
+Nothing is skipped when a service is missing: a global setup fails the run when the backend, Mailpit, or the bootstrap credentials are absent (Task 14 finding F-03). The storefront-only smoke tests from Task 13 still run in the same suite, on desktop and mobile Chromium; the full-stack files run on desktop Chromium.
+
+Journeys covered: customer registration, sign-in, profile update, password change, sign-out, recovery through the mail channel, idle expiry; first-owner and administrator second-factor enrolment; staff creation and one-time setup link; role grant through approval with the self-approval, approver-execution, and duplicate-execution refusals; a person holding two roles; second-factor reset through approval; customer and staff session isolation; CSRF and origin refusal; removal of a role taking effect on the next request; browser storage and cookie flags; the production Content Security Policy; axe checks of the storefront account pages and the dashboard pages visited. The second-factor reset through approval is covered by backend integration tests only.
+
+### 9A.2 What Is Not Yet Automated
+
+- WebKit and mobile viewports for the full-stack journeys (only the storefront smoke tests run on mobile Chromium).
+- Khmer journeys beyond language selection and rendering: the Khmer text is still a draft awaiting review.
+- Load and concurrency at volume: Task 14 measured password hashing time and query plans only (PROJECT_STATUS.md Section 14).
+- OWASP ZAP and the manual accessibility assessment.
+
 ## 10. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial testing strategy for Task 12. Not approved. |
+| 1.1 | 2026-12-07 | Task 14: Section 9A, full-stack end-to-end set-up and current gaps. Not approved. |

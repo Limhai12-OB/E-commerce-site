@@ -23,8 +23,9 @@ class CommerceApplicationIT extends PostgresIntegrationTest {
     void contextStartsWithSecureDefaults() {
         assertThat(context.getEnvironment().getActiveProfiles()).containsExactly("test");
         assertThat(context.getBean(AppProperties.class).security().cookieSecure()).isTrue();
-        // The application's own chain plus the test-only fixture chain.
-        assertThat(context.getBeansOfType(SecurityFilterChain.class)).hasSize(2);
+        // The administrative, storefront, and default chains, plus the test-only fixture chain.
+        assertThat(context.getBeansOfType(SecurityFilterChain.class))
+            .containsOnlyKeys("adminSecurity", "storeSecurity", "applicationSecurity", "testFixtureSecurity");
     }
 
     @Test

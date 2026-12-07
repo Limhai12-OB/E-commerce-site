@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | API-001 |
 | Title | REST API Specification |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -571,8 +571,50 @@ These routes are designed as boundaries only. They are **not registered** in any
 - `packages/api-client` types are generated from the document with a type generator in the frontend build, so frontend and backend contracts cannot drift silently.
 - This specification gives enough contract detail to start Task 13 and Milestones 1 to 4; the generated document becomes the detailed contract as endpoints are built.
 
+## 7A. Milestone 1 Implementation Status (Task 14)
+
+Task 14 implements 47 endpoints: 37 from the catalogue (Section 7A.1) and 10 added (Section 7A.2), plus the Actuator health probes. The catalogue in Section 6 is unchanged. This section records which Milestone 1 endpoints exist, the endpoints Task 14 added, and where the implementation differs. The generated OpenAPI document (local profile, `/v3/api-docs`, groups `public`, `store`, `admin`) is the detailed contract.
+
+### 7A.1 Implemented from the Catalogue
+
+| Area | Endpoints | Notes |
+|---|---|---|
+| Customer authentication | EP-AUT-01 to EP-AUT-05, EP-AUT-07 | Registration and recovery requests answer 202 without a body, the same for known and unknown addresses. Recovery links go to the address on file only when a notification channel is configured; otherwise 503 `CHANNEL_NOT_CONFIGURED` |
+| Staff authentication | EP-AUT-08 to EP-AUT-13 | Sign-in answers the session summary with its `stage` (`SECOND_FACTOR`, `ENROLLMENT`, `FULL`) |
+| Customer account | EP-ACC-01 to EP-ACC-03 | PATCH uses `application/merge-patch+json` and requires `If-Match` (428 without, 412 when stale). Email changes are not editable in Release 1 (`NOT_EDITABLE`) |
+| Staff | EP-STF-01 to EP-STF-07 | EP-STF-02 requires `Idempotency-Key`. EP-STF-06 answers the removed roles and one approval request per granted role |
+| Roles | EP-ROL-01 to EP-ROL-05 | Reading roles, permissions, and approval policies is also allowed with `ACCESS_APPROVE`, so approvers can see what they approve |
+| Approvals | EP-APR-01 to EP-APR-05 | EP-APR-01 takes `queue` = `AWAITING_MY_DECISION`, `MINE`, `AWAITING_EXECUTION`, or `ALL`; each request carries `allowedActions` for the caller. Decision, execution, and withdrawal require `If-Match` |
+| Audit | EP-AUD-01, EP-AUD-02 | Cursor pages (`cursor`, `size`); filters `from`, `to`, `actorId`, `action`, `resourceType`, `resourceId`, `outcome` |
+| Settings | EP-CFG-01, EP-CFG-02, EP-CFG-08 | Only the settings defined in code; each has a value schema; `delivery.pricing` is listed as `UNDECIDED` and refuses changes (`POLICY_NOT_CONFIGURED`) |
+
+### 7A.2 Added in Task 14
+
+| Method | Path | Purpose | Access |
+|---|---|---|---|
+| GET | `/api/v1/admin/auth/session` | Staff session summary and dashboard CSRF token | Public |
+| POST | `/api/v1/admin/auth/credential-setups` | Set the password with a one-time setup token | Public, throttled |
+| POST | `/api/v1/admin/me/second-factor-enrollment/confirmation` | Activate the pending authenticator secret with a code; returns recovery codes once | Staff, signed in |
+| POST | `/api/v1/admin/me/recovery-codes` | Replace recovery codes (needs a current code) | Staff, full session |
+| GET | `/api/v1/admin/roles/{id}` | One role with its permissions | `STAFF_MANAGE` or `ACCESS_APPROVE` |
+| POST | `/api/v1/admin/staff/{id}/reactivation` | Reactivate a deactivated account | `STAFF_MANAGE`; reason; `If-Match` |
+| POST | `/api/v1/admin/staff/{id}/credential-setups` | Issue a new one-time setup link (ends earlier links) | `STAFF_MANAGE`; reason |
+| POST | `/api/v1/admin/staff/{id}/session-revocations` | End all sessions of a staff member | `STAFF_MANAGE`; reason |
+| GET | `/api/v1/admin/settings/{key}` | One setting with its version | `SETTINGS_MANAGE` |
+| GET | `/api/v1/admin/settings/{key}/history` | Audit records of the setting | `SETTINGS_MANAGE` |
+
+### 7A.3 Not Implemented in Task 14
+
+EP-AUT-06 (contact verification is not required in Release 1 unless the business decides otherwise; FR-ACC-002 is Conditional), EP-ROL-06 (approval policy changes), EP-ROL-07 and EP-ROL-08 and EP-AUD-03 (oversight arrangement, Conditional on BA-A02), EP-CFG-03 to EP-CFG-07 (service areas and pickup locations, later milestones), and all customer administration and later-milestone endpoints.
+
+### 7A.4 Differences from Section 7
+
+- `packages/api-client` types for these endpoints are written by hand (`src/contracts.ts`), not generated from the OpenAPI document. Generation remains the plan; until then a contract change must update both sides in the same change.
+- Problem `type` values use `urn:commerce:problem:<code>` (Task 13 deviation 8).
+
 ## 8. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial API specification for Task 12. Not approved. |
+| 1.1 | 2026-12-07 | Task 14: Section 7A, Milestone 1 implementation status, additions, and differences. Not approved. |

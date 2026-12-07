@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
@@ -54,14 +57,62 @@ class ProductionSafetyCheckTest {
             .hasMessageContaining("Unsafe production configuration");
     }
 
-    private static MockEnvironment production() {
+    @Test
+    void refusesTheDevelopmentMailProfile() {
+        MockEnvironment environment = production();
+        environment.setActiveProfiles("production", "dev-notifications");
+        assertThat(ProductionSafetyCheck.violations(environment, SECURE)).singleElement().asString()
+            .contains("dev-notifications");
+    }
+
+    @Test
+    void requiresHttpsOriginsAndLinks() {
+        AppProperties plain = properties(true, List.of(URI.create("http://shop.example.test")),
+                URI.create("http://shop.example.test"));
+        assertThat(ProductionSafetyCheck.violations(production(), plain))
+            .anySatisfy(v -> assertThat(v).contains("must use https"))
+            .anySatisfy(v -> assertThat(v).contains("app.links"));
+        AppProperties none = properties(true, List.of(), URI.create("https://shop.example.test"));
+        assertThat(ProductionSafetyCheck.violations(production(), none)).singleElement().asString()
+            .contains("allowed-origins");
+    }
+
+    @Test
+    void requiresAnExplicitStaffSecondFactorPolicy() {
         MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("production");
+        assertThat(ProductionSafetyCheck.violations(environment, SECURE)).singleElement().asString()
+            .contains("staff-second-factor");
+    }
+
+    @Test
+    void migrationTaskNeedsNoApplicationSettings() {
+        MockEnvironment task = new MockEnvironment();
+        task.setActiveProfiles("production", "migrate");
+        assertThat(ProductionSafetyCheck.violations(task, properties(true, List.of(), null))).isEmpty();
+    }
+
+    private static MockEnvironment production() {
+        MockEnvironment environment = new MockEnvironment()
+            .withProperty("app.security.staff-second-factor", "SENSITIVE_PERMISSIONS");
         environment.setActiveProfiles("production");
         return environment;
     }
 
     private static AppProperties properties(boolean cookieSecure) {
-        return new AppProperties(new AppProperties.Security(cookieSecure),
-            new AppProperties.Problem(URI.create("urn:commerce:problem:")));
+        return properties(cookieSecure, List.of(URI.create("https://shop.example.test")),
+                URI.create("https://shop.example.test"));
+    }
+
+    private static AppProperties properties(boolean cookieSecure, List<URI> origins, URI links) {
+        return new AppProperties(
+            new AppProperties.Security(cookieSecure, origins,
+                new AppProperties.Sessions(Duration.ofMinutes(60), Duration.ofHours(24), Duration.ofMinutes(15),
+                    Duration.ofHours(8), Duration.ofMinutes(5)),
+                AppProperties.StaffSecondFactorPolicy.SENSITIVE_PERMISSIONS),
+            new AppProperties.Problem(URI.create("urn:commerce:problem:")),
+            new AppProperties.Crypto(null, 1, Map.of(), null),
+            new AppProperties.Credentials(15, 256, Duration.ofMinutes(30), Duration.ofHours(24)),
+            new AppProperties.Links(links, links));
     }
 }

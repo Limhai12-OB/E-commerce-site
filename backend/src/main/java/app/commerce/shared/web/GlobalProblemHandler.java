@@ -48,7 +48,23 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<Object> handleProblem(ProblemException ex, WebRequest request) {
         ProblemDetail problem = problems.create(ex.status(), ex.code(), ex.getMessage());
         ex.properties().forEach(problem::setProperty);
-        return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.status(), request);
+        HttpHeaders headers = new HttpHeaders();
+        if (ex.properties().get(ProblemException.RETRY_AFTER) instanceof Number seconds) {
+            headers.set(HttpHeaders.RETRY_AFTER, Long.toString(Math.max(1, seconds.longValue())));
+        }
+        return handleExceptionInternal(ex, problem, headers, ex.status(), request);
+    }
+
+    /**
+     * A unique or foreign key violation that a service did not translate: usually two concurrent requests creating the
+     * same thing. The constraint name is not disclosed.
+     */
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    ResponseEntity<Object> handleIntegrity(Exception ex, WebRequest request) {
+        log.warn("Data integrity violation: {}", ex.getClass().getSimpleName());
+        ProblemDetail problem = problems.create(HttpStatus.CONFLICT, ProblemCodes.CONFLICT,
+                "The request conflicts with the current state. Reload and try again.");
+        return handleExceptionInternal(ex, problem, new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 
     @ExceptionHandler(Exception.class)

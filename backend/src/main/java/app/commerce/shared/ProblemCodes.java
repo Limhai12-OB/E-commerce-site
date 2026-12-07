@@ -27,6 +27,20 @@ public final class ProblemCodes {
     public static final String TRY_AGAIN = "TRY_AGAIN";
     public static final String REQUEST_FAILED = "REQUEST_FAILED";
 
+    // Authentication and browser security (SECURITY_ARCHITECTURE.md, API_SPECIFICATION.md Section 3.6)
+    /** One neutral code for every failed sign-in, recovery, or verification (NFR-SEC-004). */
+    public static final String NOT_VERIFIED = "NOT_VERIFIED";
+    public static final String SESSION_EXPIRED = "SESSION_EXPIRED";
+    public static final String CSRF_TOKEN_INVALID = "CSRF_TOKEN_INVALID";
+    public static final String ORIGIN_NOT_ALLOWED = "ORIGIN_NOT_ALLOWED";
+
+    // State and policy
+    public static final String INVALID_STATE = "INVALID_STATE";
+    public static final String POLICY_NOT_CONFIGURED = "POLICY_NOT_CONFIGURED";
+    public static final String IDEMPOTENCY_KEY_REUSED = "IDEMPOTENCY_KEY_REUSED";
+    /** A required external capability (for example a message delivery channel) is not configured (UBD-25). */
+    public static final String CHANNEL_NOT_CONFIGURED = "CHANNEL_NOT_CONFIGURED";
+
     private static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9]*(_[A-Z0-9]+)*");
 
     private ProblemCodes() {

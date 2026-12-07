@@ -23,26 +23,46 @@ require() {
 
 secret() { openssl rand -hex "${1:-24}"; }
 
+key() { openssl rand -base64 32; }
+
+# Keys added after .env was first created (Task 14): appended with generated values when missing.
+# Existing lines are never changed; obsolete keys from earlier versions are left in place and ignored.
+add_missing_keys() {
+  local name value added=0
+  for name in APP_DATA_KEY APP_LOOKUP_KEY APP_STAFF_SECOND_FACTOR APP_ALLOWED_ORIGINS APP_STORE_BASE_URL APP_ADMIN_BASE_URL; do
+    grep -q "^${name}=" .env && continue
+    case "$name" in
+      APP_DATA_KEY|APP_LOOKUP_KEY) value="$(key)" ;;
+      *) value="$(grep "^${name}=" .env.example | cut -d= -f2-)" ;;
+    esac
+    printf '%s=%s\n' "$name" "$value" >> .env
+    added=$((added + 1))
+  done
+  if (( added > 0 )); then
+    info "Added $added missing setting(s) to .env (generated values are not printed)."
+  fi
+}
+
 cmd_setup() {
   require openssl "Install with: brew install openssl"
   if [[ -f .env ]]; then
-    info ".env already exists; leaving it unchanged (delete it yourself to regenerate local secrets)."
+    info ".env already exists; existing values are left unchanged."
+    add_missing_keys
     return 0
   fi
-  local owner app superuser hmac data
+  local owner app superuser
   owner="$(secret)"; app="$(secret)"; superuser="$(secret)"
-  hmac="v1:$(secret 32)"; data="v1:$(secret 32)"
   # Each placeholder is replaced by a value generated on this computer; values are never printed.
   sed -e "s|^POSTGRES_SUPERUSER_PASSWORD=<generated>|POSTGRES_SUPERUSER_PASSWORD=${superuser}|" \
       -e "s|^COMMERCE_OWNER_PASSWORD=<generated>|COMMERCE_OWNER_PASSWORD=${owner}|" \
       -e "s|^APP_DB_MIGRATION_PASSWORD=<generated>|APP_DB_MIGRATION_PASSWORD=${owner}|" \
       -e "s|^COMMERCE_APP_PASSWORD=<generated>|COMMERCE_APP_PASSWORD=${app}|" \
       -e "s|^APP_DB_PASSWORD=<generated>|APP_DB_PASSWORD=${app}|" \
-      -e "s|^APP_HMAC_KEYS=<generated>|APP_HMAC_KEYS=${hmac}|" \
-      -e "s|^APP_DATA_KEYS=<generated>|APP_DATA_KEYS=${data}|" \
+      -e "s|^APP_DATA_KEY=<generated-key>|APP_DATA_KEY=$(key)|" \
+      -e "s|^APP_LOOKUP_KEY=<generated-key>|APP_LOOKUP_KEY=$(key)|" \
       .env.example > .env
   chmod 600 .env
-  grep -q '=<generated>$' .env && fail "a placeholder in .env was not replaced"
+  grep -q '=<generated' .env && fail "a placeholder in .env was not replaced"
   info "Created .env with local-only secrets (file mode 600). These values are for this computer only."
 }
 
@@ -107,10 +127,49 @@ cmd_db_reset() {
   info "Local database volume deleted. Run scripts/dev.sh db-up to recreate it."
 }
 
+backend_jar() {
+  info "Building the backend jar"
+  (cd backend && ./mvnw -B -ntp -q -DskipTests package)
+}
+
 cmd_backend() {
   load_env
-  info "Starting backend on port ${SERVER_PORT:-8080} (profile local)"
-  cd backend && exec ./mvnw -q spring-boot:run -Dspring-boot.run.profiles=local
+  local profiles=local
+  for arg in "$@"; do
+    case "$arg" in
+      --mail) profiles=local,dev-notifications ;;
+      *) fail "unknown option $arg (use --mail)" ;;
+    esac
+  done
+  info "Starting backend on port ${SERVER_PORT:-8080} (profiles $profiles); migrations run on start"
+  cd backend && exec ./mvnw -q spring-boot:run -Dspring-boot.run.profiles="$profiles"
+}
+
+cmd_migrate() {
+  load_env
+  backend_jar
+  info "Applying database migrations (schema owner; the process exits when done)"
+  SPRING_PROFILES_ACTIVE=local,migrate java -jar backend/target/commerce-backend.jar
+}
+
+cmd_bootstrap_owner() {
+  # Creates the first Business Owner (--step=owner) or the first Administrator (--step=administrator).
+  # Each step succeeds once per database. The password is asked twice on the terminal, without echo.
+  load_env
+  local step="" email="" name=""
+  for arg in "$@"; do
+    case "$arg" in
+      --step=*) step="${arg#--step=}" ;;
+      --email=*) email="${arg#--email=}" ;;
+      --name=*) name="${arg#--name=}" ;;
+      *) fail "unknown option $arg (use --step=owner|administrator --email=... --name=...)" ;;
+    esac
+  done
+  [[ -n "$step" && -n "$email" && -n "$name" ]] || fail "usage: scripts/dev.sh bootstrap-owner --step=owner|administrator --email=ADDRESS --name=\"Full Name\""
+  [[ -t 0 ]] || fail "run this in a terminal: the password is read without echo"
+  backend_jar
+  SPRING_PROFILES_ACTIVE=local,bootstrap java -jar backend/target/commerce-backend.jar \
+    --step="$step" --email="$email" --name="$name"
 }
 
 frontend_install() {
@@ -140,8 +199,9 @@ cmd_test_frontend() {
 }
 
 cmd_e2e() {
-  info "Frontend: production builds and Playwright smoke tests"
-  (cd frontend && pnpm build && pnpm e2e)
+  frontend_install
+  (cd frontend && pnpm --filter @commerce/e2e exec playwright install chromium >/dev/null)
+  exec scripts/e2e-stack.sh "$@"
 }
 
 cmd_verify() {
@@ -149,7 +209,8 @@ cmd_verify() {
   [[ -f .env ]] && docker compose --profile mail --profile storage config --quiet
   cmd_test_backend
   cmd_test_frontend
-  cmd_e2e
+  frontend_install
+  scripts/e2e-stack.sh
   info "All local verification checks passed"
 }
 
@@ -164,12 +225,18 @@ Usage: scripts/dev.sh <command>
   db-stop          Stop local containers; data is kept
   db-psql          Open psql as the schema owner
   db-reset         Delete the local database volume (asks for typed confirmation)
-  backend          Run the Spring Boot backend (profile local) on the host
+  migrate          Apply database migrations only (Flyway, as the schema owner)
+  backend [--mail] Run the Spring Boot backend on the host (migrations run on start);
+                   --mail delivers notifications to Mailpit (start it with db-up --mail)
+  bootstrap-owner --step=owner|administrator --email=ADDRESS --name="Full Name"
+                   Create the first Business Owner, then the first Administrator (once each;
+                   password asked on the terminal, never an argument)
   storefront       Run the storefront development server (http://localhost:3000)
   admin            Run the dashboard development server (http://localhost:3001/admin)
   test-backend     Backend build and all backend tests
   test-frontend    Frontend formatting, lint, type checks, and unit tests
-  e2e              Build both applications and run the Playwright smoke tests
+  e2e              Full-stack end-to-end tests: fresh commerce_e2e database, backend, Mailpit,
+                   production builds, Playwright (scripts/e2e-stack.sh)
   verify           Everything above that can run unattended
 EOF
 }
@@ -183,12 +250,14 @@ case "$command" in
   db-stop|stop) cmd_db_stop ;;
   db-psql) cmd_db_psql ;;
   db-reset) cmd_db_reset ;;
-  backend) cmd_backend ;;
+  migrate) cmd_migrate ;;
+  backend) cmd_backend "$@" ;;
+  bootstrap-owner) cmd_bootstrap_owner "$@" ;;
   storefront) cmd_storefront ;;
   admin) cmd_admin ;;
   test-backend) cmd_test_backend ;;
   test-frontend) cmd_test_frontend ;;
-  e2e) cmd_e2e ;;
+  e2e) cmd_e2e "$@" ;;
   verify) cmd_verify ;;
   help|-h|--help) cmd_help ;;
   *) cmd_help; exit 1 ;;

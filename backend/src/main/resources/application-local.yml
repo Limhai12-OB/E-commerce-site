@@ -24,3 +24,9 @@ app:
   security:
     # Local development runs over plain HTTP, where browsers do not keep Secure or __Host- cookies.
     cookie-secure: ${APP_COOKIE_SECURE:false}
+    allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:3001}
+    # NFR-SEC-008 (proposed): staff holding a sensitive permission must use the second factor.
+    staff-second-factor: ${APP_STAFF_SECOND_FACTOR:SENSITIVE_PERMISSIONS}
+  links:
+    store-base-url: ${APP_STORE_BASE_URL:http://localhost:3000}
+    admin-base-url: ${APP_ADMIN_BASE_URL:http://localhost:3001/admin}

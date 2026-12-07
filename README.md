@@ -3,8 +3,9 @@
 Single-business e-commerce platform for a retailer in Phnom Penh: a Khmer-first customer storefront, an English
 administration dashboard, and a Spring Boot modular monolith on PostgreSQL.
 
-> **Status: development foundation (Task 13).** The projects, tooling, tests, and CI are in place. No business
-> feature is implemented yet: there is no sign-in, catalog, cart, checkout, order, payment, or delivery. See
+> **Status: Milestone 1 platform foundation (Task 14), awaiting review.** Customer accounts, staff sign-in with a
+> second factor, roles and permissions, approval of access changes, the audit log, and business settings are built.
+> There is no catalog, cart, checkout, order, payment, or delivery yet, and no business policy has been approved. See
 > [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## Repository Layout
@@ -41,8 +42,20 @@ scripts/dev.sh db-up     # starts PostgreSQL 18 on 127.0.0.1:5432 and waits unti
 cd frontend && pnpm install && cd ..
 ```
 
-`.env` holds local-only credentials. It is never committed; `.env.example` documents every variable. There are no
-default passwords and no administrator account: staff sign-in is built in Milestone 1.
+`.env` holds local-only credentials and keys. It is never committed; `.env.example` documents every variable. Running
+`scripts/dev.sh setup` again adds keys that a newer version needs and changes nothing else.
+
+There are no default passwords and no administrator account. Create the first Business Owner and Administrator with the
+bootstrap command (the password is asked for without echo; see
+[docs/09-deployment/BOOTSTRAP.md](docs/09-deployment/BOOTSTRAP.md)):
+
+```bash
+scripts/dev.sh migrate
+scripts/dev.sh bootstrap-owner --step=owner --email=owner@example.test --name="Owner Name"
+scripts/dev.sh bootstrap-owner --step=administrator --email=admin@example.test --name="Admin Name"
+```
+
+Both must set up an authenticator app at their first sign-in.
 
 The first database start runs `infrastructure/local/postgres/initdb/10-commerce-roles.sh`, which creates the database
 `commerce` and two roles: `commerce_owner` (owns the schema, used only by Flyway) and `commerce_app` (data access
@@ -54,6 +67,7 @@ Run each in its own terminal:
 
 ```bash
 scripts/dev.sh backend      # http://localhost:8080 (profile local; applies Flyway migrations on start)
+                            # add --mail to send messages (setup and recovery links) to Mailpit
 scripts/dev.sh storefront   # http://localhost:3000  → redirects to /km
 scripts/dev.sh admin        # http://localhost:3001/admin
 ```
@@ -76,13 +90,18 @@ local volume after typed confirmation).
 ```bash
 scripts/dev.sh test-backend    # ./mvnw verify: unit tests, module verification, PostgreSQL integration tests
 scripts/dev.sh test-frontend   # formatting, lint, type checks, Vitest unit and component tests
-scripts/dev.sh e2e             # production builds and Playwright smoke tests (desktop and mobile Chromium)
+scripts/dev.sh e2e             # full-stack Playwright tests: fresh commerce_e2e database, real backend, Mailpit
 scripts/dev.sh verify          # all of the above
 ```
 
-Backend integration tests start their own PostgreSQL 18 container with Testcontainers; Docker must be running. The
-Playwright tests start both applications from their production builds; tests that need the backend skip themselves
-when it is not running. Install the browser once with `pnpm --filter @commerce/e2e install-browsers`.
+Backend integration tests start their own PostgreSQL 18 container with Testcontainers; Docker must be running.
+
+`scripts/dev.sh e2e` (or `scripts/e2e-stack.sh`) creates a fresh `commerce_e2e` database in the local PostgreSQL
+container (the development database is not touched), starts the backend on port 18080 with Mailpit, creates the
+Business Owner and Administrator with the bootstrap command and random passwords, builds both applications, and runs
+Playwright on ports 13000 and 13001. It refuses to start when one of these ports is in use, stops only what it started,
+and fails instead of skipping when a service is missing. Arguments go to Playwright, for example
+`scripts/dev.sh e2e --project=desktop-chromium`. Service logs are written to `frontend/e2e/stack-logs/`.
 
 ## Database Migrations
 
@@ -114,7 +133,8 @@ pushed to a registry, and no cloud resource is provisioned by this repository ye
 | Workflow | Runs |
 |---|---|
 | `Backend` | `./mvnw verify` with Testcontainers; backend image build |
-| `Frontend` | Formatting, lint, type checks, unit tests, production builds, Playwright; image builds |
+| `Frontend` | Formatting, lint, type checks, unit tests, production builds; image builds |
+| `End-to-end` | `scripts/e2e-stack.sh` on the runner: PostgreSQL and Mailpit containers, real backend, Playwright |
 | `Security` | Dependency review (pull requests), CodeQL (Java, TypeScript, Actions), gitleaks secret scan, `pnpm audit` |
 
 Workflows have read-only permissions (CodeQL may upload results), pin every action to a commit SHA, and deploy

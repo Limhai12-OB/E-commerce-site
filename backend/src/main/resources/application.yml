@@ -35,6 +35,8 @@ spring:
     out-of-order: false
     clean-disabled: true
   session:
+    # Each sign-in sets the idle limit of its own session (app.security.sessions); this is the limit of a session
+    # that has not signed in (CSRF token only). Expired rows are deleted by Spring Session's cleanup job.
     timeout: 30m
     jdbc:
       initialize-schema: never
@@ -42,6 +44,10 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  jackson:
+    deserialization:
+      # Unknown request members are refused instead of silently ignored (API_SPECIFICATION.md Section 3.8).
+      fail-on-unknown-properties: true
   autoconfigure:
     exclude:
       # No default in-memory user or generated password: authentication arrives in Milestone 1.
@@ -59,6 +65,10 @@ server:
   shutdown: graceful
 
 management:
+  health:
+    # The development mail catcher is optional; its state must not make the application unready.
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -85,6 +95,13 @@ springdoc:
 app:
   security:
     cookie-secure: true
+    allowed-origins: ${APP_ALLOWED_ORIGINS:}
+  crypto:
+    data-key: ${APP_DATA_KEY:}
+    lookup-key: ${APP_LOOKUP_KEY:}
+  links:
+    store-base-url: ${APP_STORE_BASE_URL:}
+    admin-base-url: ${APP_ADMIN_BASE_URL:}
   problem:
     type-base-uri: "urn:commerce:problem:"
 

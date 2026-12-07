@@ -22,6 +22,11 @@
         <spring-modulith.version>2.2.0</spring-modulith.version>
         <!-- Not managed by Spring Boot. springdoc-openapi 3.2.x is built against Spring Boot 4.2. -->
         <springdoc.version>3.2.1</springdoc.version>
+        <!-- Not managed by Spring Boot. Bouncy Castle provides the Argon2id implementation used by Spring
+             Security's Argon2PasswordEncoder (SECURITY_ARCHITECTURE.md Section 4). -->
+        <bouncycastle.version>1.87</bouncycastle.version>
+        <!-- Not managed by Spring Boot. RFC 6238 TOTP (MIT licence) for the staff second factor. -->
+        <java-otp.version>1.0.0</java-otp.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Reproducible build output -->
         <project.build.outputTimestamp>2026-12-07T00:00:00Z</project.build.outputTimestamp>
@@ -62,6 +67,22 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>${bouncycastle.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.eatthepath</groupId>
+            <artifactId>java-otp</artifactId>
+            <version>${java-otp.version}</version>
+        </dependency>
+        <!-- SMTP for the local development message adapter only (Mailpit); no production provider is
+             selected (UBD-25). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
         <!-- Data -->

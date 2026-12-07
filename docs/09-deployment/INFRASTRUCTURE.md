@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | OPS-001 |
 | Title | Infrastructure, Deployment, and Recovery Plan |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -43,7 +43,7 @@ Running applications on the host avoids rebuilding images during development and
 
 ### 2.4 Local Workflow
 
-1. Copy `.env.example` to `.env` and run the script that generates local-only secrets (HMAC and data keys, database password).
+1. Run `scripts/dev.sh setup`: it creates `.env` from `.env.example` with generated local-only database passwords and keys, and adds keys missing from an existing `.env` without changing the others.
 2. `docker compose up -d` starts PostgreSQL (add `--profile mail` or `--profile storage` when needed).
 3. Start the backend; Flyway migrates the local database.
 4. Run the seed script for fictitious data (optional).
@@ -56,12 +56,15 @@ Running applications on the host avoids rebuilding images during development and
 |---|---|---|---|
 | `APP_DB_URL`, `APP_DB_USER`, `APP_DB_PASSWORD` | Backend | Password yes | Runtime database connection (`commerce_app`) |
 | `APP_DB_MIGRATION_USER`, `APP_DB_MIGRATION_PASSWORD` | Migration task | Yes | Schema owner for Flyway |
-| `APP_HMAC_KEYS` | Backend | Yes | Versioned keys for challenge, cart token, pickup lookup, throttle keys |
-| `APP_DATA_KEYS` | Backend | Yes | Versioned AES keys for pickup codes and TOTP secrets (or KMS key identifiers) |
-| `APP_STORAGE_MODE`, `APP_S3_BUCKET`, `APP_S3_REGION` | Backend | No | Media storage |
-| `APP_PUBLIC_STORE_ORIGIN`, `APP_PUBLIC_ADMIN_ORIGIN` | Backend | No | Origin checks and links |
-| `APP_NOTIFICATION_CHANNEL` | Backend | No | `none`, `dev-mail`, or the provider adapter once selected |
-| `APP_STAFF_MFA_REQUIRED` | Backend | No | Enables the staff second factor (proposed target) |
+| `APP_DB_POOL_SIZE` | Backend | No | Connection pool size (default 10) |
+| `APP_LOOKUP_KEY` | Backend | Yes | 32 random bytes, Base64: HMAC key for one-time tokens and throttle keys (Task 14 implements one key, not a versioned set) |
+| `APP_DATA_KEY` | Backend | Yes | 32 random bytes, Base64: AES-256-GCM key for second-factor secrets (one key; rotation is an open item) |
+| `APP_STORAGE_MODE`, `APP_S3_BUCKET`, `APP_S3_REGION` | Backend | No | Media storage (later milestones) |
+| `APP_ALLOWED_ORIGINS` | Backend | No | Comma-separated browser origins accepted on state-changing requests; https only in production |
+| `APP_STORE_BASE_URL`, `APP_ADMIN_BASE_URL` | Backend | No | Bases for links in messages (recovery, staff setup) |
+| `APP_COOKIE_SECURE` | Backend | No | `false` only for local HTTP; refused in production |
+| `APP_STAFF_SECOND_FACTOR` | Backend | No | `SENSITIVE_PERMISSIONS` or `ALL_STAFF` (proposed target NFR-SEC-008); required in production |
+| `APP_MAIL_HOST`, `APP_MAIL_PORT` | Backend, `dev-notifications` profile only | No | Mailpit; no production channel exists |
 | `SPRING_PROFILES_ACTIVE` | Backend | No | `local`, `test`, `production` |
 | `BACKEND_INTERNAL_URL` | Next.js server | No | Private URL for server-side fetches |
 | `NEXT_PUBLIC_DEFAULT_LOCALE` | Storefront | No | `km` |
@@ -187,3 +190,4 @@ Alert latency within 5 minutes of detection is TGT-31 (proposed); who receives a
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial infrastructure plan for Task 12. Not approved. |
+| 1.1 | 2026-12-07 | Task 14: environment variables as implemented (`APP_DATA_KEY`, `APP_LOOKUP_KEY`, origins, link bases, `APP_STAFF_SECOND_FACTOR`); setup script. |

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | SA-003 |
 | Title | Security Architecture |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -342,8 +342,65 @@ The project should review the mapping against the newest edition of the OWASP To
 
 No result of these activities exists yet.
 
-## 15. Revision History
+## 15. Milestone 1 Implementation Notes (Task 14)
+
+This section records what Task 14 implemented and the values it chose. It does not change the design above; where the implementation adds a detail, the detail is listed here for review. All values remain proposed engineering values, not approved business policy.
+
+### 15.1 Sessions and Cookies
+
+| Item | Implemented |
+|---|---|
+| Session store | Spring Session JDBC (`spring_session`), one row per session; the principal index name is `customer:<id>` or `staff:<id>`, so all sessions of a person can be ended at once |
+| Cookies | `__Host-sf_session` (storefront) and `__Host-adm_session` (dashboard): `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. Over local HTTP only (`APP_COOKIE_SECURE=false`, refused in production) the cookies have no `__Host-` prefix and no `Secure` flag |
+| Idle and absolute limits | Customer 60 minutes idle, 24 hours absolute; staff 15 minutes idle, 8 hours absolute (TGT-16, proposed). The dashboard warns two minutes before the idle limit |
+| Staff sign-in stages | `SECOND_FACTOR` (password accepted, code pending; 5 minutes), `ENROLLMENT` (second factor required but not set up), `FULL`. Only `FULL` carries permissions |
+| Session fixation | A new session identifier at every sign-in and at every stage change |
+| Ending sessions | Sign-out, password change and recovery, deactivation, role removal, and second-factor reset end the affected sessions on the server |
+
+### 15.2 CSRF and Origins
+
+- Cookie-to-header tokens per audience: cookie `XSRF-TOKEN` (storefront) and `ADM-XSRF-TOKEN` (dashboard), header `X-XSRF-TOKEN`. A missing or wrong token answers 403 `CSRF_TOKEN_INVALID`; the API client fetches a fresh token and retries once.
+- State-changing requests must carry an `Origin` (or `Referer`) from `APP_ALLOWED_ORIGINS`; otherwise 403 `ORIGIN_NOT_ALLOWED`. No CORS is configured: the browser applications call their own origin, which routes `/api/v1/**` to the backend.
+- **Limitation:** one allowed-origin list serves both audiences, so the dashboard origin is accepted on storefront endpoints and the reverse. The separate session cookies and CSRF tokens still keep the audiences apart. Per-audience origin lists are an open item.
+
+### 15.3 Passwords, Second Factor, and Secrets
+
+| Item | Implemented |
+|---|---|
+| Password hashing | Argon2id, 19 MiB, 2 iterations, parallelism 1 (OWASP first configuration); parameters stored with the hash and upgraded on sign-in. Measured verification time: 21.9 ms median on the development computer (Apple M4), not a production figure |
+| Password rules | 15 to 256 characters (code points), Unicode NFC normalization, common-password list, must not contain the email address or name; no composition rules |
+| Unknown accounts | Sign-in performs the same Argon2id work for unknown addresses; registration and recovery answer identically whether or not the address exists |
+| Staff second factor | TOTP (RFC 6238, SHA-1, 6 digits, 30 seconds, ±1 step). Secrets are encrypted with AES-256-GCM under `APP_DATA_KEY`, which is not stored in the database. A time step is accepted once only. Ten recovery codes, stored as Argon2id hashes, each usable once. Policy `APP_STAFF_SECOND_FACTOR`: `SENSITIVE_PERMISSIONS` (default proposal) or `ALL_STAFF`; production refuses to start without an explicit value |
+| QR code | Drawn in the browser from the provisioning URI (`qrcode-generator`, no network request). The secret and URI are never logged |
+| One-time tokens | 256-bit random, sent only in the URL fragment (`#token=`), stored as an HMAC-SHA-256 under `APP_LOOKUP_KEY`; single use; recovery links valid 30 minutes |
+| Abuse limits (database-backed, shared by all instances) | 5 consecutive failures per account: delay of 1 minute, doubling to 15 minutes, never a permanent lock (sign-in, staff sign-in, second factor); per network address: 20 failed sign-ins per 10 minutes, 10 registrations per hour, 10 recovery requests per hour, 20 credential-setup attempts per 10 minutes; per account: 3 recovery requests per hour. Subjects are stored only as keyed hashes. Answers carry `RATE_LIMITED` and `retryAfterSeconds` |
+
+**Limitation:** in local development, browser requests reach the backend through the Next.js rewrite, so every browser appears with the same network address and the per-address limits apply to all of them together. Production routes `/api/v1/**` from the load balancer (`server.forward-headers-strategy=native`).
+
+### 15.4 Authorization, Approval, and Audit
+
+- Every administrative operation is checked in the service layer (`@PreAuthorize` and an explicit check), independently of the dashboard, which only hides what the staff member cannot use.
+- Granting a role, widening a role's permissions, and resetting a second factor are approval requests (`ACCESS_GRANT`, `STAFF_MFA_RESET`). The proposal is stored with a SHA-256 hash of its canonical JSON and is re-checked before execution (`PROPOSAL_INTEGRITY_FAILED`); a proposal whose preconditions changed is refused (`APPROVAL_STALE`). The requester cannot approve (`SELF_APPROVAL_NOT_ALLOWED`), the approver cannot execute (`APPROVER_CANNOT_EXECUTE`), nobody can execute a change to their own access, and the last active holder of `ACCESS_APPROVE` or `STAFF_MANAGE` cannot lose it (`LAST_PRIVILEGED_ACCESS`).
+- Removing access applies at once, without approval, and ends the affected sessions' permissions on their next request.
+- Audit records are appended only: the runtime database role has no `UPDATE` or `DELETE` on `audit_record`, and each record carries a SHA-256 hash chained to the previous one under an advisory lock; a scheduled job verifies the chain. This detects changes made through the application role. **It is not tamper-proof against a database administrator**, who can rewrite the table and the chain together. A reviewer does not see records of their own actions.
+- Sensitive values (passwords, codes, tokens, secrets) are redacted before a record is written. No retention period is implemented, because none is approved.
+
+### 15.5 Browser Pages
+
+| Item | Implemented |
+|---|---|
+| Content Security Policy | Set by each Next.js application's proxy on every page: a new nonce per request, `script-src 'nonce-…' 'strict-dynamic'`, `object-src 'none'`, `base-uri 'self'`, `frame-src 'none'`, `frame-ancestors 'none'`, `form-action 'self'`, `connect-src 'self'`; `upgrade-insecure-requests` over HTTPS. Development adds `'unsafe-eval'` and WebSocket connections for hot reload; production builds never contain them. Strict-Transport-Security is added only when the page is served over HTTPS |
+| Limitations | `style-src-attr 'unsafe-inline'` is allowed because React and Next.js set inline `style` attributes; style elements use the nonce. Pages are rendered per request (no static generation), because a nonce cannot be part of a static page. The root not-found page of the storefront is static and is served without a nonce-bearing script |
+| Other headers | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Permissions-Policy`, and `Cross-Origin-Opener-Policy: same-origin`; dashboard pages also `X-Robots-Tag: noindex` |
+| Browser storage | No credential, token, or session identifier is written to `localStorage` or `sessionStorage` (enforced by a lint rule and checked by the end-to-end tests). Recovery codes and setup links are shown once and kept only in component memory |
+
+### 15.6 Configuration Required in Production
+
+`APP_DB_URL`, `APP_DB_USER`, `APP_DB_PASSWORD`, `APP_DATA_KEY`, `APP_LOOKUP_KEY` (32 random bytes each, Base64, from the secrets manager), `APP_ALLOWED_ORIGINS` (https only), `APP_STORE_BASE_URL`, `APP_ADMIN_BASE_URL` (https only), and `APP_STAFF_SECOND_FACTOR`. The production profile refuses to start when one is missing, when a development profile is active, when cookies are not `Secure`, or when API documentation is enabled. No production notification channel is configured (no provider is approved): messages stay in the outbox and are never sent through a development adapter.
+
+## 16. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial security architecture for Task 12. Not approved. |
+| 1.1 | 2026-12-07 | Task 14: Section 15, Milestone 1 implementation notes (values, limitations, production configuration). Not approved. |

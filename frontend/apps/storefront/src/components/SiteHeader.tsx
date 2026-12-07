@@ -2,11 +2,12 @@ import { useTranslations } from 'next-intl';
 
 import { Link } from '@/i18n/navigation';
 
+import { AccountNav } from './AccountNav';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 /**
  * Storefront header for Task 13: business identity placeholder (UBD-37), development marker, and language switcher.
- * Category menu, search, Track order, account, and cart arrive with their milestones (INFORMATION_ARCHITECTURE.md 4.1).
+ * Account entry since Task 14. Category menu, search, Track order, and cart arrive with their milestones (INFORMATION_ARCHITECTURE.md 4.1).
  */
 export function SiteHeader() {
   const t = useTranslations('Header');
@@ -27,7 +28,10 @@ export function SiteHeader() {
             {t('developmentBadge')}
           </span>
         </div>
-        <LanguageSwitcher />
+        <div className="flex flex-wrap items-center gap-1">
+          <AccountNav />
+          <LanguageSwitcher />
+        </div>
       </div>
     </header>
   );

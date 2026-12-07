@@ -57,6 +57,16 @@ describe('createApiClient', () => {
     expect(init.body).toBe('{"quantity":1}');
   });
 
+  it('accepts a success without a body, such as 202 Accepted (found by the end-to-end tests)', async () => {
+    const { client } = setup(new Response(null, { status: 202 }));
+    await expect(client.post('/store/auth/registrations', {})).resolves.toBeUndefined();
+  });
+
+  it('still reports a success body that is not JSON', async () => {
+    const { client } = setup(new Response('<html>', { status: 200 }));
+    await expect(client.get('/store/session')).rejects.toMatchObject({ kind: 'invalid-response' });
+  });
+
   it('uses an internal base URL for server-side requests', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(jsonResponse(200, {})));
     await createApiClient({ fetch, baseUrl: 'http://backend:8080/' }).get('/public/ping');
