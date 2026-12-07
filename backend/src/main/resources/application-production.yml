@@ -1,0 +1,19 @@
+# Production. Every environment-specific value is required and has no default: APP_DB_URL,
+# APP_DB_USER, APP_DB_PASSWORD. ProductionSafetyCheck refuses unsafe combinations at start-up.
+spring:
+  flyway:
+    enabled: false
+
+server:
+  # TLS ends at the load balancer; trust its forwarded headers so that secure cookies and redirects
+  # use the external scheme and host.
+  forward-headers-strategy: native
+
+app:
+  security:
+    cookie-secure: true
+
+logging:
+  structured:
+    format:
+      console: logstash

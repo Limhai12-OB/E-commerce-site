@@ -1,0 +1,10 @@
+# One-off schema migration task, run before a new version starts:
+#   SPRING_PROFILES_ACTIVE=production,migrate java -jar commerce-backend.jar
+# Flyway uses the schema owner (commerce_owner); the process exits when migration finishes.
+spring:
+  main:
+    web-application-type: none
+  flyway:
+    enabled: true
+    user: ${APP_DB_MIGRATION_USER}
+    password: ${APP_DB_MIGRATION_PASSWORD}

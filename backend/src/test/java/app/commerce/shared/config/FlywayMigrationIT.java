@@ -1,0 +1,117 @@
+package app.commerce.shared.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Arrays;
+import java.util.List;
+
+import app.commerce.PostgresIntegrationTest;
+
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationInfo;
+import org.flywaydb.core.api.MigrationState;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * Baseline migration, schema ownership, and runtime privileges (docs/05-database/DATABASE_DESIGN.md Section 13). The
+ * {@link JdbcTemplate} uses the application's own data source, which connects as the restricted runtime role.
+ */
+class FlywayMigrationIT extends PostgresIntegrationTest {
+
+    @Autowired
+    Flyway flyway;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    Environment environment;
+
+    @Test
+    void baselineMigrationsAreAppliedAndValid() {
+        List<String> applied = Arrays.stream(flyway.info().applied())
+            .filter(info -> info.getVersion() != null)
+            .map(info -> info.getVersion().getVersion())
+            .toList();
+        assertThat(applied).containsExactly("202612070900", "202612070910");
+        assertThat(Arrays.stream(flyway.info().all()).map(MigrationInfo::getState))
+            .allMatch(state -> state == MigrationState.SUCCESS);
+        assertThat(flyway.info().pending()).isEmpty();
+        assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
+    }
+
+    @Test
+    void migratingAgainChangesNothing() {
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+    }
+
+    @Test
+    void migrationRoleOwnsSchemaAndTables() {
+        assertThat(jdbc.queryForObject(
+            "select pg_get_userbyid(nspowner) from pg_namespace where nspname = 'commerce'", String.class))
+            .isEqualTo(OWNER_ROLE);
+        assertThat(jdbc.queryForList("select distinct tableowner from pg_tables where schemaname = 'commerce'",
+            String.class)).containsExactly(OWNER_ROLE);
+        assertThat(jdbc.queryForList("select tablename from pg_tables where schemaname = 'commerce' order by 1",
+            String.class)).containsExactly("flyway_schema_history", "spring_session", "spring_session_attributes");
+    }
+
+    @Test
+    void applicationConnectsAsRestrictedRuntimeRole() {
+        assertThat(jdbc.queryForObject("select current_user", String.class)).isEqualTo(APP_ROLE);
+        assertThat(jdbc.queryForObject(
+            "select rolsuper or rolcreatedb or rolcreaterole or rolbypassrls from pg_roles where rolname = current_user",
+            Boolean.class)).isFalse();
+        assertThat(jdbc.queryForObject("select has_schema_privilege('commerce', 'CREATE')", Boolean.class)).isFalse();
+        assertThat(jdbc.queryForObject("select has_database_privilege(current_database(), 'CREATE')", Boolean.class))
+            .isFalse();
+    }
+
+    @Test
+    void runtimeRoleCannotChangeTheSchema() {
+        assertThatThrownBy(() -> jdbc.execute("create table commerce.not_allowed (id int)"))
+            .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("permission denied");
+        assertThatThrownBy(() -> jdbc.execute("drop table commerce.spring_session_attributes"))
+            .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("must be owner");
+        assertThatThrownBy(() -> jdbc.execute("alter table commerce.spring_session add column x int"))
+            .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("must be owner");
+    }
+
+    @Test
+    void runtimeRoleCanReadButNotRewriteMigrationHistory() {
+        assertThat(jdbc.queryForObject("select count(*) from flyway_schema_history", Integer.class)).isPositive();
+        assertThatThrownBy(() -> jdbc.update("delete from flyway_schema_history"))
+            .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("permission denied");
+    }
+
+    @Test
+    void runtimeRoleHasDataAccessToApplicationTables() {
+        assertThat(jdbc.queryForObject("select has_table_privilege('commerce.spring_session', 'SELECT, INSERT, UPDATE, DELETE')",
+            Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject("select has_table_privilege('commerce.spring_session', 'TRUNCATE')",
+            Boolean.class)).isFalse();
+    }
+
+    @Test
+    void extensionsAndTimeZoneAreConfigured() {
+        assertThat(jdbc.queryForList(
+            "select extname from pg_extension e join pg_namespace n on n.oid = e.extnamespace "
+                + "where n.nspname = 'commerce' order by 1", String.class))
+            .containsExactly("citext", "pg_trgm");
+        assertThat(jdbc.queryForObject("show timezone", String.class)).isEqualTo("UTC");
+        assertThat(jdbc.queryForObject("select current_setting('server_version_num')::int", Integer.class))
+            .isGreaterThanOrEqualTo(180000);
+    }
+
+    @Test
+    void hibernateNeverModifiesTheSchema() {
+        assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
+        assertThat(environment.getProperty("spring.flyway.baseline-on-migrate", Boolean.class)).isFalse();
+        assertThat(environment.getProperty("spring.flyway.clean-disabled", Boolean.class)).isTrue();
+    }
+}

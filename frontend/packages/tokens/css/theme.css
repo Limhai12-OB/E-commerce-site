@@ -1,0 +1,301 @@
+/* Generated from src/tokens.ts by `pnpm --filter @commerce/tokens generate`. Do not edit by hand. */
+/* Design tokens of docs/03-product-design/UI_DESIGN_SYSTEM.md (PD-005). Provisional branding (UBD-37). */
+
+@theme static {
+  --color-*: initial;
+  --color-brand-primary: #0B5E7E;
+  --color-brand-primary-hover: #084A63;
+  --color-brand-primary-subtle: #E6F2F6;
+  --color-brand-secondary: #2F3B48;
+  --color-background-default: #F6F7F9;
+  --color-surface-default: #FFFFFF;
+  --color-surface-elevated: #FFFFFF;
+  --color-surface-sunken: #EEF1F4;
+  --color-text-primary: #18212B;
+  --color-text-secondary: #46525F;
+  --color-text-muted: #5F6B78;
+  --color-text-on-brand: #FFFFFF;
+  --color-text-disabled: #8C96A0;
+  --color-text-link: #0B5E7E;
+  --color-border-default: #D3D9DF;
+  --color-border-strong: #7A8691;
+  --color-focus-ring: #1A73C7;
+  --color-status-success: #1B7340;
+  --color-status-success-subtle: #E8F5EC;
+  --color-status-warning: #8A5300;
+  --color-status-warning-subtle: #FDF3E1;
+  --color-status-error: #B3261E;
+  --color-status-error-subtle: #FCEBEA;
+  --color-status-info: #1B5EA8;
+  --color-status-info-subtle: #E8F0FA;
+  --color-status-neutral: #46525F;
+  --color-status-neutral-subtle: #EEF1F4;
+  --color-disabled-surface: #EEF1F4;
+  --color-overlay-scrim: #18212B;
+  --font-*: initial;
+  --font-latin: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-khmer: "Noto Sans Khmer", "Inter", "Khmer UI", "Khmer Sangam MN", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --default-font-family: var(--font-latin);
+  --default-mono-font-family: var(--font-mono);
+  --spacing-*: initial;
+  --spacing-0: 0px;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+  --spacing-16: 64px;
+  --spacing-header-storefront-mobile: 56px;
+  --spacing-header-storefront-desktop: 72px;
+  --spacing-header-admin: 56px;
+  --spacing-sidebar-expanded: 248px;
+  --spacing-sidebar-collapsed: 64px;
+  --spacing-control-lg: 48px;
+  --spacing-control-md: 44px;
+  --spacing-control-sm: 36px;
+  --spacing-control-xs: 32px;
+  --spacing-touch-min: 44px;
+  --spacing-icon-sm: 16px;
+  --spacing-icon-md: 20px;
+  --spacing-icon-lg: 24px;
+  --spacing-table-row: 44px;
+  --spacing-table-row-compact: 36px;
+  --breakpoint-*: initial;
+  --breakpoint-sm: 375px;
+  --breakpoint-md: 600px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1440px;
+  --container-*: initial;
+  --container-storefront: 1280px;
+  --container-reading: 720px;
+  --container-admin: 1600px;
+  --container-admin-form: 840px;
+  --radius-*: initial;
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+  --shadow-*: initial;
+  --shadow-none: none;
+  --shadow-sm: 0 1px 2px rgb(24 33 43 / 0.08);
+  --shadow-md: 0 4px 12px rgb(24 33 43 / 0.12);
+  --shadow-lg: 0 12px 32px rgb(24 33 43 / 0.18);
+  --ease-*: initial;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@theme inline {
+  --text-*: initial;
+  --text-display: var(--font-display-size);
+  --text-display--line-height: var(--font-display-line-height);
+  --text-display--font-weight: var(--font-display-weight);
+  --text-heading-page: var(--font-heading-page-size);
+  --text-heading-page--line-height: var(--font-heading-page-line-height);
+  --text-heading-page--font-weight: var(--font-heading-page-weight);
+  --text-heading-section: var(--font-heading-section-size);
+  --text-heading-section--line-height: var(--font-heading-section-line-height);
+  --text-heading-section--font-weight: var(--font-heading-section-weight);
+  --text-heading-subsection: var(--font-heading-subsection-size);
+  --text-heading-subsection--line-height: var(--font-heading-subsection-line-height);
+  --text-heading-subsection--font-weight: var(--font-heading-subsection-weight);
+  --text-body: var(--font-body-size);
+  --text-body--line-height: var(--font-body-line-height);
+  --text-body--font-weight: var(--font-body-weight);
+  --text-body-strong: var(--font-body-strong-size);
+  --text-body-strong--line-height: var(--font-body-strong-line-height);
+  --text-body-strong--font-weight: var(--font-body-strong-weight);
+  --text-small: var(--font-small-size);
+  --text-small--line-height: var(--font-small-line-height);
+  --text-small--font-weight: var(--font-small-weight);
+  --text-label: var(--font-label-size);
+  --text-label--line-height: var(--font-label-line-height);
+  --text-label--font-weight: var(--font-label-weight);
+  --text-caption: var(--font-caption-size);
+  --text-caption--line-height: var(--font-caption-line-height);
+  --text-caption--font-weight: var(--font-caption-weight);
+  --text-table: var(--font-table-size);
+  --text-table--line-height: var(--font-table-line-height);
+  --text-table--font-weight: var(--font-table-weight);
+  --text-button: var(--font-button-size);
+  --text-button--line-height: var(--font-button-line-height);
+  --text-button--font-weight: var(--font-button-weight);
+  --text-button-sm: var(--font-button-sm-size);
+  --text-button-sm--line-height: var(--font-button-sm-line-height);
+  --text-button-sm--font-weight: var(--font-button-sm-weight);
+  --text-price: var(--font-price-size);
+  --text-price--line-height: var(--font-price-line-height);
+  --text-price--font-weight: var(--font-price-weight);
+  --text-code: var(--font-code-size);
+  --text-code--line-height: var(--font-code-line-height);
+  --text-code--font-weight: var(--font-code-weight);
+  --text-code--letter-spacing: 0.08em;
+}
+
+:root {
+  --breakpoint-xs: 0px;
+  --layout-grid-columns-mobile: 4;
+  --layout-grid-gutter-mobile: 16px;
+  --layout-grid-margin-mobile: 16px;
+  --layout-grid-columns-tablet: 8;
+  --layout-grid-gutter-tablet: 24px;
+  --layout-grid-margin-tablet: 24px;
+  --layout-grid-columns-desktop: 12;
+  --layout-grid-gutter-desktop: 24px;
+  --layout-grid-margin-desktop: 32px;
+  --layout-grid-margin-desktop-wide: 40px;
+  --border-width-default: 1px;
+  --border-width-strong: 2px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --motion-duration-fast: 120ms;
+  --motion-duration-base: 200ms;
+  --z-header: 100;
+  --z-drawer: 200;
+  --z-dialog: 300;
+  --z-toast: 400;
+}
+
+/* English metrics by default; Khmer metrics wherever the language is Khmer (PD-005 Section 3.2). */
+:root,
+:lang(en) {
+  --font-display-size: 32px;
+  --font-display-line-height: 40px;
+  --font-display-weight: 700;
+  --font-heading-page-size: 28px;
+  --font-heading-page-line-height: 36px;
+  --font-heading-page-weight: 700;
+  --font-heading-section-size: 22px;
+  --font-heading-section-line-height: 30px;
+  --font-heading-section-weight: 600;
+  --font-heading-subsection-size: 18px;
+  --font-heading-subsection-line-height: 26px;
+  --font-heading-subsection-weight: 600;
+  --font-body-size: 16px;
+  --font-body-line-height: 24px;
+  --font-body-weight: 400;
+  --font-body-strong-size: 16px;
+  --font-body-strong-line-height: 24px;
+  --font-body-strong-weight: 600;
+  --font-small-size: 14px;
+  --font-small-line-height: 20px;
+  --font-small-weight: 400;
+  --font-label-size: 14px;
+  --font-label-line-height: 20px;
+  --font-label-weight: 500;
+  --font-caption-size: 12px;
+  --font-caption-line-height: 16px;
+  --font-caption-weight: 400;
+  --font-table-size: 14px;
+  --font-table-line-height: 20px;
+  --font-table-weight: 400;
+  --font-button-size: 16px;
+  --font-button-line-height: 24px;
+  --font-button-weight: 600;
+  --font-button-sm-size: 14px;
+  --font-button-sm-line-height: 20px;
+  --font-button-sm-weight: 600;
+  --font-price-size: 20px;
+  --font-price-line-height: 28px;
+  --font-price-weight: 700;
+  --font-code-size: 20px;
+  --font-code-line-height: 28px;
+  --font-code-weight: 600;
+}
+
+:lang(km) {
+  --font-display-size: 30px;
+  --font-display-line-height: 50px;
+  --font-display-weight: 700;
+  --font-heading-page-size: 26px;
+  --font-heading-page-line-height: 44px;
+  --font-heading-page-weight: 700;
+  --font-heading-section-size: 21px;
+  --font-heading-section-line-height: 36px;
+  --font-heading-section-weight: 600;
+  --font-heading-subsection-size: 18px;
+  --font-heading-subsection-line-height: 30px;
+  --font-heading-subsection-weight: 600;
+  --font-body-size: 16px;
+  --font-body-line-height: 28px;
+  --font-body-weight: 400;
+  --font-body-strong-size: 16px;
+  --font-body-strong-line-height: 28px;
+  --font-body-strong-weight: 600;
+  --font-small-size: 14px;
+  --font-small-line-height: 24px;
+  --font-small-weight: 400;
+  --font-label-size: 15px;
+  --font-label-line-height: 24px;
+  --font-label-weight: 500;
+  --font-caption-size: 14px;
+  --font-caption-line-height: 22px;
+  --font-caption-weight: 400;
+  --font-table-size: 14px;
+  --font-table-line-height: 24px;
+  --font-table-weight: 400;
+  --font-button-size: 16px;
+  --font-button-line-height: 26px;
+  --font-button-weight: 600;
+  --font-button-sm-size: 15px;
+  --font-button-sm-line-height: 24px;
+  --font-button-sm-weight: 600;
+  --font-price-size: 20px;
+  --font-price-line-height: 28px;
+  --font-price-weight: 700;
+  --font-code-size: 20px;
+  --font-code-line-height: 28px;
+  --font-code-weight: 600;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-background-default);
+    color: var(--color-text-primary);
+    font-family: var(--font-latin);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-size: var(--font-body-size);
+    line-height: var(--font-body-line-height);
+    font-weight: var(--font-body-weight);
+  }
+
+  /* Khmer: dedicated font; no letter spacing, capitals, or synthetic italics (PD-005 Section 3.3). */
+  :lang(km) {
+    font-family: var(--font-khmer);
+    letter-spacing: normal;
+    text-transform: none;
+    font-synthesis-style: none;
+  }
+
+  :lang(en) {
+    font-family: var(--font-latin);
+  }
+
+  :focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --motion-duration-fast: 0ms;
+      --motion-duration-base: 0ms;
+    }
+
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0ms !important;
+      transition-duration: 0ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

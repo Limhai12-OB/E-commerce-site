@@ -1,0 +1,44 @@
+{
+  "Metadata": {
+    "title": "Store (development)",
+    "description": "Development build of the customer storefront. Not open for orders."
+  },
+  "Header": {
+    "skipToContent": "Skip to main content",
+    "identity": "Store name to be confirmed",
+    "developmentBadge": "Development"
+  },
+  "LanguageSwitcher": {
+    "label": "Language",
+    "current": "(current language)"
+  },
+  "Footer": {
+    "label": "Site information",
+    "pending": "Business details, help pages, and policies appear here once they are configured.",
+    "development": "Development build. This storefront does not accept orders."
+  },
+  "Home": {
+    "title": "Storefront foundation",
+    "intro": "The catalog, cart, and checkout are built in later milestones. This page confirms that languages, design tokens, and the connection to the backend work.",
+    "typographyTitle": "Khmer typography sample",
+    "typographyHint": "Stacked consonants and vowel signs must not be clipped or overlap between lines.",
+    "typographySample": "ព្រះរាជាណាចក្រកម្ពុជា។ ស្ត្រី ក្សត្រ ស្រុកស្រែ ប្រទេស ព្រឹក្សា និងស្រស់ស្អាត។",
+    "statusTitle": "Backend connection",
+    "statusReady": "Connected. The backend reports that it is ready.",
+    "statusUnavailable": "Not connected. Start the database and the backend, then reload this page."
+  },
+  "Loading": {
+    "label": "Loading"
+  },
+  "Error": {
+    "title": "Something went wrong",
+    "body": "This page could not be shown. Please try again.",
+    "retry": "Try again",
+    "reference": "Reference: {digest}"
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "body": "The address may be mistyped, or the page may have moved.",
+    "home": "Go to the home page"
+  }
+}

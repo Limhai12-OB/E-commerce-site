@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+@import '@commerce/tokens/theme.css';
+
+/* Shared components live outside this application; let Tailwind find their classes. */
+@source '../../../../packages/ui/src';

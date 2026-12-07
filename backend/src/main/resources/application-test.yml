@@ -1,0 +1,9 @@
+# Automated tests. Database coordinates and credentials are supplied by the Testcontainers set-up
+# (PostgresTestDatabase); nothing here points at a real database.
+spring:
+  flyway:
+    enabled: true
+
+app:
+  security:
+    cookie-secure: true

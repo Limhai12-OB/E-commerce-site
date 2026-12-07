@@ -1,0 +1,27 @@
+{
+  "name": "commerce-frontend",
+  "private": true,
+  "description": "pnpm workspace: customer storefront, administration dashboard, and shared packages",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "scripts": {
+    "dev:storefront": "pnpm --filter @commerce/storefront dev",
+    "dev:admin": "pnpm --filter @commerce/admin dev",
+    "lint": "pnpm -r --no-bail lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build": "pnpm --filter @commerce/storefront --filter @commerce/admin build",
+    "e2e": "pnpm --filter @commerce/e2e e2e",
+    "tokens:generate": "pnpm --filter @commerce/tokens generate",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@commerce/config": "workspace:*",
+    "prettier": "catalog:",
+    "typescript": "catalog:"
+  },
+  "prettier": "@commerce/config/prettier"
+}

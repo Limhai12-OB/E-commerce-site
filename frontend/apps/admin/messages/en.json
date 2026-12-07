@@ -1,0 +1,47 @@
+{
+  "Metadata": {
+    "title": "Administration (development)"
+  },
+  "Shell": {
+    "skipToContent": "Skip to main content",
+    "product": "Administration",
+    "identity": "Store name to be confirmed",
+    "environment": "Development",
+    "environmentNotice": "Development environment. Staff sign-in is not available yet and no business data is shown.",
+    "navigationLabel": "Dashboard",
+    "toggleNavigation": "Navigation menu",
+    "notAvailable": "Not available yet",
+    "groups": {
+      "overview": "Overview",
+      "orders": "Orders",
+      "fulfillment": "Fulfillment",
+      "inventory": "Inventory",
+      "catalog": "Catalog",
+      "customers": "Customers",
+      "approvals": "Approvals",
+      "reports": "Reports",
+      "administration": "Administration"
+    }
+  },
+  "Overview": {
+    "title": "Dashboard overview",
+    "intro": "This is the application shell of the Administration Dashboard. Staff sign-in, roles, worklists, and every operational page are built in later milestones.",
+    "statusTitle": "Backend connection",
+    "statusReady": "Connected. The backend reports that it is ready.",
+    "statusUnavailable": "Not connected. Start the database and the backend, then reload this page."
+  },
+  "Loading": {
+    "label": "Loading"
+  },
+  "Error": {
+    "title": "Something went wrong",
+    "body": "This page could not be shown. Please try again.",
+    "retry": "Try again",
+    "reference": "Reference: {digest}"
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "body": "This page does not exist or is not available yet.",
+    "home": "Go to the dashboard overview"
+  }
+}

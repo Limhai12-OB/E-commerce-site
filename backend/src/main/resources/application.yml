@@ -1,0 +1,95 @@
+# Settings shared by every profile. Environment-specific values come from environment variables;
+# there are deliberately no defaults for credentials. Profiles: local, test, production, migrate.
+spring:
+  application:
+    name: commerce-backend
+  datasource:
+    url: ${APP_DB_URL}
+    username: ${APP_DB_USER}
+    password: ${APP_DB_PASSWORD}
+    hikari:
+      pool-name: commerce-app
+      maximum-pool-size: ${APP_DB_POOL_SIZE:10}
+      # The JDBC driver otherwise uses the JVM's time zone for the session; keep database sessions in
+      # UTC everywhere (docs/05-database/DATABASE_DESIGN.md Section 7).
+      connection-init-sql: SET TIME ZONE 'UTC'
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway is the schema authority; Hibernate only checks mapped entities against it.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: commerce
+        jdbc:
+          time_zone: UTC
+  flyway:
+    # Migrations run only where a profile enables them (local, test, migrate). The running production
+    # application validates the schema instead (FlywaySchemaValidator).
+    enabled: false
+    schemas: commerce
+    default-schema: commerce
+    create-schemas: true
+    baseline-on-migrate: false
+    validate-on-migrate: true
+    out-of-order: false
+    clean-disabled: true
+  session:
+    timeout: 30m
+    jdbc:
+      initialize-schema: never
+      table-name: commerce.spring_session
+  mvc:
+    problemdetails:
+      enabled: true
+  autoconfigure:
+    exclude:
+      # No default in-memory user or generated password: authentication arrives in Milestone 1.
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
+    whitelabel:
+      enabled: false
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  info:
+    env:
+      enabled: false
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+app:
+  security:
+    cookie-secure: true
+  problem:
+    type-base-uri: "urn:commerce:problem:"
+
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
+  level:
+    org.hibernate.engine.jdbc.env.internal.LobCreatorBuilderImpl: warn

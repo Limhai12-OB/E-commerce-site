@@ -1,0 +1,46 @@
+{
+  "name": "@commerce/storefront",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Customer Storefront (Khmer default, English)",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port ${STOREFRONT_PORT:-3000}",
+    "build": "next build",
+    "start": "next start --port ${STOREFRONT_PORT:-3000}",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@commerce/api-client": "workspace:*",
+    "@commerce/tokens": "workspace:*",
+    "@commerce/ui": "workspace:*",
+    "@commerce/validation": "workspace:*",
+    "next": "catalog:",
+    "next-intl": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "server-only": "catalog:"
+  },
+  "devDependencies": {
+    "@commerce/config": "workspace:*",
+    "@tailwindcss/postcss": "catalog:",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "axe-core": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-next": "catalog:",
+    "jsdom": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

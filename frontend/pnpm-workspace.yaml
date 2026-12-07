@@ -1,0 +1,50 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# Dependency install scripts are denied unless listed as true here. Both packages come in through
+# next-intl's optional message extractor; their native binaries ship as prebuilt optional packages.
+allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
+
+# Exact versions shared by every package (pnpm catalog). Checked against the npm registry on
+# 2026-12-07; see docs/PROJECT_STATUS.md for the compatibility decisions.
+catalog:
+  next: 16.5.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  next-intl: 4.16.3
+  server-only: 0.0.1
+  tailwindcss: 4.3.5
+  '@tailwindcss/postcss': 4.3.5
+  class-variance-authority: 0.7.1
+  clsx: 2.1.1
+  tailwind-merge: 3.7.3
+  zod: 4.6.7
+  typescript: 6.0.3
+  '@types/node': 24.19.4
+  '@types/react': 19.3.3
+  '@types/react-dom': 19.3.0
+  eslint: 9.39.5
+  '@eslint/js': 9.39.5
+  eslint-config-next: 16.5.0
+  typescript-eslint: 8.74.0
+  eslint-plugin-react-hooks: 7.1.1
+  eslint-plugin-jsx-a11y: 6.10.2
+  globals: 16.5.0
+  prettier: 3.10.2
+  vitest: 5.1.2
+  vite: 8.4.1
+  '@vitejs/plugin-react': 6.3.1
+  jsdom: 31.0.1
+  '@testing-library/react': 16.3.3
+  '@testing-library/dom': 10.4.2
+  '@testing-library/jest-dom': 8.0.0
+  '@testing-library/user-event': 14.6.14
+  axe-core: 4.14.1
+  '@playwright/test': 1.65.2
+  '@axe-core/playwright': 4.14.1
+  '@fontsource-variable/inter': 5.3.0
+  '@fontsource-variable/noto-sans-khmer': 5.3.0

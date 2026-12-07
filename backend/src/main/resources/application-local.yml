@@ -1,0 +1,26 @@
+# Local development on the developer's computer. Values come from the repository's .env file
+# (created by scripts/dev.sh setup) or from the environment. Never used in production: the
+# production profile refuses to start when 'local' is also active.
+spring:
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: ${APP_DB_URL:jdbc:postgresql://localhost:5432/commerce}
+    username: ${APP_DB_USER:commerce_app}
+  flyway:
+    enabled: true
+    user: ${APP_DB_MIGRATION_USER:commerce_owner}
+    password: ${APP_DB_MIGRATION_PASSWORD}
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+app:
+  security:
+    # Local development runs over plain HTTP, where browsers do not keep Secure or __Host- cookies.
+    cookie-secure: ${APP_COOKIE_SECURE:false}

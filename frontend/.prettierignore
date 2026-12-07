@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+**/.next/
+**/node_modules/
+**/coverage/
+e2e/test-results/
+e2e/playwright-report/
+packages/tokens/css/theme.css
+packages/tokens/css/fonts.css
+**/*.md
+**/next-env.d.ts

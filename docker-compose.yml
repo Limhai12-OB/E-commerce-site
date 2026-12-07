@@ -1,0 +1,78 @@
+# Local development infrastructure (docs/09-deployment/INFRASTRUCTURE.md Section 2).
+#
+#   docker compose up -d                       PostgreSQL only (default)
+#   docker compose --profile mail up -d        + Mailpit mail catcher
+#   docker compose --profile storage up -d     + S3Mock object storage emulator
+#
+# The backend and both Next.js applications run on the host. Credentials come from .env, created by
+# `scripts/dev.sh setup`; compose refuses to start without them. All ports bind to 127.0.0.1 only.
+# Volumes are kept on `docker compose down`; nothing here removes data.
+name: commerce
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.24
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?missing in .env - run scripts/dev.sh setup}
+      COMMERCE_DB: ${COMMERCE_DB:-commerce}
+      COMMERCE_OWNER_PASSWORD: ${COMMERCE_OWNER_PASSWORD:?missing in .env - run scripts/dev.sh setup}
+      COMMERCE_APP_PASSWORD: ${COMMERCE_APP_PASSWORD:?missing in .env - run scripts/dev.sh setup}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=50
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker; mount the parent.
+      - postgres-data:/var/lib/postgresql
+      # Runs only when the data directory is empty: creates the database and the commerce roles.
+      - ./infrastructure/local/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d $${COMMERCE_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    shm_size: 256mb
+    mem_limit: 1g
+    restart: unless-stopped
+
+  mailpit:
+    profiles: ["mail"]
+    image: axllent/mailpit:v1.34.1
+    environment:
+      MP_MAX_MESSAGES: 500
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    mem_limit: 128m
+    restart: unless-stopped
+
+  s3mock:
+    profiles: ["storage"]
+    image: adobe/s3mock:5.2.3
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: ${APP_S3_BUCKET:-commerce-media-local}
+      COM_ADOBE_TESTING_S3MOCK_STORE_REGION: ${APP_S3_REGION:-ap-southeast-1}
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /s3mockroot
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
+    ports:
+      - "127.0.0.1:${S3MOCK_HTTP_PORT:-9090}:9090"
+    volumes:
+      - s3mock-data:/s3mockroot
+    mem_limit: 384m
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  s3mock-data:

@@ -1,0 +1,36 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Operating system and editors
+.DS_Store
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# Backend (Maven)
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+var/
+
+# Frontend (pnpm, Next.js, tests)
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.turbo/
+next-env.d.ts
+frontend/e2e/test-results/
+frontend/e2e/playwright-report/
+frontend/e2e/.cache/
+.eslintcache
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*

@@ -1,0 +1,37 @@
+{
+  "name": "@commerce/tokens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PD-005 design tokens: typed data, Tailwind CSS theme, and self-hosted fonts",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "files": [
+    "src",
+    "css",
+    "fonts"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./css/theme.css",
+    "./fonts.css": "./css/fonts.css",
+    "./fonts/*": "./fonts/*"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "copy-fonts": "node scripts/copy-fonts.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@commerce/config": "workspace:*",
+    "@fontsource-variable/inter": "catalog:",
+    "@fontsource-variable/noto-sans-khmer": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
