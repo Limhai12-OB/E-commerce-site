@@ -1,0 +1,118 @@
+# Testing Strategy
+
+## 1. Document Control
+
+| Field | Value |
+|---|---|
+| Document ID | DEV-002 |
+| Title | Testing Strategy |
+| Version | 1.0 |
+| Status | Draft — Pending Technical Design Review |
+| Phase | Technical System Design (Task 12) |
+| Date | 2026-12-06 |
+| Source baseline | Commit `5794d0e`; AC-001 v1.0 (183 acceptance criteria); NFR-TST-001 to NFR-TST-011; NFR-001 Section 5 workload profiles; TGT-01 to TGT-33 |
+| Related documents | [Development Plan](DEVELOPMENT_PLAN.md), [Core Workflows](../06-workflows/CORE_WORKFLOWS.md), [Security Architecture](../04-system-architecture/SECURITY_ARCHITECTURE.md), [Infrastructure](../09-deployment/INFRASTRUCTURE.md) |
+| Approval | Not approved. No test has been written or run. Performance targets are proposed engineering targets; workloads are hypothetical (UBD-34). |
+
+## 2. Principles
+
+1. Database-specific behaviour (constraints, locks, conditional updates, migrations) will be tested against **real PostgreSQL 18** in Testcontainers. No in-memory database is used for integrity or concurrency tests (NFR-TST-006).
+2. Critical rules are a release gate: a failing test in Section 4 blocks a merge (NFR-TST-002).
+3. Every acceptance criterion that can be automated maps to at least one named test; test names carry the AC identifier, so a report can be filtered by criterion.
+4. Coverage percentages are reported as information, not as a gate (NFR-TST-010).
+5. Tests run without production systems or real providers (NFR-TST-001); simulators exist only in test profiles.
+
+## 3. Test Levels
+
+| Level | Tools | Scope | Runs |
+|---|---|---|---|
+| Backend unit | JUnit Jupiter, AssertJ | Domain logic: state machines, money, validation, approval rules | Every build |
+| Backend integration | Spring Boot test slices and full context, Testcontainers PostgreSQL 18 | Repositories, transactions, locking, migrations, security filter chains | Every build |
+| Module boundary | Spring Modulith `ApplicationModules.verify()`, ArchUnit | No cycles, only public APIs used, no entity leaks, `@Transactional` placement, permission annotations present | Every build |
+| API | Spring MockMvc or `RestClient` against a running context | Status codes, problem bodies, authorization matrix, idempotency, `If-Match` | Every build |
+| Concurrency | JUnit with an executor and a start barrier; real PostgreSQL | Contention on stock, dispatch, collection, approval execution | Every build (short), nightly (long) |
+| Migration | Flyway on empty database and from the previous release snapshot | Validate, migrate, schema drift against the dictionary list | Every build; before release |
+| Frontend unit and component | Vitest, React Testing Library, axe | Components, forms, problem mapping, formatting in `Asia/Phnom_Penh` | Every build |
+| End-to-end | Playwright (Chromium, WebKit, mobile viewports), axe-core | Critical journeys in Khmer and English against the backend and PostgreSQL | Pull requests (smoke), nightly (full) |
+| Security | CodeQL, dependency review, gitleaks, OWASP ZAP baseline, authorization suite | Static, dependency, secret, dynamic checks | Pull requests and nightly |
+| Performance | k6 (proposed) against the test environment | TGT-01 to TGT-07, TGT-10, TGT-12 with WP-2, WP-C, WP-D | Before release from Milestone 4 |
+| Accessibility | axe in component and end-to-end tests; manual assessment | NFR-ACC-001 to NFR-ACC-013 | Every build (automated); before launch (manual) |
+| Backup and restoration | Scripted restore into an isolated environment | TGT-22 to TGT-27 | Before launch, then quarterly (TGT-26, proposed) |
+
+## 4. Critical Test Catalogue
+
+| Test | Method | Acceptance criteria |
+|---|---|---|
+| Overselling prevention: 50 concurrent placements for 10 available units; exactly 10 succeed; no negative availability | Concurrency, PostgreSQL | AC-INV-002, AC-INV-001 |
+| Multi-item placement fails entirely when one line is short; no order, reservation, or movement remains | Integration | AC-INV-003, AC-ORD-001 |
+| Crash at each step of placement (forced exception after each write) leaves nothing | Integration with fault injection | AC-ORD-001 |
+| Same placement submitted three times, including concurrently; one order | Concurrency | AC-ORD-002 |
+| Lost response; retry with the same key returns the same order | API | AC-ORD-003 |
+| Requester cannot approve; approver cannot execute; executor runs once | Integration, API | AC-SEC-010, AC-AUD-003 |
+| Oversight arrangement allows reduced separation only when configured, and reports it | Integration | AC-SEC-013 |
+| Requests to administrative endpoints without permission are refused and recorded | API authorization matrix | AC-SEC-008, AC-SEC-011 |
+| Customer A cannot read customer B's orders or addresses | API | AC-SEC-009 |
+| Guest reference alone, or reference with contact, never grants access; used and expired challenges refused; limits enforced | API, integration | AC-SEC-014, AC-SEC-015, AC-SEC-016 |
+| Dispatch consumes reservations and deducts once; concurrent dispatch has one effect | Concurrency | AC-DLV-002, AC-DLV-003 |
+| Redelivery after a failed attempt does not deduct again; returned package held for inspection | Integration | AC-DLV-005, AC-DLV-006 |
+| Collection with a valid code deducts once; wrong codes refused and flagged after the limit; concurrent collection has one effect | Concurrency, API | AC-PUP-002, AC-PUP-003, AC-PUP-004 |
+| Only the owner or verified guest sees the pickup code | API | AC-PUP-008 |
+| No automatic pickup cancellation after a long simulated wait | Integration with a controllable clock | AC-PUP-005 |
+| Cancellation releases only unconsumed reservations; cancellation racing dispatch has one winner | Concurrency | AC-CAN-001, AC-CAN-004, AC-INV-012 |
+| Returned units not sellable before inspection; classification splits units correctly | Integration | AC-RET-002, AC-RET-003 |
+| Adjustment that would break reservations is blocked; no reservation released automatically | Integration | AC-INV-008, AC-INV-009 |
+| Sales hold stops new reservations during placements in progress (when approved) | Concurrency | AC-INV-010 |
+| Ledger agrees with balances after the whole suite | Integration (suite end) | AC-INV-011 |
+| Goods receipt confirmed twice or concurrently increases stock once | Concurrency | AC-RCV-002 |
+| Undecided policy blocks the dependent operation | API | AC-CFG-002, AC-CHK-006 |
+| Notification outage does not affect placement; failures visible | Integration with failing adapter | AC-NOT-002, AC-AVL-002 |
+| Restart during in-progress operations leaves consistent state; outbox resumes | Integration | AC-AVL-003 |
+| Import with errors applies nothing; re-import has no effect; approval by another person | Integration | AC-MIG-001, AC-MIG-002, AC-MIG-005 |
+| Logs and audit records contain no passwords, codes, or tokens | Log capture assertions | AC-SEC-018 |
+| Uploads: oversized, mislabelled, and malformed files refused | API | AC-SEC-020 |
+| Session idle and absolute expiry; revocation on deactivation | Integration with a controllable clock | AC-SEC-006, AC-SEC-007, AC-SEC-012 |
+
+## 5. Concurrency Test Design
+
+- Each test prepares data, starts N threads that wait on a `CountDownLatch`, releases them together, and asserts final database state and the count of each outcome.
+- Connection pool size in tests is at least N so that contention happens in PostgreSQL rather than in the pool.
+- Assertions are on the database, not only on responses: `sellable − reserved ≥ 0`, one movement per source event, reservation states, and the ledger check.
+- Long variants (thousands of iterations) run nightly to surface rare interleavings.
+
+## 6. Performance Testing
+
+| Item | Design |
+|---|---|
+| Workloads | WP-1, WP-2, WP-C, WP-D as defined in NFR-001 Section 5; they are hypothetical, not forecasts (TGT-11) |
+| Targets | TGT-01 to TGT-07, TGT-10, TGT-12; all "Proposed — not approved" |
+| Environment | Test environment sized like the proposed production option; results are valid only for that sizing |
+| Tool | k6 scripts in the repository (proposed tool); results stored per run |
+| Storefront experience | Lighthouse or WebPageTest on a mid-range phone profile with throttled network for TGT-08 and TGT-09 (proposed) |
+| Reporting | Each run reports measured values next to targets; a target is called met only for the measured run |
+
+## 7. Accessibility Testing
+
+Automated checks (axe) run on components and on every page type in both languages. They do not replace the manual assessment with keyboard and screen readers required before launch (AC-LCH-008, NFR-ACC-013). Khmer screen reader support is assessed with the devices the business's customers use (UBD-53 affects the depth).
+
+## 8. Test Data and Environments
+
+| Environment | Data | Providers |
+|---|---|---|
+| Local | Fictitious seed data from `scripts/`; `example.test` addresses | Development adapters (mail catcher, file storage) |
+| CI | Created per test; empty containers | Simulators in the `test` profile |
+| Test environment | Fictitious data set sized as WP-D | Simulators; provider sandboxes in Milestone 6 |
+| Production | Real data | Real providers only |
+
+Production data is never copied to lower environments without approved reduction (NFR-SEC-030).
+
+## 9. Traceability and Reporting
+
+- Test names include AC identifiers (for example `AC_INV_002_concurrentPlacementsNeverOversell`); a CI step produces a table of AC identifiers with their latest result.
+- Acceptance criteria that need business decisions are marked "blocked by" the decision and are not counted as failed or passed.
+- Acceptance criteria that are procedural (AC-LCH-001 to AC-LCH-010, parts of AC-REC and AC-DEP) are checked by inspection or demonstration and recorded in the release record.
+
+## 10. Revision History
+
+| Version | Date | Description |
+|---|---|---|
+| 1.0 | 2026-12-06 | Initial testing strategy for Task 12. Not approved. |

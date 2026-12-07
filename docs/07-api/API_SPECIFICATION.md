@@ -1,0 +1,578 @@
+# API Specification
+
+## 1. Document Control
+
+| Field | Value |
+|---|---|
+| Document ID | API-001 |
+| Title | REST API Specification |
+| Version | 1.0 |
+| Status | Draft — Pending Technical Design Review |
+| Phase | Technical System Design (Task 12) |
+| Date | 2026-12-06 |
+| Source baseline | Commit `5794d0e`; FR-001 v1.1; NFR-001 v1.1; PD-003 v1.0 routes; PD-004 v1.0 screens |
+| Related documents | [Security Architecture](../04-system-architecture/SECURITY_ARCHITECTURE.md), [Core Workflows](../06-workflows/CORE_WORKFLOWS.md), [Data Dictionary](../05-database/DATA_DICTIONARY.md), [ADR-008](../04-system-architecture/ADR/ADR-008-api-conventions.md) |
+| Approval | Not approved. Numerical limits in this document are proposed engineering targets or proposed technical values. |
+
+## 2. Scope
+
+This document fixes API conventions and the endpoint catalogue: 177 endpoints, of which 173 are Release 1 endpoints and the rest are deferred payment boundaries that are not registered in production. Detailed contracts are given for foundational and critical operations (Section 5); the remaining endpoints are summarized and receive full contracts in the generated OpenAPI document during their milestone.
+
+## 3. Conventions
+
+### 3.1 Base Paths and Audiences
+
+| Prefix | Audience | Host | Authentication |
+|---|---|---|---|
+| `/api/v1/public` | Anyone; cacheable reads | Storefront host | None |
+| `/api/v1/store` | Visitors, guests, registered customers | Storefront host | `__Host-sf_session` when signed in or guest-verified; anonymous otherwise |
+| `/api/v1/admin` | Staff | Administrative host | `__Host-adm_session` |
+| `/api/v1/internal` | Next.js image optimizer | Private network only; not routed by the load balancer | Network restriction |
+| `/actuator/health` | Load balancer | Private network | None |
+
+### 3.2 Versioning
+
+The major version is in the path (`/v1`). Additive changes (new fields, new endpoints, new optional parameters) do not change the version. Clients ignore unknown fields. A breaking change requires `/v2` for the affected resources and a deprecation period during which both versions run; because the backend and both frontends are released by the same team, breaking changes are expected to be rare.
+
+### 3.3 Resources and Methods
+
+| Rule | Example |
+|---|---|
+| Plural nouns, kebab case | `/admin/goods-receipts` |
+| Customer-facing orders addressed by public reference; staff resources by UUID | `/store/orders/7KQ4M2XD9P`, `/admin/fulfillments/{id}` |
+| State changes as sub-resource actions with POST, named by the resulting fact | `/fulfillments/{id}/dispatch`, `/approvals/{id}/decision` |
+| `GET` safe and cacheable only on `/public` | — |
+| `PUT` replaces an editable aggregate; `PATCH` changes listed fields (JSON merge patch) | `PUT /admin/products/{id}` |
+| `DELETE` only for drafts or user-owned items without history | `DELETE /store/cart/items/{id}` |
+
+### 3.4 Status Codes
+
+| Code | Use |
+|---|---|
+| 200 | Read or action returning a body |
+| 201 | Created, with `Location` |
+| 202 | Accepted with a neutral answer (registration, recovery, guest challenge) |
+| 204 | Success without body |
+| 400 | Malformed request or validation failure (`VALIDATION_FAILED` with field errors) |
+| 401 | Not authenticated or wrong audience |
+| 403 | Authenticated but not permitted |
+| 404 | Not found, or an object the caller may not know exists |
+| 409 | State conflict (`INVALID_STATE`, `INSUFFICIENT_STOCK`, `ALREADY_COLLECTED`) |
+| 412 | `If-Match` version does not match (`VERSION_CONFLICT`) |
+| 413 | Request or upload too large |
+| 415 | Unsupported media type |
+| 422 | Semantically refused: `POLICY_NOT_CONFIGURED`, `IDEMPOTENCY_KEY_REUSED`, `PRICE_CHANGED` |
+| 428 | `If-Match` or `Idempotency-Key` required but missing |
+| 429 | Rate limit, with `Retry-After` |
+| 500 | Unexpected error (generic problem) |
+| 503 | Temporary unavailability or lock timeout (`TRY_AGAIN`), with `Retry-After` |
+
+### 3.5 Pagination, Filtering, Sorting
+
+- Offset pages for staff lists: `page` (from 0) and `size` (default 20, maximum 100; NFR-SCL-002). Response: `items` and `page` with `number`, `size`, `totalElements`, `totalPages`.
+- Cursor pages for append-only histories (movements, audit records, lifecycle events): `cursor` and `size`; response `items` and `nextCursor`.
+- Filters as query parameters named after fields (`state`, `method`, `skuId`, `placedFrom`, `placedTo`); multiple values comma-separated.
+- Sorting: `sort=field,asc|desc`; only documented sort fields accepted; default sort stated per endpoint.
+- Storefront catalog: `q` (search), `category`, attribute filters, `sort=relevance|newest|price,asc|price,desc` (FR-STO-002, FR-STO-003).
+
+### 3.6 Errors: RFC 9457 Problem Details
+
+**Selected:** RFC 9457 `application/problem+json` through Spring's `ProblemDetail` support, with extension members.
+
+```json
+{
+  "type": "https://errors.<domain>/insufficient-stock",
+  "title": "Insufficient stock",
+  "status": 409,
+  "detail": "Some items are no longer available in the requested quantity.",
+  "instance": "/api/v1/store/orders",
+  "code": "INSUFFICIENT_STOCK",
+  "correlationId": "01JF3M8Z6Q4V7W2K9T5R8YB3NC",
+  "errors": [
+    { "field": "lines[1].quantity", "code": "INSUFFICIENT_STOCK", "params": { "skuId": "0193b1d2-…", "available": 1 } }
+  ]
+}
+```
+
+| Rule | Design |
+|---|---|
+| Stable codes | `code` and `errors[].code` are stable `UPPER_SNAKE` codes that the frontends translate (FR-LOC-005) |
+| Localization | `title` and `detail` are English fallbacks; the storefront shows its own Khmer or English message for the code |
+| Redaction | No stack traces, exception class names, SQL, internal hostnames, or other users' data (NFR-SEC-024); 500 responses carry only a generic title and the correlation identifier |
+| Enumeration | Authentication, recovery, and guest access failures use one neutral code (`NOT_VERIFIED`) |
+
+### 3.7 Headers
+
+| Header | Direction | Use |
+|---|---|---|
+| `X-Request-Id` | Both | Correlation identifier; accepted if well formed, otherwise generated; returned on every response and logged (NFR-OBS-001) |
+| `Idempotency-Key` | Request | Required on endpoints marked "Key" in Section 6; 16 to 100 characters; scoped to the caller; stored 24 hours (proposed) |
+| `If-Match` | Request | Required on endpoints marked "Version"; value is the entity `ETag` (`"v<version>"`) |
+| `ETag` | Response | Entity version of editable staff resources |
+| `X-XSRF-TOKEN` | Request | CSRF token on all state-changing requests |
+| `Accept-Language` | Request | `km` or `en`; used for localized content when the path has no locale; the storefront sends it explicitly |
+| `Retry-After` | Response | With 429 and 503 |
+
+### 3.8 Validation
+
+- Bean Validation annotations on request DTOs; domain invariants in the domain model; database constraints as the last line.
+- The same rules are expressed as Zod schemas in `packages/validation` for forms; the backend remains authoritative and its field errors are mapped onto the form fields.
+- Unknown JSON properties are rejected on administrative write requests to catch client mistakes.
+- Text inputs are trimmed and normalized to Unicode NFC; Khmer and English are accepted in all free-text fields (FR-LOC-010).
+- Request body size: 1 MB for JSON (proposed technical value); 10 MB for image uploads (TGT-29, proposed); 5 MB for import CSV files (proposed technical value).
+
+### 3.9 Concurrency
+
+Staff updates of editable resources require `If-Match`; a mismatch returns 412 with the current representation's `ETag`, and the dashboard asks the user to reload (NFR-REL-005). State-changing actions are protected by state guards and return 409 `INVALID_STATE` with the current state when the transition is no longer allowed.
+
+### 3.10 Localization of Content
+
+Public catalog responses include both languages only where the page needs them; otherwise the `locale` query parameter (`km` or `en`) selects the language. Missing translations are reported as missing (`null` with `translationMissing: true`), never silently replaced (FR-LOC-004). Monetary values are objects `{ "amount": "12.50", "currency": "USD" }` with the amount as a decimal string, never a floating-point number.
+
+## 4. API Security
+
+| Control | Design |
+|---|---|
+| Object-level access | Store endpoints derive the customer from the session, never from a path or body parameter; guest endpoints use only the order in the verified scope; staff endpoints check permission, then object rules (NFR-SEC-015) |
+| Guest scope | Only `/store/guest-orders/current/**` accepts the guest scope; it cannot list or address other orders |
+| Staff permissions | Every `/admin` endpoint states its permission in Section 6; the default for an undeclared endpoint is refusal |
+| Sensitive operations | Executed only through `/admin/approvals/{id}/execution` after an independent decision |
+| Request limits | Body size limits (Section 3.8); maximum page size 100; maximum 50 lines per order and 99 units per line (proposed technical values pending business review) |
+| Uploads | Multipart only on media and import endpoints; type and size checks (Security Architecture Section 10) |
+| Rate limiting | Application throttles on authentication, recovery, guest challenges, the contact form, and pickup code lookup; edge rules for general traffic; values are the proposed targets TGT-17 and TGT-18 or set at operational readiness |
+| Error redaction | Section 3.6 |
+
+## 5. Detailed Contracts
+
+### 5.1 Customer Sign-In
+
+```http
+POST /api/v1/store/auth/sessions
+Content-Type: application/json
+X-XSRF-TOKEN: <token>
+
+{ "email": "customer@example.test", "password": "••••••••" }
+```
+
+| Outcome | Response |
+|---|---|
+| Success | 204; `Set-Cookie: __Host-sf_session=…; Path=/; Secure; HttpOnly; SameSite=Lax`; new CSRF token cookie |
+| Wrong email or password | 401 `NOT_VERIFIED` (same for both) |
+| Throttled | 429 with `Retry-After` |
+
+Requirements: FR-ACC-003, NFR-SEC-004, NFR-SEC-005, NFR-SEC-009.
+
+### 5.2 Add to Cart
+
+```http
+POST /api/v1/store/cart/items
+Content-Type: application/json
+
+{ "skuId": "0193b1d2-6c1e-7a4b-9f00-3c2d1e0f4a55", "quantity": 2 }
+```
+
+Response 200: the full cart.
+
+```json
+{
+  "id": "0193b1d3-…",
+  "lines": [
+    {
+      "id": "0193b1d4-…",
+      "skuId": "0193b1d2-…",
+      "productName": { "km": "…", "en": "Cotton shirt" },
+      "options": [{ "name": { "km": "…", "en": "Size" }, "value": { "km": "…", "en": "M" } }],
+      "quantity": 2,
+      "unitPrice": { "amount": "12.50", "currency": "USD" },
+      "lineTotal": { "amount": "25.00", "currency": "USD" },
+      "availability": "AVAILABLE",
+      "issues": []
+    }
+  ],
+  "subtotal": { "amount": "25.00", "currency": "USD" }
+}
+```
+
+A guest without a cart cookie receives a new `__Host-sf_cart` cookie. Availability values: `AVAILABLE`, `LIMITED` (with available quantity), `UNAVAILABLE`. Adding to the cart reserves nothing (FR-INV-015, AC-INV-004). Errors: 404 SKU not purchasable, 400 quantity invalid.
+
+### 5.3 Checkout Quote
+
+`POST /api/v1/store/checkout/quotes` validates the current cart with the chosen fulfillment method and address, and returns totals, the delivery charge, the estimate, available payment methods, and issues (price changes, unavailable lines, area not served, policy not configured). It writes nothing. The storefront calls it when the review step opens and shows the result before placement (FR-CHK-013, FR-CHK-015).
+
+### 5.4 Place Order
+
+```http
+POST /api/v1/store/orders
+Content-Type: application/json
+Idempotency-Key: 5f0c8e3a-2b7d-4c61-9a1e-7d2f3b4c5a6e
+X-XSRF-TOKEN: <token>
+
+{
+  "cartId": "0193b1d3-…",
+  "expectedTotal": { "amount": "27.00", "currency": "USD" },
+  "contact": { "name": "…", "phone": "+855 12 345 678", "email": "customer@example.test" },
+  "fulfillment": {
+    "method": "DELIVERY",
+    "address": { "recipientName": "…", "recipientPhone": "+855 12 345 678", "addressLine": "…", "commune": "…", "district": "…", "province": "Phnom Penh", "landmark": "…" }
+  },
+  "paymentMethod": "<approved method code>",
+  "termsAccepted": true,
+  "locale": "km"
+}
+```
+
+Response 201, `Location: /api/v1/store/orders/7KQ4M2XD9P` (or the guest equivalent):
+
+```json
+{
+  "reference": "7KQ4-M2XD-9P",
+  "state": "PLACED",
+  "payment": { "state": "AWAITING_PAYMENT", "method": "<approved method code>" },
+  "fulfillment": { "method": "DELIVERY", "state": null },
+  "total": { "amount": "27.00", "currency": "USD" },
+  "placedAt": "2027-03-01T03:15:42Z"
+}
+```
+
+| Error | Status, code |
+|---|---|
+| Cart empty or not the caller's | 404 `CART_NOT_FOUND` |
+| Total differs from `expectedTotal` (price or charge changed) | 422 `PRICE_CHANGED` with the new quote |
+| A line short of stock or on sales hold | 409 `INSUFFICIENT_STOCK` with the lines |
+| Address outside the service area | 422 `AREA_NOT_SERVED` |
+| Delivery pricing, payment method, terms, or pickup location not configured | 422 `POLICY_NOT_CONFIGURED` |
+| Same key, different body | 422 `IDEMPOTENCY_KEY_REUSED` |
+| Lock timeout | 503 `TRY_AGAIN` (resubmit with the same key) |
+
+Idempotency: a repeat with the same key and body returns the same 201 response. Requirements: FR-CHK-015 to FR-CHK-019, FR-ORD-001, NFR-REL-001, NFR-REL-002; workflow WF-07.
+
+### 5.5 Guest Verification
+
+```http
+POST /api/v1/store/guest-access/challenges
+{ "orderReference": "7KQ4-M2XD-9P", "contact": "+855 12 345 678" }
+```
+
+Response 202 always: `{ "challenge": "<opaque handle>", "retryAfterSeconds": 60 }`.
+
+```http
+POST /api/v1/store/guest-access/verifications
+{ "challenge": "<opaque handle>", "code": "48302917" }
+```
+
+Response 204 with a rotated session that carries the guest scope; or 400 `NOT_VERIFIED`; or 429. Then `GET /api/v1/store/guest-orders/current` returns the order details, including the pickup code when the order is ready for pickup. Requirements: FR-ACC-009, NFR-SEC-033; workflow WF-03.
+
+### 5.6 Dispatch
+
+```http
+POST /api/v1/admin/fulfillments/{id}/dispatch
+X-XSRF-TOKEN: <token>
+{ "note": "optional" }
+```
+
+Response 200: fulfillment with `state: "OUT_FOR_DELIVERY"`, `stockDeductedAt`, current attempt. Errors: 409 `INVALID_STATE` (not ASSIGNED, already dispatched, order cancelled), 422 `PAYMENT_NOT_ESTABLISHED` (Conditional rule), 403. Idempotency: state guard; a repeat returns 409 with the current state and no effect. Requirements: FR-DLV-005, FR-INV-021; workflow WF-11.
+
+### 5.7 Pickup Code Verification and Collection
+
+```http
+POST /api/v1/admin/pickups/code-verifications
+{ "code": "4830 2917", "fulfillmentId": "optional, when the order is already open" }
+```
+
+Response 200:
+
+```json
+{
+  "fulfillmentId": "0193…",
+  "orderReference": "7KQ4-M2XD-9P",
+  "customerName": "…",
+  "lines": [{ "productName": "Cotton shirt", "options": "M", "quantity": 2 }],
+  "payment": { "state": "PAID" },
+  "verificationToken": "<short-lived token bound to this staff session and order>"
+}
+```
+
+Errors: 400 `CODE_NOT_MATCHED` (failure counted; flag after 5 for an order, TGT-20 proposed), 409 `ALREADY_COLLECTED` with date and staff name.
+
+```http
+POST /api/v1/admin/pickups/{fulfillmentId}/collection
+{ "verificationToken": "…", "collectorName": "optional" }
+```
+
+Response 200 with `state: "COLLECTED"`. Errors: 409 `ALREADY_COLLECTED`, 409 `INVALID_STATE`, 422 `PAYMENT_NOT_ESTABLISHED`, 400 `VERIFICATION_EXPIRED`. Requirements: FR-PUP-006, FR-PUP-007; workflow WF-13.
+
+### 5.8 Stock Adjustment and Approval
+
+```http
+POST /api/v1/admin/stock-adjustments
+Idempotency-Key: …
+{ "skuId": "…", "bucket": "SELLABLE", "quantityDelta": -5, "reason": "Count shortfall", "stockCountId": "…" }
+```
+
+Response 201: adjustment with `state: "PENDING_APPROVAL"` and `approvalRequestId`.
+
+```http
+POST /api/v1/admin/approvals/{id}/decision
+{ "decision": "APPROVE", "reason": "Verified against count sheet" }
+```
+
+Response 200 with `state: "APPROVED"`. Errors: 403 `SELF_APPROVAL_NOT_ALLOWED`, 403 missing permission, 409 `INVALID_STATE`, 400 reason missing on rejection.
+
+```http
+POST /api/v1/admin/approvals/{id}/execution
+```
+
+Response 200 with `state: "EXECUTED"` and the result, or 403 `APPROVER_CANNOT_EXECUTE`, or 409 `BLOCKED_BY_RESERVATIONS` (request stays approved). Requirements: FR-INV-009 to FR-INV-011, FR-STA-007; workflow WF-16.
+
+### 5.9 Staff Identity
+
+`GET /api/v1/admin/me` returns the staff member's name, roles, permission codes, second-factor state, and session expiry. The dashboard uses it to build navigation; the backend does not rely on it.
+
+## 6. Endpoint Catalogue
+
+Columns: identifier, method, path, purpose, authorization (permission codes in code format), notes (Key = `Idempotency-Key` required; Version = `If-Match` required), and requirements. Paths use `{id}` for UUIDs and `{reference}` for public order references.
+
+### 6.1 Authentication and Session
+
+| ID | Method | Path | Purpose | Authorization | Notes | Requirements |
+|---|---|---|---|---|---|---|
+| EP-AUT-01 | POST | `/api/v1/store/auth/registrations` | Register a customer account | Public, throttled | 202 neutral | FR-ACC-001 |
+| EP-AUT-02 | POST | `/api/v1/store/auth/sessions` | Customer sign-in | Public, throttled | — | FR-ACC-003 |
+| EP-AUT-03 | DELETE | `/api/v1/store/auth/sessions/current` | Customer sign-out | Customer | — | FR-ACC-003 |
+| EP-AUT-04 | POST | `/api/v1/store/auth/recovery-requests` | Request account recovery | Public, throttled | 202 neutral; channel Conditional (UBD-25) | FR-ACC-004 |
+| EP-AUT-05 | POST | `/api/v1/store/auth/recovery-completions` | Complete recovery with token or code and new password | Public, throttled | Ends all sessions | FR-ACC-004 |
+| EP-AUT-06 | POST | `/api/v1/store/auth/contact-verifications` | Verify the registered contact detail | Customer | Conditional (FR-ACC-002) | FR-ACC-002, FR-ACC-011 |
+| EP-AUT-07 | GET | `/api/v1/store/session` | Session summary and CSRF token | Public | — | NFR-SEC-020 |
+| EP-AUT-08 | POST | `/api/v1/admin/auth/sessions` | Staff sign-in (first factor) | Public, throttled | — | FR-STA-001 |
+| EP-AUT-09 | POST | `/api/v1/admin/auth/sessions/current/second-factor` | Staff second factor | Staff, pending second factor | When enabled (NFR-SEC-008) | NFR-SEC-008 |
+| EP-AUT-10 | DELETE | `/api/v1/admin/auth/sessions/current` | Staff sign-out | Staff | — | FR-ADM-001 |
+| EP-AUT-11 | GET | `/api/v1/admin/me` | Staff profile and permissions | Staff | — | FR-ADM-001 |
+| EP-AUT-12 | POST | `/api/v1/admin/me/second-factor-enrollment` | Enroll TOTP | Staff | — | NFR-SEC-008 |
+| EP-AUT-13 | POST | `/api/v1/admin/me/password` | Change own password | Staff | Ends other sessions | NFR-SEC-012 |
+
+### 6.2 Customer Accounts
+
+| ID | Method | Path | Purpose | Authorization | Notes | Requirements |
+|---|---|---|---|---|---|---|
+| EP-ACC-01 | GET | `/api/v1/store/account` | Own profile | Customer | — | FR-ACC-005 |
+| EP-ACC-02 | PATCH | `/api/v1/store/account` | Update own profile | Customer | — | FR-ACC-005 |
+| EP-ACC-03 | POST | `/api/v1/store/account/password` | Change password | Customer | Ends other sessions | NFR-SEC-012 |
+| EP-ACC-04 | GET | `/api/v1/store/account/addresses` | List saved addresses | Customer | — | FR-ACC-006 |
+| EP-ACC-05 | POST | `/api/v1/store/account/addresses` | Add an address | Customer | — | FR-ACC-006 |
+| EP-ACC-06 | PUT | `/api/v1/store/account/addresses/{id}` | Edit an address | Customer, owner | — | FR-ACC-006 |
+| EP-ACC-07 | DELETE | `/api/v1/store/account/addresses/{id}` | Delete an address | Customer, owner | Orders keep snapshots | FR-ACC-006 |
+| EP-ACC-08 | POST | `/api/v1/store/account/closure` | Close own account | Customer | Password confirmation | FR-ACC-013 |
+| EP-ACC-09 | GET | `/api/v1/store/account/notifications` | In-app notifications | Customer | — | FR-NOT-007 |
+| EP-ACC-10 | POST | `/api/v1/store/account/notifications/{id}/read` | Mark read | Customer, owner | — | FR-NOT-007 |
+| EP-CUS-01 | GET | `/api/v1/admin/customers` | Search customers | `CUSTOMER_VIEW` | Access recorded | FR-ADM-004 |
+| EP-CUS-02 | GET | `/api/v1/admin/customers/{id}` | Customer details | `CUSTOMER_VIEW` | Access recorded (NFR-PRV-003) | FR-ADM-004 |
+| EP-CUS-03 | PATCH | `/api/v1/admin/customers/{id}` | Correct customer details | `CUSTOMER_EDIT` | Version; audited | FR-ACC-005 |
+| EP-CUS-04 | POST | `/api/v1/admin/customers/{id}/closure` | Close an account | `CUSTOMER_EDIT` | Reason | FR-ACC-013 |
+| EP-CUS-05 | POST | `/api/v1/admin/customers/{id}/password-reset` | Force reset and end sessions | `CUSTOMER_EDIT` | Reason | NFR-SEC-007 |
+
+### 6.3 Staff, Roles, Permissions, Approvals
+
+| ID | Method | Path | Purpose | Authorization | Notes | Requirements |
+|---|---|---|---|---|---|---|
+| EP-STF-01 | GET | `/api/v1/admin/staff` | List staff | `STAFF_MANAGE` | — | FR-STA-002 |
+| EP-STF-02 | POST | `/api/v1/admin/staff` | Create staff account (no roles) | `STAFF_MANAGE` | Key; setup link | FR-STA-001 |
+| EP-STF-03 | GET | `/api/v1/admin/staff/{id}` | Staff details | `STAFF_MANAGE` | — | FR-STA-002 |
+| EP-STF-04 | PATCH | `/api/v1/admin/staff/{id}` | Edit name or email | `STAFF_MANAGE` | Version | FR-STA-002 |
+| EP-STF-05 | POST | `/api/v1/admin/staff/{id}/deactivation` | Disable and end sessions | `STAFF_MANAGE` | Reason | FR-STA-002 |
+| EP-STF-06 | POST | `/api/v1/admin/staff/{id}/role-change-requests` | Request role grant or removal | `STAFF_MANAGE` | Grants need approval; removals apply at once | FR-STA-003, FR-STA-004 |
+| EP-STF-07 | POST | `/api/v1/admin/staff/{id}/second-factor-reset-requests` | Request second factor reset | `STAFF_MANAGE` | Approval STAFF_MFA_RESET | NFR-SEC-008 |
+| EP-ROL-01 | GET | `/api/v1/admin/roles` | List roles | `STAFF_MANAGE` | — | FR-STA-005 |
+| EP-ROL-02 | POST | `/api/v1/admin/roles` | Create a role without permissions | `STAFF_MANAGE` | — | FR-STA-005 |
+| EP-ROL-03 | PUT | `/api/v1/admin/roles/{id}/permissions` | Change role permissions | `STAFF_MANAGE` | Additions through approval | FR-STA-005 |
+| EP-ROL-04 | GET | `/api/v1/admin/permissions` | Permission catalogue | `STAFF_MANAGE` | — | FR-STA-006 |
+| EP-ROL-05 | GET | `/api/v1/admin/approval-policies` | Sensitive operation policies | `STAFF_MANAGE` | — | FR-STA-005 |
+| EP-ROL-06 | POST | `/api/v1/admin/approval-policies/{operationType}/change-requests` | Request a policy change | `STAFF_MANAGE` | Approval APPROVAL_POLICY_CHANGE | FR-STA-005 |
+| EP-ROL-07 | POST | `/api/v1/admin/oversight-arrangements` | Configure oversight arrangement | `OVERSIGHT_CONFIGURE` | Conditional (BA-A02) | FR-STA-008 |
+| EP-ROL-08 | POST | `/api/v1/admin/oversight-arrangements/{id}/end` | End an arrangement | `OVERSIGHT_CONFIGURE` | — | FR-STA-008 |
+| EP-APR-01 | GET | `/api/v1/admin/approvals` | Approval requests visible to the caller | Staff with any approve or execute permission | Filters: state, type | FR-STA-007 |
+| EP-APR-02 | GET | `/api/v1/admin/approvals/{id}` | Request with proposal | Requester, eligible approver or executor | — | FR-STA-007 |
+| EP-APR-03 | POST | `/api/v1/admin/approvals/{id}/decision` | Approve or reject | Policy approve permission; not the requester | Reason on rejection | FR-STA-007, FR-STA-011 |
+| EP-APR-04 | POST | `/api/v1/admin/approvals/{id}/execution` | Execute approved operation | Policy execute permission; not the approver | — | FR-STA-007 |
+| EP-APR-05 | POST | `/api/v1/admin/approvals/{id}/withdrawal` | Withdraw own pending request | Requester | — | FR-STA-007 |
+
+### 6.4 Catalog
+
+| ID | Method | Path | Purpose | Authorization | Notes | Requirements |
+|---|---|---|---|---|---|---|
+| EP-CAT-01 | GET | `/api/v1/public/categories` | Category tree in a locale | Public | Cacheable | FR-STO-001 |
+| EP-CAT-02 | GET | `/api/v1/admin/categories` | Category tree for editing | `CATALOG_MANAGE` | — | FR-CAT-002 |
+| EP-CAT-03 | POST | `/api/v1/admin/categories` | Create category | `CATALOG_MANAGE` | — | FR-CAT-002 |
+| EP-CAT-04 | PUT | `/api/v1/admin/categories/{id}` | Edit category, translations, position | `CATALOG_MANAGE` | Version | FR-CAT-002 |
+| EP-CAT-05 | DELETE | `/api/v1/admin/categories/{id}` | Delete an empty category | `CATALOG_MANAGE` | Refused when products or children exist | FR-CAT-002 |
+| EP-PRD-01 | GET | `/api/v1/public/products` | Listing, search, filters, sort | Public | Cacheable briefly | FR-STO-001 to FR-STO-003 |
+| EP-PRD-02 | GET | `/api/v1/public/products/{slug}` | Product details with SKUs | Public | — | FR-STO-004 |
+| EP-PRD-03 | GET | `/api/v1/public/availability` | Current availability for SKUs | Public | Not cached | FR-STO-005 |
+| EP-PRD-04 | GET | `/api/v1/admin/products` | Product list | `CATALOG_MANAGE` | Filters: state, category | FR-CAT-003 |
+| EP-PRD-05 | POST | `/api/v1/admin/products` | Create draft product | `CATALOG_MANAGE` | — | FR-CAT-003 |
+| EP-PRD-06 | GET | `/api/v1/admin/products/{id}` | Product editor data | `CATALOG_MANAGE` | — | FR-CAT-003 |
+| EP-PRD-07 | PUT | `/api/v1/admin/products/{id}` | Save product, translations, categories | `CATALOG_MANAGE` | Version | FR-CAT-003, FR-LOC-006 |
+| EP-PRD-08 | POST | `/api/v1/admin/products/{id}/publication` | Publish | `CATALOG_MANAGE` | Completeness check | FR-CAT-006, FR-CAT-007 |
+| EP-PRD-09 | POST | `/api/v1/admin/products/{id}/withdrawal` | Withdraw from sale | `CATALOG_MANAGE` | — | FR-CAT-006 |
+| EP-PRD-10 | POST | `/api/v1/admin/products/{id}/archival` | Archive | `CATALOG_MANAGE` | — | FR-CAT-009 |
+| EP-SKU-01 | PUT | `/api/v1/admin/products/{id}/options` | Define variant options and values | `CATALOG_MANAGE` | Version | FR-CAT-004 |
+| EP-SKU-02 | POST | `/api/v1/admin/products/{id}/skus` | Create SKU | `CATALOG_MANAGE` | Unique code | FR-CAT-004 |
+| EP-SKU-03 | PATCH | `/api/v1/admin/skus/{id}` | Activate, deactivate, low-stock level | `CATALOG_MANAGE` | Version | FR-CAT-010, FR-INV-006 |
+| EP-SKU-04 | POST | `/api/v1/admin/skus/{id}/price-changes` | Change price | `PRICE_CHANGE` | Audited with previous value | FR-CAT-011 |
+| EP-SKU-05 | POST | `/api/v1/admin/skus/{id}/code-corrections` | Correct a SKU code | `CATALOG_MANAGE` | Reason; orders keep the old code | FR-CAT-005 |
+| EP-MED-01 | POST | `/api/v1/admin/products/{id}/media` | Upload image (multipart) | `CATALOG_MANAGE` | 10 MB (TGT-29, proposed) | FR-CAT-008, NFR-SEC-021 |
+| EP-MED-02 | PATCH | `/api/v1/admin/media/{id}` | Alternative text, position, variant link | `CATALOG_MANAGE` | — | NFR-ACC-005 |
+| EP-MED-03 | DELETE | `/api/v1/admin/media/{id}` | Remove image | `CATALOG_MANAGE` | — | FR-CAT-008 |
+| EP-MED-04 | GET | `/api/v1/internal/media/{id}/original` | Original for the image optimizer | Private network only | Not routed publicly | NFR-PER-004 |
+
+Supplier records are Release 2 (FR-SUP-006); Release 1 has no supplier endpoints. Goods receipts record their source as text.
+
+### 6.5 Inventory
+
+| ID | Method | Path | Purpose | Authorization | Notes | Requirements |
+|---|---|---|---|---|---|---|
+| EP-INV-01 | GET | `/api/v1/admin/inventory` | Stock overview: sellable, reserved, available, damaged, returned, hold, low stock | `INVENTORY_VIEW` | Filters | FR-INV-005, FR-INV-006 |
+| EP-INV-02 | GET | `/api/v1/admin/inventory/{skuId}` | SKU stock record with reservations | `INVENTORY_VIEW` | — | FR-INV-005 |
+| EP-INV-03 | GET | `/api/v1/admin/inventory/{skuId}/movements` | Movement history | `INVENTORY_VIEW` | Cursor | FR-INV-003 |
+| EP-INV-04 | GET | `/api/v1/admin/inventory/ledger-check` | Compare balances with movements | `INVENTORY_VIEW` | Read only | FR-INV-004 |
+| EP-INV-05 | POST | `/api/v1/admin/inventory-locations` | Create the inventory location at setup | `SETTINGS_MANAGE` | One active location | FR-INV-001 |
+| EP-INV-06 | GET | `/api/v1/admin/allocation-transfers` | Transfer history | `INVENTORY_VIEW` | — | FR-INV-007 |
+| EP-INV-07 | POST | `/api/v1/admin/allocation-transfers` | Request or record a transfer | `TRANSFER_REQUEST` or `TRANSFER_RECORD` | Key; refused until UBD-61 policy set | FR-INV-007, FR-INV-008 |
+| EP-RCV-01 | GET | `/api/v1/admin/goods-receipts` | Receipt list | `INVENTORY_VIEW` | — | FR-SUP-003 |
+| EP-RCV-02 | POST | `/api/v1/admin/goods-receipts` | Create draft receipt | `INVENTORY_RECEIVE` | Key | FR-SUP-001 |
+| EP-RCV-03 | GET | `/api/v1/admin/goods-receipts/{id}` | Receipt details | `INVENTORY_VIEW` | — | FR-SUP-003 |
+| EP-RCV-04 | PUT | `/api/v1/admin/goods-receipts/{id}` | Edit draft lines | `INVENTORY_RECEIVE` | Version | FR-SUP-002, FR-SUP-004 |
+| EP-RCV-05 | POST | `/api/v1/admin/goods-receipts/{id}/confirmation` | Confirm once; stock increases | `INVENTORY_RECEIVE` | State guard | FR-SUP-005 |
+| EP-ADJ-01 | GET | `/api/v1/admin/stock-adjustments` | Adjustment list | `INVENTORY_VIEW` | — | FR-INV-009 |
+| EP-ADJ-02 | POST | `/api/v1/admin/stock-adjustments` | Request adjustment | `ADJUSTMENT_REQUEST` | Key; reason required | FR-INV-009 |
+| EP-ADJ-03 | GET | `/api/v1/admin/stock-adjustments/{id}` | Adjustment with approval state | `INVENTORY_VIEW` | — | FR-INV-010 |
+| EP-REC-01 | POST | `/api/v1/admin/stock-counts` | Record a physical count | `INVENTORY_COUNT` | Key | FR-INV-012 |
+| EP-REC-02 | GET | `/api/v1/admin/stock-counts` | Counts and open discrepancies | `INVENTORY_VIEW` | — | FR-INV-012 |
+| EP-REC-03 | GET | `/api/v1/admin/stock-counts/{id}` | Count with affected orders | `INVENTORY_VIEW` | — | NFR-INT-009 |
+| EP-REC-04 | POST | `/api/v1/admin/stock-counts/{id}/resolution` | Record resolution | `INVENTORY_COUNT` | Reason | NFR-INT-009 |
+| EP-REC-05 | POST | `/api/v1/admin/sales-holds` | Place sales hold | `SALES_HOLD_MANAGE` | Conditional (BA-A05) | FR-INV-024 |
+| EP-REC-06 | POST | `/api/v1/admin/sales-holds/{id}/lift` | Lift sales hold | `SALES_HOLD_MANAGE` | Reason | FR-INV-024 |
+
+### 6.6 Cart, Checkout, Orders
+
+| ID | Method | Path | Purpose | Authorization | Notes | Requirements |
+|---|---|---|---|---|---|---|
+| EP-CRT-01 | GET | `/api/v1/store/cart` | Current cart, rechecked | Cart owner | — | FR-CHK-003, FR-CHK-004 |
+| EP-CRT-02 | POST | `/api/v1/store/cart/items` | Add item | Visitor | — | FR-CHK-001 |
+| EP-CRT-03 | PATCH | `/api/v1/store/cart/items/{id}` | Change quantity | Cart owner | — | FR-CHK-002 |
+| EP-CRT-04 | DELETE | `/api/v1/store/cart/items/{id}` | Remove item | Cart owner | — | FR-CHK-002 |
+| EP-CHK-01 | GET | `/api/v1/store/checkout/options` | Fulfillment methods, pickup location, payment methods, estimates | Visitor | Only configured options | FR-CHK-008, FR-CHK-010 to FR-CHK-012 |
+| EP-CHK-02 | POST | `/api/v1/store/checkout/quotes` | Validate and total without writing | Cart owner | — | FR-CHK-013 to FR-CHK-015 |
+| EP-CHK-03 | POST | `/api/v1/store/orders` | Place order | Cart owner | Key | FR-CHK-017, FR-CHK-018 |
+| EP-ORD-01 | GET | `/api/v1/store/orders` | Own orders | Customer | — | FR-ACC-007 |
+| EP-ORD-02 | GET | `/api/v1/store/orders/{reference}` | Own order details with separate statuses and pickup code | Customer, owner | 404 for others | FR-STO-006, FR-ORD-006 |
+| EP-ORD-03 | POST | `/api/v1/store/orders/{reference}/cancellation-requests` | Request cancellation | Customer, owner | Key | FR-RET-001 |
+| EP-ORD-04 | POST | `/api/v1/store/orders/{reference}/return-requests` | Request return | Customer, owner | Key; Conditional (UBD-20) | FR-RET-007 |
+| EP-GST-01 | POST | `/api/v1/store/guest-access/challenges` | Start guest verification | Public, throttled | 202 neutral | FR-ACC-009 |
+| EP-GST-02 | POST | `/api/v1/store/guest-access/verifications` | Verify the code | Public, throttled | Rotates session | FR-ACC-009 |
+| EP-GST-03 | GET | `/api/v1/store/guest-orders/current` | Verified guest order details | Guest scope | — | FR-ACC-009, FR-STO-006 |
+| EP-GST-04 | POST | `/api/v1/store/guest-orders/current/cancellation-requests` | Guest cancellation request | Guest scope | Key | FR-ACC-010 |
+| EP-GST-05 | POST | `/api/v1/store/guest-orders/current/return-requests` | Guest return request | Guest scope | Key; Conditional (UBD-20) | FR-ACC-010 |
+| EP-GST-06 | DELETE | `/api/v1/store/guest-access/current` | End guest access | Guest scope | — | NFR-SEC-033 |
+| EP-ORD-05 | GET | `/api/v1/admin/orders` | Search orders | `ORDER_VIEW` | Filters; page size 100 maximum | FR-ORD-010 |
+| EP-ORD-06 | GET | `/api/v1/admin/orders/{reference}` | Order details with all lifecycles and history | `ORDER_VIEW` | — | FR-ORD-007, FR-ORD-012 |
+| EP-ORD-07 | POST | `/api/v1/admin/orders/{reference}/confirmation` | Confirm when the rule needs staff | `ORDER_MANAGE` | Conditional (UBD-56) | FR-ORD-005 |
+| EP-ORD-08 | GET | `/api/v1/admin/order-exceptions` | Open exceptions | `ORDER_VIEW` | — | FR-ORD-011 |
+| EP-ORD-09 | POST | `/api/v1/admin/order-exceptions` | Raise exception | `ORDER_MANAGE` | — | FR-ORD-011 |
+| EP-ORD-10 | POST | `/api/v1/admin/order-exceptions/{id}/resolution` | Resolve exception | `ORDER_MANAGE` | Reason | FR-ORD-011 |
+| EP-ORD-11 | POST | `/api/v1/admin/orders/{reference}/offline-payments` | Record cash on delivery or pay-at-pickup collection | `PAYMENT_RECORD` | Conditional (UBD-19); Key | FR-PAY-011 |
+
+### 6.7 Fulfillment
+
+| ID | Method | Path | Purpose | Authorization | Notes | Requirements |
+|---|---|---|---|---|---|---|
+| EP-FUL-01 | GET | `/api/v1/admin/fulfillments` | Delivery or pickup queue by state, waiting time | `ORDER_VIEW` | Filter `method` | FR-DLV-012, FR-PUP-008, FR-PUP-009 |
+| EP-FUL-02 | GET | `/api/v1/admin/fulfillments/{id}` | Fulfillment details | `ORDER_VIEW` | — | FR-DLV-006 |
+| EP-FUL-03 | POST | `/api/v1/admin/fulfillments/{id}/preparation` | Mark delivery order prepared | `FULFILLMENT_MANAGE` | State guard | FR-DLV-002 |
+| EP-DLV-01 | POST | `/api/v1/admin/fulfillments/{id}/assignment` | Assign delivery party | `FULFILLMENT_MANAGE` | — | FR-DLV-003 |
+| EP-DLV-02 | POST | `/api/v1/admin/fulfillments/{id}/dispatch` | Dispatch and deduct | `FULFILLMENT_MANAGE` | State guard | FR-DLV-005, FR-INV-021 |
+| EP-DLV-03 | POST | `/api/v1/admin/fulfillments/{id}/delivery-outcome` | Record delivered or failed | `FULFILLMENT_MANAGE` | Reason when failed | FR-DLV-007, FR-DLV-008 |
+| EP-DLV-04 | POST | `/api/v1/admin/fulfillments/{id}/reschedule` | Reschedule after failure | `FULFILLMENT_MANAGE` | Limit Conditional (UBD-19) | FR-DLV-009 |
+| EP-DLV-05 | GET | `/api/v1/admin/delivery-parties` | Delivery parties | `FULFILLMENT_MANAGE` | — | FR-DLV-004 |
+| EP-DLV-06 | POST | `/api/v1/admin/delivery-parties` | Add party | `FULFILLMENT_MANAGE` | — | FR-DLV-004 |
+| EP-DLV-07 | PUT | `/api/v1/admin/delivery-parties/{id}` | Edit or deactivate party | `FULFILLMENT_MANAGE` | Version | FR-DLV-004 |
+| EP-DLV-08 | GET | `/api/v1/admin/delivery-parties/{id}/report` | Deliveries per party | `FULFILLMENT_MANAGE` | Cash columns Conditional | FR-DLV-011 |
+| EP-PUP-01 | POST | `/api/v1/admin/fulfillments/{id}/ready` | Mark ready for pickup; issue code | `FULFILLMENT_MANAGE` | State guard | FR-PUP-004, FR-PUP-005 |
+| EP-PUP-02 | POST | `/api/v1/admin/pickups/code-verifications` | Verify a presented code | `PICKUP_HANDOVER` | Throttled per staff session | FR-PUP-006 |
+| EP-PUP-03 | POST | `/api/v1/admin/pickups/{id}/collection` | Confirm collection once | `PICKUP_HANDOVER` | Verification token | FR-PUP-006, FR-PUP-007 |
+| EP-PUP-04 | POST | `/api/v1/admin/pickups/{id}/reminders` | Send reminder | `FULFILLMENT_MANAGE` | Records staff and time | FR-PUP-011 |
+| EP-PUP-05 | POST | `/api/v1/admin/pickups/{id}/reviews` | Record review: keep waiting | `FULFILLMENT_MANAGE` | Cancellation goes through EP-CAN-03 | FR-PUP-012 |
+
+### 6.8 Cancellation and Returns
+
+| ID | Method | Path | Purpose | Authorization | Notes | Requirements |
+|---|---|---|---|---|---|---|
+| EP-CAN-01 | GET | `/api/v1/admin/cancellation-requests` | Open requests | `ORDER_VIEW` | — | FR-RET-004 |
+| EP-CAN-02 | POST | `/api/v1/admin/cancellation-requests/{id}/decision` | Approve and execute, or reject | `CANCELLATION_DECIDE` | Reason | FR-RET-004, FR-RET-005 |
+| EP-CAN-03 | POST | `/api/v1/admin/orders/{reference}/cancellation` | Staff cancellation (failed delivery, uncollected review) | `CANCELLATION_DECIDE` | Key; reason; source | FR-DLV-008, FR-PUP-012 |
+| EP-CAN-04 | POST | `/api/v1/admin/orders/{reference}/cancellation-requests` | Request on a customer's behalf | `SUPPORT_HANDLE` | Key | FR-RET-001 |
+| EP-RET-01 | GET | `/api/v1/admin/returns` | Return requests | `ORDER_VIEW` | — | FR-RET-012 |
+| EP-RET-02 | POST | `/api/v1/admin/orders/{reference}/return-requests` | Return on a customer's behalf | `SUPPORT_HANDLE` | Key | FR-RET-007 |
+| EP-RET-03 | POST | `/api/v1/admin/returns/{id}/decision` | Approve or reject | `RETURN_DECIDE` | Reason; Conditional (UBD-20) | FR-RET-008 |
+| EP-RET-04 | POST | `/api/v1/admin/returns/{id}/goods-receipt` | Receive returned goods | `INVENTORY_INSPECT` | Key | FR-RET-009 |
+| EP-RET-05 | POST | `/api/v1/admin/returned-goods` | Receive a returned package after failed delivery | `INVENTORY_INSPECT` | Key | FR-DLV-010 |
+| EP-RET-06 | GET | `/api/v1/admin/returned-goods` | Goods awaiting inspection | `INVENTORY_VIEW` | — | FR-INV-014 |
+| EP-RET-07 | POST | `/api/v1/admin/returned-goods/{id}/inspection` | Inspect and classify | `INVENTORY_INSPECT` | Every unit classified | FR-RET-010 |
+
+### 6.9 Support, Notifications, Reports, Audit, Configuration, Setup
+
+| ID | Method | Path | Purpose | Authorization | Notes | Requirements |
+|---|---|---|---|---|---|---|
+| EP-SPT-01 | POST | `/api/v1/store/inquiries` | Contact form | Public, throttled | Key | FR-SPT-001 |
+| EP-SPT-02 | GET | `/api/v1/admin/inquiries` | Inquiry list | `SUPPORT_HANDLE` | — | FR-SPT-003 |
+| EP-SPT-03 | GET | `/api/v1/admin/inquiries/{id}` | Inquiry with notes | `SUPPORT_HANDLE` | — | FR-SPT-003 |
+| EP-SPT-04 | POST | `/api/v1/admin/inquiries/{id}/notes` | Add note or reply record | `SUPPORT_HANDLE` | — | FR-SPT-003 |
+| EP-SPT-05 | PATCH | `/api/v1/admin/inquiries/{id}` | State, assignment, linked order | `SUPPORT_HANDLE` | Version | FR-SPT-003 |
+| EP-NOT-01 | GET | `/api/v1/admin/notifications` | Notification log and failures | `SUPPORT_HANDLE` | — | FR-NOT-013 |
+| EP-NOT-02 | POST | `/api/v1/admin/notifications/{id}/resend` | Resend a failed notification | `SUPPORT_HANDLE` | Same dedup record | FR-NOT-013 |
+| EP-RPT-01 | GET | `/api/v1/admin/reports/overview` | Operational overview | `REPORT_OPERATIONS` | — | FR-ADM-002 |
+| EP-RPT-02 | GET | `/api/v1/admin/reports/operations/{reportCode}` | Operational report | `REPORT_OPERATIONS` | Statement timeout | FR-ADM-006 |
+| EP-RPT-03 | GET | `/api/v1/admin/reports/performance` | Performance summary | `REPORT_PERFORMANCE` | — | FR-ADM-008 |
+| EP-RPT-04 | GET | `/api/v1/admin/reports/sales` | Sales report | `REPORT_SALES` | Conditional (UBD-59) | FR-ADM-007 |
+| EP-RPT-05 | GET | `/api/v1/admin/alerts` | Staff alerts, filtered by the caller's permissions | Staff | — | FR-ADM-003 |
+| EP-AUD-01 | GET | `/api/v1/admin/audit-records` | Search audit records | `AUDIT_VIEW` | Cursor; own actions excluded | FR-ADM-009 |
+| EP-AUD-02 | GET | `/api/v1/admin/audit-records/{id}` | Audit record | `AUDIT_VIEW` | — | FR-ADM-009 |
+| EP-AUD-03 | GET | `/api/v1/admin/oversight-uses` | Uses of the oversight arrangement | `AUDIT_VIEW` | Conditional (BA-A02) | FR-STA-008 |
+| EP-CFG-01 | GET | `/api/v1/admin/settings` | Business settings with set or unset state | `SETTINGS_MANAGE` | — | FR-ADM-005 |
+| EP-CFG-02 | PUT | `/api/v1/admin/settings/{key}` | Set a value | `SETTINGS_MANAGE` | Version; schema validated; audited | NFR-CFG-003 |
+| EP-CFG-03 | GET | `/api/v1/admin/service-areas` | Service areas | `SETTINGS_MANAGE` | — | FR-DLV-001 |
+| EP-CFG-04 | POST | `/api/v1/admin/service-areas` | Add service area | `SETTINGS_MANAGE` | Conditional (UBD-13) | FR-DLV-001 |
+| EP-CFG-05 | PUT | `/api/v1/admin/service-areas/{id}` | Edit service area | `SETTINGS_MANAGE` | Version | FR-DLV-001 |
+| EP-CFG-06 | POST | `/api/v1/admin/pickup-locations` | Create pickup location | `SETTINGS_MANAGE` | Conditional (UBD-32) | FR-PUP-002 |
+| EP-CFG-07 | PUT | `/api/v1/admin/pickup-locations/{id}` | Edit pickup location | `SETTINGS_MANAGE` | Version | FR-PUP-002 |
+| EP-CFG-08 | GET | `/api/v1/public/storefront-settings` | Contact channels, published policies, pickup information | Public | Cacheable | FR-SPT-002, FR-STO-007 |
+| EP-MIG-01 | POST | `/api/v1/admin/import-batches` | Create batch from CSV or manual rows | `MIGRATION_IMPORT` | Key; 5 MB (proposed) | FR-MIG-001, FR-MIG-004 |
+| EP-MIG-02 | GET | `/api/v1/admin/import-batches` | Batches | `MIGRATION_IMPORT` | — | FR-MIG-006 |
+| EP-MIG-03 | GET | `/api/v1/admin/import-batches/{id}` | Batch with row errors and duplicates | `MIGRATION_IMPORT` | — | FR-MIG-002, FR-MIG-003 |
+| EP-MIG-04 | POST | `/api/v1/admin/import-batches/{id}/validation` | Re-validate after corrections | `MIGRATION_IMPORT` | — | FR-MIG-002 |
+| EP-MIG-05 | POST | `/api/v1/admin/import-batches/{id}/submission` | Submit for approval | `MIGRATION_IMPORT` | Approval IMPORT_APPLY | FR-MIG-006 |
+| EP-MIG-06 | GET | `/api/v1/admin/import-batches/{id}/verification-report` | Verification report | `MIGRATION_APPROVE` | — | FR-MIG-007 |
+
+### 6.10 Deferred Financial Endpoints
+
+These routes are designed as boundaries only. They are **not registered** in any production build until Milestone 6 and the decisions listed in [Integration Design](../04-system-architecture/INTEGRATION_DESIGN.md) Section 7.
+
+| ID | Method | Path | Purpose | Authorization | Notes | Requirements |
+|---|---|---|---|---|---|---|
+| EP-PAY-01 | POST | `/api/v1/store/orders/{reference}/payments` | Start online payment | Order owner or guest scope | Deferred (UBD-11) | FR-PAY-002 |
+| EP-PAY-02 | POST | `/api/v1/public/payment-callbacks/{provider}` | Provider callback | Signature verified | Deferred | FR-PAY-003, FR-PAY-006 |
+| EP-PAY-03 | POST | `/api/v1/admin/refunds` | Request refund | `REFUND_REQUEST` | Deferred (UBD-21) | FR-PAY-018 |
+| EP-PAY-04 | GET | `/api/v1/admin/exchange-rates` | Exchange rates | `PRICE_CHANGE` | Deferred (UBD-07) | FR-PAY-024 |
+
+## 7. OpenAPI Strategy
+
+- springdoc-openapi generates OpenAPI 3.1 from controllers and DTOs; separate groups for `public`, `store`, and `admin`.
+- Each milestone's pull requests include the generated document diff; an unexpected change fails review.
+- The generated document is served only in local and test environments; in production it is not exposed.
+- `packages/api-client` types are generated from the document with a type generator in the frontend build, so frontend and backend contracts cannot drift silently.
+- This specification gives enough contract detail to start Task 13 and Milestones 1 to 4; the generated document becomes the detailed contract as endpoints are built.
+
+## 8. Revision History
+
+| Version | Date | Description |
+|---|---|---|
+| 1.0 | 2026-12-06 | Initial API specification for Task 12. Not approved. |

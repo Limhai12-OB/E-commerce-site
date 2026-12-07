@@ -1,0 +1,349 @@
+# Security Architecture
+
+## 1. Document Control
+
+| Field | Value |
+|---|---|
+| Document ID | SA-003 |
+| Title | Security Architecture |
+| Version | 1.0 |
+| Status | Draft — Pending Technical Design Review |
+| Phase | Technical System Design (Task 12) |
+| Date | 2026-12-06 |
+| Source baseline | Commit `5794d0e`; NFR-001 v1.1 Sections on security and privacy (NFR-SEC-001 to NFR-SEC-035, NFR-PRV-001 to NFR-PRV-009); FR-001 v1.1 Section 5.2 permission groups; OP-09, OP-10 |
+| Related documents | [Architecture](ARCHITECTURE.md), [API Specification](../07-api/API_SPECIFICATION.md), [Testing Strategy](../08-development/TESTING_STRATEGY.md), [ADR-004](ADR/ADR-004-server-sessions.md), [ADR-009](ADR/ADR-009-pickup-code-storage.md), [ADR-012](ADR/ADR-012-approval-enforcement.md) |
+| Approval | Not approved. All numerical security values below are the proposed engineering targets of NFR-001 Section 6 (TGT-15 to TGT-21, TGT-29, TGT-30) and keep the status "Proposed — not approved". No security testing has been carried out. |
+
+## 2. Security Principles
+
+1. The backend enforces every authorization decision. Hidden navigation, disabled buttons, and frontend checks are conveniences only (NFR-SEC-014).
+2. Deny by default: an endpoint without an explicit rule is refused (NFR-SEC-013).
+3. Separation of duties is a data rule, not a role convention: the same person cannot request and approve, or approve and execute, whatever roles they hold (FR-STA-007). There is no emergency bypass; the only relaxation is the Business Owner's oversight arrangement (FR-STA-008), which is conditional on amendment BA-A02.
+4. Secrets never reach the browser's local storage or session storage, URLs, logs, or the audit record.
+5. Undecided policies fail closed: an operation that depends on an unset value is refused (NFR-CFG-002).
+
+Prohibited practices for implementation:
+
+- Do not store session identifiers, tokens, pickup codes, or personal data in browser local storage or session storage.
+- Do not put tokens or codes in URLs, query strings, or logs.
+- Do not add an emergency bypass, a superuser approval shortcut, or a test-only route to production builds.
+- Do not decide authorization from fields supplied by the client (customer identifier, role, price, or total).
+- Do not enable CORS for the API; the frontends call it on the same origin.
+
+## 3. Authentication Architecture
+
+### 3.1 Options Evaluated
+
+| Option | Assessment | Result |
+|---|---|---|
+| Access and refresh tokens (JWT) held by the browser | Revocation needs a deny list anyway (NFR-SEC-012); token theft through script injection exposes long-lived credentials; extra refresh logic in both applications | Rejected |
+| Tokens in HttpOnly cookies | Removes script access but keeps revocation and rotation complexity without benefit for a same-origin design | Rejected |
+| Server-managed sessions with HttpOnly cookies | Immediate revocation, short idle limits, simple model for same-origin applications; session store shared by all backend instances | **Selected** |
+
+**Selected design** ([ADR-004](ADR/ADR-004-server-sessions.md)): Spring Security with Spring Session JDBC. Sessions are stored in PostgreSQL (`spring_session`), so any backend instance serves any request and revocation is a delete.
+
+### 3.2 Two Authentication Boundaries
+
+| Aspect | Customer storefront | Staff dashboard |
+|---|---|---|
+| Host | `www.<domain>` | `admin.<domain>` |
+| API prefix | `/api/v1/store/**` | `/api/v1/admin/**` |
+| Cookie | `__Host-sf_session` | `__Host-adm_session` |
+| Principal type | `CUSTOMER` (or anonymous with guest scope) | `STAFF` |
+| Idle limit, absolute lifetime | 60 minutes, 24 hours (TGT-15, proposed) | 15 minutes, 8 hours (TGT-16, proposed) |
+| Second factor | Not offered in Release 1 | TOTP for staff holding sensitive permission groups (NFR-SEC-008, proposed; Section 3.6) |
+
+Two Spring Security filter chains, one per API prefix, each accepting only its own cookie and principal type. A storefront session presented to an administrative path is refused with 401, and the reverse also. The `__Host-` prefix forces `Secure`, `Path=/`, and no `Domain` attribute, so each cookie is host-only and cannot be set or read by the other host. Both cookies are `HttpOnly` and `SameSite=Lax`.
+
+### 3.3 Session Lifecycle
+
+| Event | Behaviour | Requirement |
+|---|---|---|
+| Sign-in | Credentials checked; throttling applied; new session identifier issued (fixation protection); absolute expiry stored as a session attribute | FR-ACC-003, NFR-SEC-009 |
+| Each request | Idle and absolute expiry checked; staff session also checks that the account is still active and its permission version unchanged | NFR-SEC-010, NFR-SEC-011 |
+| Sign-out | Session deleted; cookie cleared | FR-ACC-003 |
+| Password change or recovery | All sessions of the account deleted except the current one (change) or all (recovery) | NFR-SEC-006, NFR-SEC-012 |
+| Staff disabled or roles reduced | `StaffDisabled` or `StaffPermissionsChanged` event deletes all sessions of the account (indexed by principal name) | FR-STA-002, NFR-SEC-012, AC-SEC-012 |
+| Customer account closed | All sessions deleted | FR-ACC-013, AC-PRV-002 |
+| Expired session cleanup | Scheduled job deletes expired rows | NFR-RES-003 |
+
+The cart is not stored in the session; it survives sign-out and session expiry as its own record (TGT-15 note).
+
+### 3.4 Credential Storage
+
+- **Argon2id** through Spring Security's `DelegatingPasswordEncoder` with the `{argon2}` prefix, so parameters or algorithm can be upgraded on next sign-in (NFR-SEC-001). Starting parameters follow the OWASP Password Storage Cheat Sheet (memory 19 MiB, iterations 2, parallelism 1) and are tuned so that a hash takes a few hundred milliseconds on production hardware. Argon2id is chosen over bcrypt because bcrypt ignores input beyond 72 bytes, and Khmer characters take three bytes each in UTF-8, so the 64-character maximum of TGT-21 could be silently truncated.
+- Password rules from TGT-21 (proposed): customers at least 8 characters, staff at least 15 while staff use passwords alone, at least 64 accepted, all Unicode accepted, checked against a list of known breached or common passwords bundled with the application, no composition rules (NFR-SEC-002).
+- Staff TOTP secrets are encrypted with AES-256-GCM under the application data key; recovery codes are stored as Argon2id hashes.
+
+### 3.5 Customer Authentication Flows
+
+| Flow | Design |
+|---|---|
+| Registration | Neutral response for an address already held: "check your email" style answer and a notice to the holder once a channel exists (FR-ACC-001, NFR-SEC-004, AC-SEC-001). Contact verification only when the approved policy requires it (FR-ACC-002) |
+| Sign-in | Same response and similar timing for unknown account and wrong password; failure recorded as a security event (FR-ACC-003, AC-SEC-004) |
+| Recovery | Request always answered neutrally; a single-use token of 256 bits (link) or an 8-digit code, depending on the channel chosen in UBD-25, valid 30 minutes (TGT-19, proposed); stored only as an HMAC; success sets a new password and ends all sessions (FR-ACC-004, NFR-SEC-006) |
+| Closure | Account status CLOSED, sessions deleted, orders kept; the email address stays reserved until BA-A03 decides whether it may be reused (NFR-PRV-006). No account lifecycle beyond this is assumed |
+| Compromised account | Administrator can force a password reset and end sessions, audited (NFR-SEC-007) |
+
+Recovery and verification depend on an external channel that is not selected (UBD-25). Until it is, these flows can be built and tested with the development adapter only, and they remain a commercial launch blocker.
+
+### 3.6 Staff Authentication and Second Factor
+
+- Individual accounts only (FR-STA-001). The first Business Owner account is created by a one-time bootstrap command run by an operator; it issues a single-use setup link that expires and forces password creation and second-factor enrollment. No default password exists in any environment.
+- **Second factor (Selected design, enablement Proposed):** TOTP (RFC 6238) for every staff member holding a permission marked sensitive in Section 6.2. The design is built in Milestone 1 behind the setting `security.staff-mfa.required`. Whether it is mandatory is the proposed target NFR-SEC-008 and needs the security owner's approval. Passkeys (WebAuthn) are a later option supported by Spring Security.
+- A second-factor reset for a staff member is the sensitive operation STAFF_MFA_RESET (Section 7).
+- Staff sign-in failures raise a security event and count towards TGT-17 (proposed).
+
+### 3.7 Abuse Protection
+
+| Control | Layer | Values |
+|---|---|---|
+| Per-account sign-in delay | Backend, `request_throttle` | After 5 consecutive failures a delay of at least 1 minute, doubling up to 15 minutes (TGT-17, proposed) |
+| Per-source limit | Backend, `request_throttle` (HMAC of the address) | 20 failed attempts per source per 10 minutes (TGT-17, proposed) |
+| Guest challenge issue | Backend | 5 challenges per order per hour (TGT-18, proposed) |
+| Contact form | Backend | Limit set by the security owner (AC-SPT-003); value not proposed in NFR-001 and left as a configuration value |
+| General request flooding | Edge web application firewall rate-based rules | Values set during operational readiness |
+
+Counters are in PostgreSQL so that limits hold across instances and restarts without Redis (NFR-RES-002).
+
+## 4. Browser Security
+
+| Control | Design | Requirement |
+|---|---|---|
+| Cross-site request forgery | Spring Security CSRF protection with a cookie-to-header token (`XSRF-TOKEN` cookie readable by script, `X-XSRF-TOKEN` header) on every state-changing request; `SameSite=Lax` session cookies; the backend also checks the `Origin` header against the host's own origin | NFR-SEC-020 |
+| Cross-origin resource sharing | Not enabled. The API is same-origin with each application; cross-origin requests receive no CORS headers | NFR-SEC-026 |
+| Mutations from Next.js | Browser code calls the API directly through `packages/api-client`. Next.js Server Actions are not used for backend mutations, so CSRF has one mechanism | NFR-SEC-020 |
+| Server-side rendering with a session | Server components forward the incoming `Cookie` header to the backend over the private network for GET requests only | NFR-SEC-014 |
+| Content Security Policy | Per-request nonce set by Next.js middleware; `default-src 'self'`; images from self and the CDN; `frame-ancestors 'none'`; no inline scripts without the nonce | NFR-SEC-019 |
+| Other headers | `Strict-Transport-Security` (with `includeSubDomains` once the domain is fixed), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` denying unused features | NFR-SEC-026 |
+| Output encoding | React escaping; no `dangerouslySetInnerHTML` for user or staff content; product descriptions stored as plain text with a restricted formatting subset rendered by a sanitizing renderer | NFR-SEC-019, AC-SEC-019 |
+| Browser storage | Local storage and session storage hold no passwords, session identifiers, verification codes, pickup codes, personal data, or cart contents. Only the language choice and non-sensitive interface preferences may be stored | NFR-SEC-003, NFR-SEC-009 |
+
+## 5. Guest Order Access
+
+Guest order access implements FR-ACC-009 and OP-10 with the proposed limits of TGT-18. The external channel is not selected (UBD-25); the design defines the boundary only.
+
+### 5.1 Verification Challenge
+
+| Step | Design |
+|---|---|
+| Request | The guest enters the order reference and a contact detail recorded on the order. The backend normalizes both, looks up the order, and compares the contact detail in constant time |
+| Neutral answer | The response is the same whether or not the order exists or the contact matches: 202 with an opaque challenge handle. When nothing matches, the handle is random and can never verify (NFR-SEC-004, AC-SEC-015) |
+| Secret generation | 8 decimal digits from `SecureRandom` (10^8 values); with 5 attempts per challenge the chance of guessing one challenge is 5 in 10^8 |
+| Storage | `verification_challenge` stores only HMAC-SHA-256 of the handle and code under a server key held in the secret store; the code is never stored or logged |
+| Delivery | After commit, `VerificationCodeSender` sends the code to the matched contact detail through the channel adapter. Delivery failure is recorded; the guest may request a new challenge within the limits |
+| Expiry and attempts | 10 minutes, single use, 5 attempts per challenge, 5 challenges per order per hour (TGT-18, proposed) |
+| Replay prevention | Verification is one conditional update: it succeeds only if not consumed, not expired, and under the attempt limit, and sets `consumed_at` in the same statement |
+
+### 5.2 Verified Scope
+
+- On success the storefront session identifier is rotated and the session receives the attribute `guestOrderScope` holding the order identifier and its expiry, 30 minutes after verification (TGT-18, proposed).
+- Guest endpoints (`/api/v1/store/guest-orders/current/**`) read only the order in the scope. No endpoint accepts an order identifier from a guest.
+- The scope allows viewing the order, revealing its pickup code, and requesting cancellation or return (FR-ACC-010). It grants no account rights.
+- Revocation: expiry, the guest ending access, session expiry, or sign-in as a registered customer (which replaces the session). An order reference alone, or a reference with a contact detail, never grants access (AC-SEC-014, AC-SEC-016).
+
+## 6. Authorization
+
+### 6.1 Enforcement Model
+
+| Layer | Mechanism |
+|---|---|
+| Endpoint | Filter chain per audience requires an authenticated principal of the right type except for explicitly public endpoints |
+| Operation | Application service methods are annotated with the required permission (`@PreAuthorize("hasAuthority('…')")`); methods without an annotation in administrative services fail an architecture test |
+| Object | Customer ownership (`customer_id` equals the principal), verified guest scope, or staff permission; checked in the application service before any data is returned, and expressed in the query (`WHERE customer_id = :principal`) so that a missing check returns nothing rather than another customer's data (NFR-SEC-015, AC-SEC-009) |
+| Separation | Approval service compares person identifiers, not roles (Section 7) |
+| Data | Database constraints repeat the separation rules on `approval_request` (Data Dictionary) |
+
+A refused request returns 403 for an authenticated principal lacking permission and 404 for an object the principal may not know exists (another customer's order), and is recorded as a security event (AC-SEC-008).
+
+### 6.2 Permission Catalogue
+
+Permissions are fixed in code (`shared.security.Permission`) and inserted by migration into `permission`. Roles are configurable by the business (FR-STA-005); the roles shown are BA-003 proposals for the initial configuration, not assignments. "Sensitive" marks permissions that trigger the staff second factor when it is enabled.
+
+| Permission | Group | Allows | Proposed initial roles | Sensitive |
+|---|---|---|---|---|
+| `CATALOG_MANAGE` | PG-CAT | Create and edit categories, products, translations, SKUs, images; publish, withdraw, archive; correct SKU codes (audited) | Administrator, Catalog administrator (UBD-50) | No |
+| `PRICE_CHANGE` | PG-PRC | Change SKU prices (later also exchange rates) | Administrator | Yes |
+| `INVENTORY_VIEW` | PG-INV | View stock, movements, low-stock lists | Inventory Manager, Order Manager | No |
+| `INVENTORY_RECEIVE` | PG-INV | Record and confirm goods receipts | Inventory Manager | No |
+| `INVENTORY_COUNT` | PG-INV | Record physical counts and discrepancy notes | Inventory Manager | No |
+| `INVENTORY_INSPECT` | PG-INV | Receive returned goods and returned packages; inspect and classify | Inventory Manager | No |
+| `ADJUSTMENT_REQUEST` | PG-ADJ | Request a stock adjustment | Inventory Manager | Yes |
+| `ADJUSTMENT_APPROVE` | PG-ADJ | Approve or reject a stock adjustment | Business Owner (UBD-45) | Yes |
+| `ADJUSTMENT_EXECUTE` | PG-ADJ | Execute an approved adjustment | Inventory Manager | Yes |
+| `SALES_HOLD_MANAGE` | PG-ADJ | Place and lift a sales hold (Conditional on BA-A05) | Inventory Manager | Yes |
+| `TRANSFER_REQUEST` | PG-TRF | Request an allocation transfer | Store Staff, Inventory Manager | No |
+| `TRANSFER_RECORD` | PG-TRF | Record a transfer | Inventory Manager | Yes |
+| `TRANSFER_APPROVE` | PG-TRF | Approve a transfer when transfers are configured as sensitive (UBD-61) | Business Owner | Yes |
+| `ORDER_VIEW` | PG-ORD | View and search orders | Order Manager, Customer Support Representative | No |
+| `ORDER_MANAGE` | PG-ORD | Confirm orders, manage exceptions | Order Manager | No |
+| `FULFILLMENT_MANAGE` | PG-FUL | Prepare, assign, dispatch, record delivery outcomes, reschedule, mark ready, send pickup reminders | Order Manager | No |
+| `PICKUP_HANDOVER` | PG-PUP | Verify pickup codes and confirm collection | Store Staff (UBD-47), Order Manager | No |
+| `CANCELLATION_DECIDE` | PG-CAN | Decide cancellation requests; cancel after failed delivery or uncollected review | Order Manager | No |
+| `RETURN_DECIDE` | PG-RET | Decide return requests (holder not decided, UBD-27) | Not decided | No |
+| `SUPPORT_HANDLE` | PG-SUP | Handle inquiries; requests on a customer's behalf; view notification log | Customer Support Representative | No |
+| `CUSTOMER_VIEW` | PG-CUS | View customer personal information | Customer Support Representative, Administrator | Yes |
+| `CUSTOMER_EDIT` | PG-CUS | Correct customer details; close accounts; reduce personal data under an approved policy | Customer Support Representative, Administrator | Yes |
+| `STAFF_MANAGE` | PG-STF | Create, edit, disable staff accounts; request role changes; execute approved grants | Administrator | Yes |
+| `ACCESS_APPROVE` | PG-ACC | Approve granted or widened access and approval policy changes | Business Owner or appointee (UBD-43) | Yes |
+| `OVERSIGHT_CONFIGURE` | PG-ACC | Configure and end the Business Owner oversight arrangement (Conditional on BA-A02) | Business Owner only | Yes |
+| `SETTINGS_MANAGE` | PG-SET | Business settings, service area, pickup location, estimates, contact channels | Administrator | No |
+| `REPORT_OPERATIONS` | PG-RPT | Operational overview, operational reports, alerts | Business Owner, Order Manager, Inventory Manager | No |
+| `REPORT_PERFORMANCE` | PG-RPT | Performance summary | Business Owner | No |
+| `REPORT_SALES` | PG-RPT | Sales, payment, refund reports (Conditional on payment decisions) | Accountant, Business Owner | Yes |
+| `AUDIT_VIEW` | PG-AUD | Review audit records except one's own actions | Business Owner or appointed reviewer | Yes |
+| `MIGRATION_IMPORT` | PG-MIG | Import or enter catalog and opening stock; apply approved batches | Administrator, Inventory Manager | Yes |
+| `MIGRATION_APPROVE` | PG-MIG | Approve an import other than one's own | Business Owner | Yes |
+| `PAYMENT_VIEW` | PG-PAY | View payment states and records (Conditional) | Accountant | Yes |
+| `PAYMENT_RECORD` | PG-PAY | Record offline payments and cash handover (Conditional, UBD-19) | Accountant; collectors for their own collections | Yes |
+| `REFUND_REQUEST` | PG-REF | Request a refund (Deferred) | Customer Support Representative, Order Manager | Yes |
+| `REFUND_APPROVE` | PG-REF | Approve a refund (Deferred, UBD-44) | Business Owner or delegate | Yes |
+| `REFUND_EXECUTE` | PG-REF | Execute a refund (Deferred) | Accountant | Yes |
+| `FINANCE_RECONCILE` | PG-FIN | Reconciliation and financial records (Deferred, UBD-46) | Accountant | Yes |
+
+### 6.3 Resource-Level Rules
+
+| Resource | Customer | Verified guest | Staff |
+|---|---|---|---|
+| Customer profile, addresses | Own only | None | `CUSTOMER_VIEW`, `CUSTOMER_EDIT` |
+| Cart | Own cart; guest cart by its cookie token | Own guest cart | None |
+| Order | Own orders (`customer_id`) | The scoped order only | `ORDER_VIEW` |
+| Pickup code | Own order, revealed in order details | Scoped order | Never revealed to staff; staff verify a code presented to them |
+| Cancellation or return request | Own order, allowed states only | Scoped order | `CANCELLATION_DECIDE`, `RETURN_DECIDE`, `SUPPORT_HANDLE` on behalf |
+| In-app notifications | Own | None | `SUPPORT_HANDLE` sees the log |
+| Audit records | None | None | `AUDIT_VIEW`, excluding records where the reviewer is the actor (PG-AUD) |
+
+## 7. Sensitive Operations and Independent Approval
+
+Sensitive operation types are rows of `approval_policy`. The design follows OP-09 and [ADR-012](ADR/ADR-012-approval-enforcement.md).
+
+| Operation type | Requested with | Approved with | Executed with | Executor may be requester | Status |
+|---|---|---|---|---|---|
+| STOCK_ADJUSTMENT | `ADJUSTMENT_REQUEST` | `ADJUSTMENT_APPROVE` | `ADJUSTMENT_EXECUTE` | Yes (AC-SEC-010) | Selected |
+| ALLOCATION_TRANSFER | `TRANSFER_REQUEST` | `TRANSFER_APPROVE` | `TRANSFER_RECORD` | Yes | Conditional: whether approval is required is unset until UBD-61; transfers are refused until it is set |
+| ACCESS_GRANT | `STAFF_MANAGE` | `ACCESS_APPROVE` | `STAFF_MANAGE` | Yes | Selected |
+| APPROVAL_POLICY_CHANGE | `STAFF_MANAGE` | `ACCESS_APPROVE` | `STAFF_MANAGE` | Yes | Selected |
+| STAFF_MFA_RESET | `STAFF_MANAGE` | `ACCESS_APPROVE` | `STAFF_MANAGE` | Yes | Selected |
+| IMPORT_APPLY | `MIGRATION_IMPORT` | `MIGRATION_APPROVE` | `MIGRATION_IMPORT` | Yes | Selected |
+| REFUND | `REFUND_REQUEST` | `REFUND_APPROVE` | `REFUND_EXECUTE` | No: three different people (PG-REF) | Deferred |
+
+Enforcement:
+
+1. The request stores the requester, the immutable proposal, its SHA-256 hash, and the separation flag copied from the policy.
+2. Approval checks the approver's permission and that the approver is not the requester. Execution checks the executor's permission, that the executor is not the approver, and, where the flag is set, not the requester. The same checks are database `CHECK` constraints, so a coding error cannot store a self-approved record.
+3. Execution runs the owning module's executor with the stored proposal, verifies the hash, and marks the request EXECUTED in the same transaction. A second execution finds the state EXECUTED and does nothing.
+4. Holding several roles does not change these rules (AC-SEC-010).
+5. **There is no emergency bypass and no self-approval.** The oversight arrangement (FR-STA-008, AC-SEC-013) is the only exception: a Business Owner configures it per operation type and person; each use is flagged on the request and the audit record and listed for the Business Owner's review. Its scope awaits BA-A02, so it is built in Milestone 5 as Conditional and is off until configured.
+
+## 8. Pickup Code Security
+
+Implements FR-PUP-005, FR-PUP-006, NFR-SEC-034, OP-05, and [ADR-009](ADR/ADR-009-pickup-code-storage.md).
+
+| Aspect | Design |
+|---|---|
+| Generation | When an order becomes Ready for pickup: 8 decimal digits from `SecureRandom`, shown as two groups of four |
+| Guessing resistance | 10^8 values and 5 attempts per order before it is flagged: chance of guessing a given order's code at most 5 in 10^8, within the TGT-20 bound of 1 in 1,000,000 (proposed) |
+| Uniqueness | Unique among live codes (not consumed, not invalidated) through a partial unique index on the lookup HMAC; a collision regenerates the code |
+| Storage | Two values: `code_lookup_hmac` (HMAC-SHA-256 under a lookup key) to find and verify; `code_ciphertext` (AES-256-GCM under a data key, with key version) so that the owner can see the code again |
+| Why both | A hash alone cannot be shown again; the customer must be able to reopen the order and read the code (PD-004 SCR-S-016). Encryption permits redisplay to the owner; the HMAC permits lookup without decrypting every row. Neither key is in the database; a database leak alone reveals no code |
+| Redisplay | Decrypted only in the order details response for the account holder or the verified guest scope; never in lists, notifications, logs, or staff screens. External notifications tell the customer the order is ready and where to see the code |
+| Staff verification | Two paths from SCR-A-016: open the order and enter the code (order-scoped), or enter the code alone (lookup). Both need `PICKUP_HANDOVER`. Failures count per order and per staff session; after 5 failures for an order it is flagged for review (TGT-20, proposed) and counted in the security events |
+| Single use | Collection sets `consumed_at` with a conditional update in the same transaction as the stock deduction; a second confirmation finds it consumed and shows "already collected" (AC-PUP-004) |
+| Invalidation | Cancellation sets `invalidated_at`; the code then never verifies |
+| Collection by another person | Whether someone other than the customer may collect with the code awaits BA-A06; staff may record the collector's name meanwhile |
+| Deadline | None. There is no automatic expiry of the code or the order (FR-PUP-010) |
+
+## 9. Data Protection
+
+| Topic | Design | Requirement |
+|---|---|---|
+| Classification | Every column has a class in the Data Dictionary: Public, Internal, Personal, Restricted (credentials and secrets), Financial | NFR-PRV-001 |
+| Encryption in transit | TLS 1.2 or later at the edge; TLS from the load balancer to the containers where supported by the hosting option; TLS required by the database (`rds.force_ssl`) and object storage | NFR-SEC-027 |
+| Encryption at rest | Database storage, snapshots, and object storage encrypted with AWS KMS keys; application-level encryption for TOTP secrets and pickup codes | NFR-SEC-028 |
+| Keys and secrets | AWS Secrets Manager for database credentials, HMAC keys, and data keys; injected as environment variables at container start; rotation supported by key versions | NFR-SEC-029 |
+| Personal data in logs | Never logged: passwords, codes, tokens, session identifiers, cookies, authorization headers, full addresses and phone numbers. Logback masking for known fields; request bodies not logged | NFR-PRV-004, AC-SEC-018 |
+| Audit records | Record changed fields with personal data reduced to what the review needs | FR-STA-012 |
+| Retention | Configurable reduction jobs exist but no retention period is assumed; legal retention awaits UBD-29 | NFR-PRV-008, FR-ADM-011 |
+| Payment data | No card or account data is stored or passes through the platform (NFR-SEC-035) | NFR-SEC-035 |
+
+## 10. File Upload Security
+
+| Control | Design |
+|---|---|
+| Accepted types | JPEG, PNG, WebP only, checked by magic bytes and by a full decode of the image, not by file name or declared type |
+| Size | 10 MB per upload (TGT-29, proposed); request size limit set at the edge and in Spring |
+| Dimensions | Maximum pixel dimensions configured to prevent decompression bombs |
+| Storage | Server-generated object keys in a private bucket; no user-supplied paths |
+| Delivery | Originals never served; the public sees only variants re-encoded by the storefront image optimizer (metadata removed) |
+| Authorization | `CATALOG_MANAGE` only; uploads audited |
+| Import files | CSV only, size-limited, parsed with a strict parser; cells starting with formula characters are neutralized in any export (formula injection) |
+
+Requirement: NFR-SEC-021, AC-SEC-020.
+
+## 11. Supply Chain and Secure Configuration
+
+| Topic | Design | Requirement |
+|---|---|---|
+| Dependency scanning | GitHub Dependabot alerts and updates for Maven, npm, Docker, and Actions; OWASP Dependency-Check or GitHub dependency review on pull requests; container image scanning in the registry | NFR-SEC-025, TGT-30 (proposed) |
+| Pinning | Exact versions in `pom.xml` and `pnpm-lock.yaml`; Actions pinned to commit hashes | NFR-DEP-001 |
+| Secret scanning | GitHub secret scanning and push protection; gitleaks in CI | AC-DEP-005 |
+| Static analysis | CodeQL for Java and TypeScript | AC-DEP-006 |
+| Actuator | Only `health` and `info` exposed publicly; metrics on a separate management port reachable only inside the private network | NFR-SEC-026 |
+| Error responses | Problem details without stack traces, SQL, or internal identifiers (NFR-SEC-024) | NFR-SEC-024 |
+| Environment separation | Separate AWS accounts or at least separate VPCs, databases, buckets, and secrets per environment; production data never copied to lower environments without reduction | NFR-SEC-030 |
+| Production access | Named individual access with multi-factor authentication; no shared root use; break-glass access logged | NFR-SEC-031 |
+| Outbound requests | Only to configured provider hosts; no URL fetching from user input | NFR-SEC-022 |
+| Development adapters | The development notification and storage adapters are in a separate Spring profile that fails start-up if active together with the production profile | NFR-SEC-030, AC-DEP-007 |
+
+## 12. Threat Model
+
+| Asset | Threat (STRIDE) | Scenario | Controls |
+|---|---|---|---|
+| Customer accounts | Spoofing | Credential stuffing | Argon2id, throttling (TGT-17), breached-password list, neutral responses |
+| Guest orders | Spoofing, information disclosure | Guessing order references to read orders | Reference never sufficient; verification challenge; neutral answers; limits |
+| Stock | Tampering | Staff adjusting stock to hide loss | Separation of request, approval, execution; ledger; audit chain |
+| Approvals | Elevation of privilege | One person holding all roles approving their own request | Identity comparison in service and database constraint |
+| Pickup goods | Spoofing | Collecting someone else's order | 8-digit code, attempt limits, single use, staff check of order summary |
+| Sessions | Spoofing | Session theft through script injection | HttpOnly cookies, CSP with nonces, no tokens in storage |
+| Orders | Repudiation | Disputed changes | Lifecycle history and audit with actor, time, reason |
+| Personal data | Information disclosure | Over-broad staff access, logs | Permission groups PG-CUS, log redaction, minimal audit content |
+| Availability | Denial of service | Request floods, expensive searches | Edge rate rules, bounded page sizes, statement timeouts |
+| Images | Tampering, elevation | Malicious upload | Type and decode checks, re-encoding, private storage |
+| Payments (later) | Tampering | Forged payment confirmation | Deferred: signed callbacks, server-side status query, idempotent processing |
+
+## 13. OWASP Top 10 Mapping
+
+| OWASP Top 10 (2021) category | Controls in this design |
+|---|---|
+| A01 Broken Access Control | Deny by default, operation and object checks, guest scope, separation constraints, authorization tests (NFR-TST-005) |
+| A02 Cryptographic Failures | TLS, KMS encryption at rest, Argon2id, HMAC and AES-GCM for codes, secrets outside code |
+| A03 Injection | JPA parameter binding, no string-built SQL, Bean Validation, output encoding |
+| A04 Insecure Design | Threat model, state machines with guards, idempotency, fail-closed policies |
+| A05 Security Misconfiguration | Restricted Actuator, security headers, environment separation, no default credentials |
+| A06 Vulnerable and Outdated Components | Dependabot, dependency review, image scanning, remediation targets TGT-30 (proposed) |
+| A07 Identification and Authentication Failures | Server sessions, rotation on sign-in, idle and absolute expiry, throttling, staff second factor |
+| A08 Software and Data Integrity Failures | Pinned dependencies, signed deployment through GitHub OIDC, Flyway checksums, audit hash chain |
+| A09 Security Logging and Monitoring Failures | Security events, audit records distinct from logs, alerts (NFR-OBS-005, NFR-OBS-006) |
+| A10 Server-Side Request Forgery | No user-controlled outbound URLs; outbound allow-list |
+
+The project should review the mapping against the newest edition of the OWASP Top 10 when Milestone 1 starts. The OWASP Application Security Verification Standard (current version, Level 2) is the proposed checklist for the security review before launch.
+
+## 14. Security Verification Strategy
+
+| Activity | When | Evidence |
+|---|---|---|
+| Authorization test suite: every administrative endpoint called with each role and without permission | Every build from Milestone 1 | Test reports (NFR-TST-005) |
+| Separation of duties tests (AC-SEC-010, AC-SEC-013) | Milestone 1 onward | Integration tests |
+| Guest access and pickup code tests (AC-SEC-014 to AC-SEC-016, AC-PUP-003) | Milestone 4 | Integration and end-to-end tests |
+| Static analysis, dependency, secret, and image scans | Every pull request | CI results |
+| Dynamic scan (OWASP ZAP baseline) against the test environment | Milestone 4 onward, nightly | Scan reports |
+| Manual security review against ASVS Level 2 | Before launch | Review record |
+| Independent penetration test | Before commercial launch (AC-LCH-007) | Report; not yet carried out |
+
+No result of these activities exists yet.
+
+## 15. Revision History
+
+| Version | Date | Description |
+|---|---|---|
+| 1.0 | 2026-12-06 | Initial security architecture for Task 12. Not approved. |
