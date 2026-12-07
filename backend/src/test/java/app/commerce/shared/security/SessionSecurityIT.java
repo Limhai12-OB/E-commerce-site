@@ -49,7 +49,7 @@ class SessionSecurityIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void sessionCookiesAreHostOnlySecureHttpOnlyAndStrict() throws Exception {
+    void sessionCookiesAreHostOnlySecureHttpOnlyAndLax() throws Exception {
         TestAccounts.Customer customer = accounts.customer();
         Browser browser = Browser.storefront(mvc);
         MockHttpServletResponse response = browser.post("/api/v1/store/auth/sessions",
@@ -108,6 +108,20 @@ class SessionSecurityIT extends PostgresIntegrationTest {
     void staffSessionsEndAfterTheirShorterAbsoluteLifetime() throws Exception {
         Browser browser = StaffLogin.full(mvc, accounts, accounts.staff("ORDER_MANAGER"), null);
         clock.advance(Duration.ofHours(8).plusMinutes(1));
+        browser.get("/api/v1/admin/me").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void staffSessionsEndAfterTheirShorterIdlePeriod() throws Exception {
+        // AC-SEC-007, TGT-16 (proposed): 15 minutes idle for staff, against 60 minutes for customers.
+        TestAccounts.Staff staff = accounts.staff("ORDER_MANAGER");
+        Browser browser = StaffLogin.full(mvc, accounts, staff, null);
+        // Spring Session measures inactivity against the wall clock: move the last access back instead of waiting.
+        jdbc.sql("update spring_session set last_access_time = last_access_time - 840000 where principal_name = :name")
+            .param("name", "staff:" + staff.id()).update();
+        browser.get("/api/v1/admin/me").andExpect(status().isOk());
+        assertThat(jdbc.sql("update spring_session set last_access_time = last_access_time - 960000"
+                + " where principal_name = :name").param("name", "staff:" + staff.id()).update()).isEqualTo(1);
         browser.get("/api/v1/admin/me").andExpect(status().isUnauthorized());
     }
 

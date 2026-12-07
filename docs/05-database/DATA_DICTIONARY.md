@@ -1732,7 +1732,7 @@ Task 13 creates no business tables; it creates the Flyway baseline and verifies 
 | Migration | Module | Tables |
 |---|---|---|
 | `V202612070900__shared_baseline` (Task 13) | shared | Schema `commerce` and privileges |
-| `V202612070910__identity_create_spring_session` | identity | `spring_session`, `spring_session_attributes` |
+| `V202612070910__identity_create_spring_session` (Task 13) | identity | `spring_session`, `spring_session_attributes` |
 | `V202612071000__shared_create_idempotency_record` | shared | `idempotency_record` |
 | `V202612071010__audit_create_audit_record` | audit | `audit_record` (no `UPDATE` or `DELETE` for the runtime role; hash chain) |
 | `V202612071020__approval_create_approval_tables` | approval | `approval_policy`, `approval_request`; policies for `ACCESS_GRANT` and `STAFF_MFA_RESET` (approve `ACCESS_APPROVE`, execute `STAFF_MANAGE`) |

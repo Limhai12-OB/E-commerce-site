@@ -1,6 +1,7 @@
 package app.commerce.identity.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -94,6 +95,18 @@ class StaffIdentityIT extends PostgresIntegrationTest {
         // The secret is not in the audit record.
         assertThat(jdbc.sql("select count(*) from audit_record where new_values::text like :s")
             .param("s", "%" + JsonPath.read(enrollment, "$.secret") + "%").query(Integer.class).single()).isZero();
+        // At rest the secret is encrypted (AES-256-GCM: nonce, ciphertext, tag), so neither its bytes nor its text
+        // appear in the row; the recovery codes are stored only as Argon2id hashes.
+        byte[] stored = jdbc.sql("select mfa_secret_ciphertext from staff_account where id = :id")
+            .param("id", admin.id()).query(byte[].class).single();
+        assertThat(stored.length).isGreaterThan(secret.length + 16);
+        assertThat(java.util.HexFormat.of().formatHex(stored)).doesNotContain(java.util.HexFormat.of().formatHex(secret));
+        assertThat(new String(stored, java.nio.charset.StandardCharsets.ISO_8859_1))
+            .doesNotContain((String) JsonPath.read(enrollment, "$.secret"));
+        List<String> hashes = jdbc.sql("select code_hash from staff_recovery_code where staff_id = :id")
+            .param("id", admin.id()).query(String.class).list();
+        assertThat(hashes).hasSize(10).allMatch(h -> h.contains("argon2id"))
+            .noneMatch(h -> recoveryCodes.stream().anyMatch(c -> h.contains(c) || h.contains(c.replace("-", ""))));
     }
 
     @Test
@@ -197,6 +210,55 @@ class StaffIdentityIT extends PostgresIntegrationTest {
         Browser.dashboard(mvc).post("/api/v1/admin/auth/sessions",
                 StaffLogin.credentials(staff.email(), TestAccounts.PASSWORD))
             .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("NOT_VERIFIED"));
+    }
+
+    @Test
+    void staffSignInFailuresRevealNothingAndAreDelayedPerAccountAndPerSource() throws Exception {
+        TestAccounts.Staff staff = accounts.staff("ORDER_MANAGER");
+        // A wrong password and an unknown address get the same answer (no account enumeration).
+        String wrong = Browser.dashboard(mvc).post("/api/v1/admin/auth/sessions",
+                StaffLogin.credentials(staff.email(), "not the right password"))
+            .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("NOT_VERIFIED"))
+            .andReturn().getResponse().getContentAsString();
+        String unknown = Browser.dashboard(mvc).post("/api/v1/admin/auth/sessions",
+                StaffLogin.credentials(TestAccounts.uniqueEmail("nobody"), "not the right password"))
+            .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("NOT_VERIFIED"))
+            .andReturn().getResponse().getContentAsString();
+        assertThat(CustomerIdentityIT.strip(wrong)).isEqualTo(CustomerIdentityIT.strip(unknown));
+
+        long blocksBefore = blockEvents("STAFF_SIGN_IN_ACCOUNT");
+        // TGT-17 (proposed): after 5 consecutive failures the account waits, even with the right password and from
+        // another source address.
+        for (int i = 1; i < 5; i++) {
+            Browser.dashboard(mvc).post("/api/v1/admin/auth/sessions",
+                    StaffLogin.credentials(staff.email(), "wrong " + i)).andExpect(status().isUnauthorized());
+        }
+        Browser.dashboard(mvc).post("/api/v1/admin/auth/sessions",
+                StaffLogin.credentials(staff.email(), TestAccounts.PASSWORD))
+            .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("RATE_LIMITED"))
+            .andExpect(header().exists("Retry-After"));
+        // NFR-SEC-005: the block is recorded once as a security event, without the email address.
+        assertThat(blockEvents("STAFF_SIGN_IN_ACCOUNT")).isEqualTo(blocksBefore + 1);
+        assertThat(jdbc.sql("""
+                select count(*) from audit_record where action = 'REQUEST_THROTTLE_BLOCKED'
+                and (new_values::text ilike :email or coalesce(resource_id, '') ilike :email)""")
+            .param("email", "%" + staff.email() + "%").query(Long.class).single()).isZero();
+
+        // Per source: 20 failures in 10 minutes from one address, across accounts, delay that address.
+        TestAccounts.Staff other = accounts.staff("ORDER_MANAGER");
+        Browser source = Browser.dashboard(mvc);
+        for (int i = 0; i < 20; i++) {
+            source.post("/api/v1/admin/auth/sessions", StaffLogin.credentials(TestAccounts.uniqueEmail("s"), "wrong"));
+        }
+        source.post("/api/v1/admin/auth/sessions", StaffLogin.credentials(other.email(), TestAccounts.PASSWORD))
+            .andExpect(status().isTooManyRequests());
+    }
+
+    long blockEvents(String scope) {
+        return jdbc.sql("""
+                select count(*) from audit_record where action = 'REQUEST_THROTTLE_BLOCKED' and resource_id = :scope
+                and outcome = 'DENIED' and actor_type = 'SYSTEM'""")
+            .param("scope", scope).query(Long.class).single();
     }
 
     @Test

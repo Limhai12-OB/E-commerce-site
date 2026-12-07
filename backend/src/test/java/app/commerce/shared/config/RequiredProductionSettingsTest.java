@@ -47,6 +47,24 @@ class RequiredProductionSettingsTest {
     }
 
     @Test
+    void developmentProfilesAndMigrationAreRefusedBeforeAnyBeanIsCreated() {
+        // Found in Task 14.1: with 'production,local' Flyway (enabled by 'local') ran before the bean-level check.
+        MockEnvironment environment = new MockEnvironment().withProperty("spring.flyway.enabled", "true");
+        environment.setActiveProfiles("production", "local");
+        assertThat(RequiredProductionSettings.unsafeBeforeStartUp(environment)).containsExactly(
+            "profile 'local' must not be active together with 'production'",
+            "schema migration runs only in the separate 'migrate' task, not in the running application");
+
+        MockEnvironment migrationTask = new MockEnvironment().withProperty("spring.flyway.enabled", "true");
+        migrationTask.setActiveProfiles("production", "migrate");
+        assertThat(RequiredProductionSettings.unsafeBeforeStartUp(migrationTask)).isEmpty();
+
+        MockEnvironment local = new MockEnvironment().withProperty("spring.flyway.enabled", "true");
+        local.setActiveProfiles("local");
+        assertThat(RequiredProductionSettings.unsafeBeforeStartUp(local)).isEmpty();
+    }
+
+    @Test
     void otherProfilesAreNotChecked() {
         MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("local");

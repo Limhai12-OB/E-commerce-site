@@ -3,10 +3,12 @@
 Single-business e-commerce platform for a retailer in Phnom Penh: a Khmer-first customer storefront, an English
 administration dashboard, and a Spring Boot modular monolith on PostgreSQL.
 
-> **Status: Milestone 1 platform foundation (Task 14), awaiting review.** Customer accounts, staff sign-in with a
-> second factor, roles and permissions, approval of access changes, the audit log, and business settings are built.
-> There is no catalog, cart, checkout, order, payment, or delivery yet, and no business policy has been approved. See
-> [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+> **Status: Milestone 1 platform foundation implemented and verified (Tasks 14 and 14.1), awaiting human
+> acceptance.** Customer accounts, staff sign-in with a second factor, roles and permissions, approval of access
+> changes, the audit log, and business settings are built. There is no catalog, cart, checkout, order, payment, or
+> delivery yet, no business policy has been approved, and the system is not production-ready. See
+> [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
+> [Milestone 1 acceptance report](docs/08-development/MILESTONE_01_ACCEPTANCE_REPORT.md).
 
 ## Repository Layout
 
@@ -148,11 +150,14 @@ is a draft awaiting native-speaker review: see `frontend/apps/storefront/message
 
 ## Documentation
 
-Start with [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md), then
+Start with [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
+[Milestone 1 acceptance report](docs/08-development/MILESTONE_01_ACCEPTANCE_REPORT.md), then
 [ARCHITECTURE.md](docs/04-system-architecture/ARCHITECTURE.md),
 [MODULE_DESIGN.md](docs/04-system-architecture/MODULE_DESIGN.md),
 [DEVELOPMENT_PLAN.md](docs/08-development/DEVELOPMENT_PLAN.md), and
-[UI_DESIGN_SYSTEM.md](docs/03-product-design/UI_DESIGN_SYSTEM.md).
+[UI_DESIGN_SYSTEM.md](docs/03-product-design/UI_DESIGN_SYSTEM.md). Security controls as implemented:
+[SECURITY_ARCHITECTURE.md](docs/04-system-architecture/SECURITY_ARCHITECTURE.md) Section 15; first-owner set-up:
+[BOOTSTRAP.md](docs/09-deployment/BOOTSTRAP.md).
 
 ## Troubleshooting
 

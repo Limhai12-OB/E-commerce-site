@@ -373,7 +373,7 @@ This section records what Task 14 implemented and the values it chose. It does n
 | Staff second factor | TOTP (RFC 6238, SHA-1, 6 digits, 30 seconds, ±1 step). Secrets are encrypted with AES-256-GCM under `APP_DATA_KEY`, which is not stored in the database. A time step is accepted once only. Ten recovery codes, stored as Argon2id hashes, each usable once. Policy `APP_STAFF_SECOND_FACTOR`: `SENSITIVE_PERMISSIONS` (default proposal) or `ALL_STAFF`; production refuses to start without an explicit value |
 | QR code | Drawn in the browser from the provisioning URI (`qrcode-generator`, no network request). The secret and URI are never logged |
 | One-time tokens | 256-bit random, sent only in the URL fragment (`#token=`), stored as an HMAC-SHA-256 under `APP_LOOKUP_KEY`; single use; recovery links valid 30 minutes |
-| Abuse limits (database-backed, shared by all instances) | 5 consecutive failures per account: delay of 1 minute, doubling to 15 minutes, never a permanent lock (sign-in, staff sign-in, second factor); per network address: 20 failed sign-ins per 10 minutes, 10 registrations per hour, 10 recovery requests per hour, 20 credential-setup attempts per 10 minutes; per account: 3 recovery requests per hour. Subjects are stored only as keyed hashes. Answers carry `RATE_LIMITED` and `retryAfterSeconds` |
+| Abuse limits (database-backed, shared by all instances) | 5 consecutive failures per account: delay of 1 minute, doubling to 15 minutes, never a permanent lock (sign-in, staff sign-in, second factor); per network address: 20 failed sign-ins per 10 minutes, 10 registrations per hour, 10 recovery requests per hour, 20 credential-setup attempts per 10 minutes; per account: 3 recovery requests per hour. Subjects are stored only as keyed hashes. Answers carry `RATE_LIMITED` and `retryAfterSeconds`. Each block that begins is recorded as a `REQUEST_THROTTLE_BLOCKED` audit event with the scope, end time, and a hash prefix, never the address (NFR-SEC-005; added in Task 14.1) |
 
 **Limitation:** in local development, browser requests reach the backend through the Next.js rewrite, so every browser appears with the same network address and the per-address limits apply to all of them together. Production routes `/api/v1/**` from the load balancer (`server.forward-headers-strategy=native`).
 
@@ -396,11 +396,11 @@ This section records what Task 14 implemented and the values it chose. It does n
 
 ### 15.6 Configuration Required in Production
 
-`APP_DB_URL`, `APP_DB_USER`, `APP_DB_PASSWORD`, `APP_DATA_KEY`, `APP_LOOKUP_KEY` (32 random bytes each, Base64, from the secrets manager), `APP_ALLOWED_ORIGINS` (https only), `APP_STORE_BASE_URL`, `APP_ADMIN_BASE_URL` (https only), and `APP_STAFF_SECOND_FACTOR`. The production profile refuses to start when one is missing, when a development profile is active, when cookies are not `Secure`, or when API documentation is enabled. No production notification channel is configured (no provider is approved): messages stay in the outbox and are never sent through a development adapter.
+`APP_DB_URL`, `APP_DB_USER`, `APP_DB_PASSWORD`, `APP_DATA_KEY`, `APP_LOOKUP_KEY` (32 random bytes each, Base64, from the secrets manager), `APP_ALLOWED_ORIGINS` (https only), `APP_STORE_BASE_URL`, `APP_ADMIN_BASE_URL` (https only), and `APP_STAFF_SECOND_FACTOR`. The production profile refuses to start when one is missing, when a development profile is active, when cookies are not `Secure`, or when API documentation is enabled. Missing settings, development profiles, and schema migration outside the `migrate` task are refused when the environment is prepared, before any bean (and so before Flyway) is created (Task 14.1). No production notification channel is configured (no provider is approved): messages stay in the outbox and are never sent through a development adapter.
 
 ## 16. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial security architecture for Task 12. Not approved. |
-| 1.1 | 2026-12-07 | Task 14: Section 15, Milestone 1 implementation notes (values, limitations, production configuration). Not approved. |
+| 1.1 | 2026-12-07 | Task 14: Section 15, Milestone 1 implementation notes (values, limitations, production configuration); Task 14.1: throttle security events, early refusal of unsafe production start-up. Not approved. |

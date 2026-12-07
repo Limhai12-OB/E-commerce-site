@@ -6,15 +6,15 @@
 |---|---|
 | Document ID | PS-001 |
 | Title | Project Status |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Draft — Pending Project Owner Review |
 | Date | 2026-12-07 |
-| Source baseline | Commit `ffe6a1a` on `main`, plus the uncommitted Task 13 changes under review |
+| Source baseline | Commit `28b7e00` on `main` (Task 14), plus the uncommitted Task 14.1 verification and remediation changes |
 | Approval | Not approved. No document in the repository has formal Business Owner approval. |
 
 ## 2. Summary
 
-The documentation baseline for the first commercial release is complete up to technical system design. Task 13 created the development foundation: the backend and frontend projects, local PostgreSQL, the baseline migrations, test infrastructure, container images, and CI workflows (Section 13). **No business feature is implemented**: there is no sign-in, catalog, inventory, cart, checkout, order, payment, or delivery logic.
+The documentation baseline for the first commercial release is complete up to technical system design. Task 13 created the development foundation (Section 13). Task 14 implemented Milestone 1, the platform foundation: customer and staff accounts, sessions, the staff second factor, roles and permissions, independent approval of access changes, the audit log, business settings, the notification outbox, and their storefront and dashboard screens (Section 14). Task 14.1 verified it and fixed what the verification found. **Milestone 1 awaits human acceptance.** There is no catalog, inventory, cart, checkout, order, payment, or delivery logic yet, and no business policy has been approved.
 
 ## 3. Phases
 
@@ -24,8 +24,9 @@ The documentation baseline for the first commercial release is complete up to te
 | Requirements engineering | Tasks 07 to 10 | SRS-001, FR-001, NFR-001 v1.1; UC-001, AC-001 v1.0 | Draft; conditionally accepted for design |
 | Product and UX/UI design | Task 11 | PD-001 to PD-006 v1.0 | Draft; conditionally accepted for technical design |
 | Technical system design | Task 12 | SA-001 to SA-005, ADR-001 to ADR-013, DB-001 to DB-004, WF-001, API-001, DEV-001, DEV-002, OPS-001, PS-001 | Draft; pending technical design review |
-| Project initialization | Task 13 | Code repository structure, CI (Section 13) | Complete locally; pending human review; not committed |
-| Implementation | Milestones 1 to 6 | Application | Not started |
+| Project initialization | Task 13 | Code repository structure, CI (Section 13) | Complete; committed as `b1222d7` |
+| Implementation | Milestone 1 (Tasks 14, 14.1) | Platform foundation (Section 14) | Implemented and verified; awaiting human acceptance |
+| Implementation | Milestones 2 to 6 | Application | Not started |
 
 ## 4. Baseline Figures (Verified on 2026-12-06)
 
@@ -94,7 +95,7 @@ Counted from the documents at commit `5794d0e` by the Task 12 build script.
 |---|---|---|
 | Overall technical design review | All Task 12 documents | Task 13 start |
 | AWS topology, region, and cost | ADR-010, OPS-001 | Before production infrastructure (Milestone 6); test environment earlier |
-| Mandatory staff second factor (NFR-SEC-008) | SA-003 Section 3.6 | Milestone 1 completion |
+| Mandatory staff second factor (NFR-SEC-008) | SA-003 Section 3.6; implemented with the policy `APP_STAFF_SECOND_FACTOR` | Before production; Milestone 1 uses the proposal `SENSITIVE_PERMISSIONS` |
 | Proposed engineering targets TGT-01 to TGT-33 | NFR-001; used unchanged | Release gate (AC-LCH-006) |
 | Proposed technical values: idempotency retention 24 hours, JSON body 1 MB, CSV 5 MB, 50 lines per order, 99 units per line | API-001 Sections 3.7, 3.8, 4 | Milestone 4 |
 | Java 21 versus Java 25 LTS | ADR-002 | Task 13 used Java 21 as selected; confirmation still open |
@@ -118,8 +119,8 @@ The grouping is that of SRS-001 Section 29.3.
 
 | Milestone | Scope | Status |
 |---|---|---|
-| Task 13 | Project initialization and development foundation | Complete locally; pending review |
-| Milestone 1 | Platform foundation: identity, staff, roles, approval, audit, configuration, localization | Not started |
+| Task 13 | Project initialization and development foundation | Complete (`b1222d7`) |
+| Milestone 1 | Platform foundation: identity, staff, roles, approval, audit, configuration, localization | Implemented (`28b7e00`) and verified (Task 14.1); awaiting human acceptance |
 | Milestone 2 | Catalog and inventory, receiving, counts, adjustments, initial setup | Not started |
 | Milestone 3 | Storefront, search, accounts, cart, checkout up to review | Not started |
 | Milestone 4 | Order placement, reservations, delivery, pickup, guest access | Not started |
@@ -163,7 +164,7 @@ Verified against the repository on 2026-12-06. No source document was changed in
 
 ## 13. Task 13 — Project Initialization and Development Foundation
 
-Status: **complete locally, pending human review.** The changes are not committed or pushed. Remote CI has not run yet: the workflows were validated locally with actionlint only.
+Status: **complete.** Committed as `b1222d7` and pushed. The section below is the record at the end of Task 13; later changes are in Section 14.
 
 ### 13.1 What Exists
 
@@ -237,13 +238,81 @@ None of these changes a business policy. Each is open for confirmation in the re
 - Images are built for the local architecture only. Multi-architecture builds and image publishing come with the deployment work (Milestone 6).
 - PD-005 gives `font.caption` Khmer metrics of 14/22 (ratio 1.57), slightly under the 1.6 body-text rule in its own Section 3.3. The token is implemented as documented; design review should confirm the value.
 
-## 14. Next Task
+## 14. Task 14 — Milestone 1, Platform Foundation
 
-**Task 14 — Milestone 1, Platform Foundation**: identity, staff accounts, roles and permissions, approval, audit, configuration, and localization (DEV-001 Section 4.2). It starts after the human review of Task 13.
+Status: **implemented and verified; awaiting human milestone acceptance.** Task 14 was committed as `28b7e00` and pushed; the GitHub Actions workflows Backend, Frontend, Security, and End-to-end passed on it. The Task 14.1 changes (verification and remediation) are not yet committed. The full evidence is in [MILESTONE_01_ACCEPTANCE_REPORT.md](08-development/MILESTONE_01_ACCEPTANCE_REPORT.md).
 
-## 15. Revision History
+### 14.1 Delivered
+
+| Area | Delivered |
+|---|---|
+| Backend | Modules `identity` (customer registration, sign-in, profile, password change, recovery; staff sign-in in stages; throttling), `access` (staff accounts, roles, permissions, second factor, bootstrap command), `approval` (request, decision, execution, withdrawal; `ACCESS_GRANT`, `STAFF_MFA_RESET`), `audit` (append-only, hash-chained, redacted; review API), `configuration` (typed settings), `notification` (outbox, encrypted one-time secrets, Mailpit adapter in development only); 47 endpoints (API_SPECIFICATION.md Section 7A) |
+| Frontend | Storefront: register, sign in, account, account recovery, in Khmer and English. Dashboard: sign in, second factor, enrolment, credential setup, overview, staff, roles, approvals, audit, settings, own account; permission-aware navigation; modal mobile drawer; idle warning. Shared: API client with CSRF and problem mapping, form components, nonce-based CSP |
+| Database | Migrations `V202612071000` to `V202612071070` (DATA_DICTIONARY.md Section 6.1); earlier migrations unchanged |
+| Tooling | `scripts/e2e-stack.sh` (full-stack Playwright on a fresh database), `scripts/dev.sh migrate`, `backend --mail`, `bootstrap-owner`; `End-to-end` workflow |
+| Documentation | SECURITY_ARCHITECTURE.md Section 15, API_SPECIFICATION.md Section 7A, DATA_DICTIONARY.md Section 6.1, TESTING_STRATEGY.md Section 9A, INFRASTRUCTURE.md Section 2.5, BOOTSTRAP.md, the acceptance report |
+
+### 14.2 Security Controls
+
+Argon2id passwords (19 MiB, 2 iterations; about 20 to 22 ms verification median on the development computer); server-side sessions in PostgreSQL with separate storefront and dashboard cookies (HttpOnly, Secure, SameSite=Lax, `__Host-`), rotation at sign-in and every stage change, idle and absolute limits; CSRF tokens per audience and an allowed-origin check; database-backed throttling with a security event per block; TOTP second factor with AES-256-GCM secrets and single-use Argon2id recovery codes; deny-by-default authorization in the service layer; independent approval comparing people, with proposal hashes and single execution; append-only audit with redaction; production start-up refusal of missing or unsafe settings; nonce-based Content Security Policy. Details: SECURITY_ARCHITECTURE.md Section 15.
+
+### 14.3 Dependencies Added
+
+Backend: Bouncy Castle `bcprov-jdk18on` 1.87 (Argon2id for Spring Security), `com.eatthepath:java-otp` 1.0.0 (TOTP, MIT), `spring-boot-starter-mail` (Mailpit adapter only). Frontend: `qrcode-generator` 2.0.4 (QR code drawn in the browser, no network request). No other dependency was added or upgraded.
+
+### 14.4 Deviations from the Design
+
+| # | Design said | Implemented | Reason |
+|---|---|---|---|
+| 1 | `notification` table in Milestone 5 (DB-003) | Milestone 1 | Recovery and staff setup links need the outbox |
+| 2 | `event_publication` in Milestone 1 | Not created | No module event is published yet; messages use the outbox in the same transaction |
+| 3 | Recovery codes as part of the staff account | Table `staff_recovery_code` | One row per code with its use time |
+| 4 | Versioned key sets `APP_HMAC_KEYS`, `APP_DATA_KEYS` (OPS-001) | Single keys `APP_LOOKUP_KEY`, `APP_DATA_KEY` | Rotation is an open item before production |
+| 5 | Generated API client types | Hand-written `contracts.ts` | Generation remains planned |
+| 6 | Separate allowed origins per audience | One list | Cookies and CSRF tokens still separate the audiences |
+
+### 14.5 Verification Results (local, 2026-12-07, final working tree)
+
+| Check | Result |
+|---|---|
+| `scripts/dev.sh verify` | Exit 0 |
+| Backend `./mvnw -B -ntp verify` | Exit 0; 190 tests (61 unit, 129 PostgreSQL integration), 0 failures, 0 skipped |
+| Frontend formatting, lint, type checks, Vitest | Exit 0; 150 tests, 0 failures |
+| Production builds | Exit 0 for both applications |
+| Full-stack Playwright | 44 passed, 0 failed, 1 skipped by design (mobile keyboard test) |
+| Container images | All three built (arm64) and healthy; non-root |
+| Production safeguards | Missing key, development profile, insecure cookies, plain-HTTP origin refused |
+| Query plans with synthetic volume | All main reads under 1.1 ms (acceptance report Section 5) |
+| Workflows, dependencies, secrets | actionlint: no findings; `pnpm audit` and OSV (130 backend dependencies): none; gitleaks (history and staged): none |
+| GitHub Actions on `28b7e00` | Backend, Frontend, Security, End-to-end succeeded |
+
+### 14.6 Known Limitations
+
+- Khmer text is an unreviewed draft (`frontend/apps/storefront/messages/REVIEW.md`).
+- No production notification channel: customer recovery answers 503 in production until UBD-25 is decided.
+- CSP allows inline style attributes; pages are rendered per request; one static not-found page has no nonce.
+- One allowed-origin list for both audiences; no key rotation; no audit retention (no approved period).
+- The audit log detects changes made through the application role only, not by a database administrator.
+- Approval-policy changes and the oversight arrangement (BA-A02) are not built; customer administration (EP-CUS) is a later milestone.
+- In local development all browsers share one network address through the Next.js rewrite, so per-source limits apply jointly.
+- The full-stack end-to-end tests run on desktop Chromium only; WebKit and dashboard mobile journeys are not automated.
+
+### 14.7 Remaining Business Decisions for Milestone 1
+
+Staff second-factor scope (NFR-SEC-008); notification channel and provider (UBD-25); Khmer linguistic review; who runs the first-owner bootstrap and how identity is confirmed; audit retention period; oversight arrangement (BA-A02); approval of the proposed engineering values TGT-15 to TGT-17 and TGT-21.
+
+### 14.8 Acceptance Status
+
+Recommended for acceptance as the platform foundation for development, on the conditions in the acceptance report Section 13. Not accepted yet. Not production-ready.
+
+## 15. Next Milestone
+
+**Milestone 2 — Catalog and Inventory** (DEVELOPMENT_PLAN.md Section 4.3). It depends on the human acceptance of Milestone 1, and on the decisions UBD-06 (SKU standard), UBD-41 (minimum product information), UBD-45 (adjustment approver), UBD-61 (allocation and transfer policy), and BA-A05 (sales hold). It has not started.
+
+## 16. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Created in Task 12. |
 | 1.1 | 2026-12-07 | Task 13: status, selected versions, deviations, verification results, and limitations (Section 13); next task is Task 14. |
+| 1.2 | 2026-12-07 | Tasks 14 and 14.1: Milestone 1 delivered, security controls, deviations, verification results, limitations, open decisions, acceptance status (Section 14); next milestone (Section 15). |

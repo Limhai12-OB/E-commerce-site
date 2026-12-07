@@ -4,8 +4,12 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.Map;
 
+import app.commerce.audit.AuditEntry;
+import app.commerce.audit.AuditLog;
+import app.commerce.audit.AuditOutcome;
 import app.commerce.shared.ProblemCodes;
 import app.commerce.shared.ProblemException;
 import app.commerce.shared.crypto.KeyedHash;
@@ -69,11 +73,14 @@ class Throttle {
     private final KeyedHash keyedHash;
     private final Clock clock;
     private final TransactionTemplate ownTransaction;
+    private final AuditLog audit;
 
-    Throttle(JdbcClient jdbc, KeyedHash keyedHash, Clock clock, PlatformTransactionManager transactions) {
+    Throttle(JdbcClient jdbc, KeyedHash keyedHash, Clock clock, PlatformTransactionManager transactions,
+            AuditLog audit) {
         this.jdbc = jdbc;
         this.keyedHash = keyedHash;
         this.clock = clock;
+        this.audit = audit;
         this.ownTransaction = new TransactionTemplate(transactions);
         this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -94,12 +101,32 @@ class Throttle {
      */
     void count(Scope scope, String subject) {
         check(scope, subject);
-        ownTransaction.executeWithoutResult(status -> increment(scope, key(scope, subject)));
+        record(scope, ownTransaction.execute(status -> increment(scope, key(scope, subject))));
     }
 
     /** Counts a failure without refusing this request (the caller answers with its own neutral failure). */
     void failure(Scope scope, String subject) {
-        ownTransaction.executeWithoutResult(status -> increment(scope, key(scope, subject)));
+        record(scope, ownTransaction.execute(status -> increment(scope, key(scope, subject))));
+    }
+
+    /**
+     * NFR-SEC-005: each block that begins is recorded as a security event, kept even when the request fails. It names
+     * the scope, the end of the block, and a short prefix of the keyed hash (enough to match the counter row), never
+     * the email address or network address. The request's correlation identifier links it to the request (AC-AUD-004).
+     */
+    private void record(Scope scope, NewBlock block) {
+        if (block == null) {
+            return;
+        }
+        audit.recordIndependently(AuditEntry.system("REQUEST_THROTTLE_BLOCKED")
+            .resource("REQUEST_THROTTLE", scope.name()).outcome(AuditOutcome.DENIED)
+            .next(Map.of("scope", scope.name(), "blockedUntil", block.until().toString(), "attempts", block.attempts(),
+                    "subjectReference", HexFormat.of().formatHex(block.key(), 0, 8)))
+            .build());
+    }
+
+    /** A block that this attempt started (null when none started or one was already in force). */
+    private record NewBlock(byte[] key, Instant until, int attempts) {
     }
 
     /** Clears a consecutive-failure counter after a success. */
@@ -116,17 +143,24 @@ class Throttle {
             .param("now", Timestamp.from(now)).param("old", Timestamp.from(now.minus(CONSECUTIVE_MEMORY))).update();
     }
 
-    private Instant increment(Scope scope, byte[] key) {
+    private NewBlock increment(Scope scope, byte[] key) {
         Instant now = clock.instant();
         jdbc.sql("""
                 insert into request_throttle (throttle_key, scope, failures, window_started_at)
                 values (:key, :scope, 0, :now) on conflict (throttle_key) do nothing""")
             .param("key", key).param("scope", scope.name()).param("now", Timestamp.from(now)).update();
-        var row = jdbc.sql("select failures, window_started_at from request_throttle where throttle_key = :key for update")
+        record Row(int failures, Instant windowStart, Instant blockedUntil) {
+        }
+        Row row = jdbc.sql("""
+                select failures, window_started_at, blocked_until from request_throttle
+                where throttle_key = :key for update""")
             .param("key", key)
-            .query((rs, n) -> Map.entry(rs.getInt(1), rs.getTimestamp(2).toInstant())).single();
-        int failures = row.getKey();
-        Instant windowStart = row.getValue();
+            .query((rs, n) -> new Row(rs.getInt(1), rs.getTimestamp(2).toInstant(),
+                    rs.getTimestamp(3) == null ? null : rs.getTimestamp(3).toInstant()))
+            .single();
+        int failures = row.failures();
+        Instant windowStart = row.windowStart();
+        boolean alreadyBlocked = row.blockedUntil() != null && row.blockedUntil().isAfter(now);
         Duration memory = scope.kind == Kind.WINDOW ? scope.window : CONSECUTIVE_MEMORY;
         if (!now.isBefore(windowStart.plus(memory))) {
             failures = 0;
@@ -150,7 +184,7 @@ class Throttle {
                 where throttle_key = :key""")
             .param("failures", failures).param("start", Timestamp.from(windowStart))
             .param("blocked", blockedUntil == null ? null : Timestamp.from(blockedUntil)).param("key", key).update();
-        return blockedUntil;
+        return blockedUntil == null || alreadyBlocked ? null : new NewBlock(key, blockedUntil, failures);
     }
 
     private byte[] key(Scope scope, String subject) {
