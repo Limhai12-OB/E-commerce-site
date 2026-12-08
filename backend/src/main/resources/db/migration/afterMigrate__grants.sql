@@ -23,6 +23,19 @@ BEGIN
     IF to_regclass('commerce.sku_price_change') IS NOT NULL THEN
         REVOKE UPDATE, DELETE, TRUNCATE ON commerce.sku_price_change FROM commerce_app;
     END IF;
+    -- Order snapshots never change (FR-ORD-002, NFR-INT-011) and the order history is append-only (FR-ORD-007).
+    IF to_regclass('commerce.order_line') IS NOT NULL THEN
+        REVOKE UPDATE, DELETE, TRUNCATE ON commerce.order_line FROM commerce_app;
+        REVOKE UPDATE, DELETE, TRUNCATE ON commerce.order_address FROM commerce_app;
+        REVOKE UPDATE, DELETE, TRUNCATE ON commerce.order_lifecycle_event FROM commerce_app;
+        -- Orders are kept in every state (FR-ORD-010): never deleted.
+        REVOKE DELETE, TRUNCATE ON commerce.customer_order FROM commerce_app;
+        REVOKE DELETE, TRUNCATE ON commerce.order_payment FROM commerce_app;
+    END IF;
+    -- Reservations end by a state change and are kept (SM-04).
+    IF to_regclass('commerce.inventory_reservation') IS NOT NULL THEN
+        REVOKE DELETE, TRUNCATE ON commerce.inventory_reservation FROM commerce_app;
+    END IF;
     -- The permission catalogue is fixed in code and changed only by migrations (FR-STA-006).
     IF to_regclass('commerce.permission') IS NOT NULL THEN
         REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON commerce.permission FROM commerce_app;

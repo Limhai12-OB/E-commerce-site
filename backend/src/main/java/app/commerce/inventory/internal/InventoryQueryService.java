@@ -235,6 +235,24 @@ class InventoryQueryService implements StockIndicator, SkuArchivalCheck {
                 }
                 return sku;
             }).list();
+        // The reserved quantity of each balance equals the sum of its active reservations (SM-04, Task 16A).
+        jdbc.sql("""
+                with active as (
+                    select sku_id, location_id, sum(quantity) as reserved from inventory_reservation
+                    where state = 'ACTIVE' group by sku_id, location_id)
+                select coalesce(b.sku_id, a.sku_id) as sku_id, coalesce(b.location_id, a.location_id) as location_id,
+                       coalesce(b.reserved, 0) as b_reserved, coalesce(a.reserved, 0) as a_reserved
+                from inventory_balance b full join active a on a.sku_id = b.sku_id and a.location_id = b.location_id
+                where coalesce(b.reserved, 0) <> coalesce(a.reserved, 0)
+                order by 1, 2 limit :limit""").param("limit", MAX_MISMATCHES)
+            .query((rs, n) -> {
+                if (mismatches.size() < MAX_MISMATCHES) {
+                    mismatches.add(new Mismatch(rs.getObject("sku_id", UUID.class),
+                            rs.getObject("location_id", UUID.class), "activeReservations", rs.getLong("b_reserved"),
+                            rs.getLong("a_reserved")));
+                }
+                return 0;
+            }).list();
         return new LedgerCheck(clock.instant(), checked, mismatches.isEmpty(), mismatches);
     }
 

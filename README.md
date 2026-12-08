@@ -3,14 +3,14 @@
 Single-business e-commerce platform for a retailer in Phnom Penh: a Khmer-first customer storefront, an English
 administration dashboard, and a Spring Boot modular monolith on PostgreSQL.
 
-> **Status: Milestone 1 accepted for continued development; Milestone 2 catalog and inventory backend implemented
-> (Task 15A), without its screens.** Customer accounts, staff sign-in with a second factor, roles and permissions,
-> approvals, the audit log, and business settings are built and have screens. The catalog (categories, products,
-> variants, prices, images) and inventory (receiving, transfers, approved adjustments, counts, sales holds, movement
-> ledger) exist as backend APIs only; their dashboard and storefront screens are Task 15B. There is no cart, checkout,
-> order, payment, or delivery yet, and the system is not production-ready. See
-> [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
-> [Task 15A report](docs/08-development/TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md).
+> **Status: backend in progress (Task 16A: cart, checkout, orders, and inventory reservations).** Customer accounts,
+> staff sign-in with a second factor, roles and permissions, approvals, the audit log, and business settings are built
+> and have screens. The catalog, inventory, cart, checkout (free delivery or pickup, paid in cash on delivery or at
+> pickup), order placement with stock reservation, and staff order confirmation exist as backend APIs only. The project
+> owner is completing the whole backend first, then deploying it to AWS manually, then building the screens. There is
+> no delivery or pickup workflow, cancellation, return, or online payment yet, and the system is not
+> production-ready. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
+> [Task 16A report](docs/08-development/TASK_16A_BACKEND_IMPLEMENTATION_REPORT.md).
 
 ## Repository Layout
 
@@ -86,6 +86,13 @@ The Next.js development servers forward `/api/v1/store/**` and `/api/v1/public/*
 | http://localhost:8025 | Mailpit inbox, with `scripts/dev.sh db-up --mail` |
 | http://localhost:9090 | S3Mock, with `scripts/dev.sh db-up --storage` |
 
+Known issue: with the local profile the backend does not start unless `APP_MEDIA_ROOT` is an absolute path (the
+relative default `../var/media` cannot be bound). Start it with `APP_MEDIA_ROOT=$PWD/var/media scripts/dev.sh backend`
+until this is fixed ([PROJECT_STATUS.md](docs/PROJECT_STATUS.md) Section 17.5).
+
+Before checkout offers anything, create a service area (`POST /api/v1/admin/service-areas`) and the pickup location
+(`POST /api/v1/admin/pickup-locations`) as a staff member with `SETTINGS_MANAGE`; no area or location is seeded.
+
 Other commands: `scripts/dev.sh db-psql` (psql as the schema owner), `db-stop` (keeps data), `db-reset` (deletes the
 local volume after typed confirmation).
 
@@ -157,11 +164,12 @@ is a draft awaiting native-speaker review: see `frontend/apps/storefront/message
 Start with [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
 [Milestone 1 acceptance report](docs/08-development/MILESTONE_01_ACCEPTANCE_REPORT.md), the
 [Task 15A report](docs/08-development/TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md) (catalog and inventory API, frontend
-handoff), then [ARCHITECTURE.md](docs/04-system-architecture/ARCHITECTURE.md),
+handoff), the [Task 16A report](docs/08-development/TASK_16A_BACKEND_IMPLEMENTATION_REPORT.md) (cart, checkout, orders,
+reservations), then [ARCHITECTURE.md](docs/04-system-architecture/ARCHITECTURE.md),
 [MODULE_DESIGN.md](docs/04-system-architecture/MODULE_DESIGN.md),
 [DEVELOPMENT_PLAN.md](docs/08-development/DEVELOPMENT_PLAN.md), and
 [UI_DESIGN_SYSTEM.md](docs/03-product-design/UI_DESIGN_SYSTEM.md). Security controls as implemented:
-[SECURITY_ARCHITECTURE.md](docs/04-system-architecture/SECURITY_ARCHITECTURE.md) Sections 15 and 15A; first-owner set-up:
+[SECURITY_ARCHITECTURE.md](docs/04-system-architecture/SECURITY_ARCHITECTURE.md) Sections 15, 15A, and 15B; first-owner set-up:
 [BOOTSTRAP.md](docs/09-deployment/BOOTSTRAP.md).
 
 ## Troubleshooting

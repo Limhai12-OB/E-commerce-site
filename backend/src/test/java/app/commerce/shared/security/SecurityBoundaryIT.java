@@ -79,12 +79,13 @@ class SecurityBoundaryIT extends PostgresIntegrationTest {
         assertThat(token.getAttribute("SameSite")).isEqualTo("Lax");
 
         // With a valid token the request passes CSRF protection and reaches authorization (still refused: no rule).
-        mvc.perform(post("/api/v1/store/orders").cookie(token).header("X-XSRF-TOKEN", token.getValue())
+        // Task 16A made POST /api/v1/store/orders a real endpoint, so a store path that still has no rule is used.
+        mvc.perform(post("/api/v1/store/reviews").cookie(token).header("X-XSRF-TOKEN", token.getValue())
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isUnauthorized());
 
         // A wrong token is refused.
-        mvc.perform(post("/api/v1/store/orders").cookie(token).header("X-XSRF-TOKEN", "wrong")
+        mvc.perform(post("/api/v1/store/reviews").cookie(token).header("X-XSRF-TOKEN", "wrong")
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isForbidden());
     }

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DB-003 |
 | Title | Data Dictionary |
-| Version | 1.2 |
+| Version | 1.3 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -1777,6 +1777,36 @@ Differences from Section 5:
 
 No migration applied before Task 15A was changed.
 
+### 6.3 Cart, Orders, Reservations, and Fulfillment Settings as Implemented (Task 16A)
+
+| Migration | Module | Tables and data |
+|---|---|---|
+| `V202612081100__configuration_create_service_area_and_pickup_location` | configuration | `service_area` (code format check, `name` with `km` and `en`, `definition.provinces` a non-empty array), `pickup_location` (bilingual `name` and `address`; unique index allowing one active, inactive by default). No row is created (UBD-13, UBD-32) |
+| `V202612081110__identity_create_customer_address` | identity | `customer_address` (phone check `^\+855[1-9][0-9]{7,8}$`; one default per customer by partial unique index) |
+| `V202612081115__identity_add_storefront_throttle_scopes` | identity | `request_throttle` scope check gains `ORDER_PLACEMENT_SOURCE` and `CART_CHANGE_SOURCE` |
+| `V202612081120__cart_create_cart_tables` | cart | `cart` (exactly one of `customer_id`, unique, cascade on account deletion, and `guest_token_hmac`, unique), `cart_item` (unique `(cart_id, sku_id)`, quantity 1 to 999) |
+| `V202612081130__ordering_create_order_tables` | ordering | `customer_order`, `order_line`, `order_address`, `order_payment`, `order_lifecycle_event` (append-only trigger) |
+| `V202612081140__inventory_create_inventory_reservation` | inventory | `inventory_reservation` (guard trigger: no deletion, no change after a final state, only `state`, `ended_at`, `end_reason` change) |
+| `afterMigrate__grants.sql` (repeatable callback, changed) | shared | Revokes `UPDATE`, `DELETE`, `TRUNCATE` on `order_line`, `order_address`, `order_lifecycle_event`; `DELETE`, `TRUNCATE` on `customer_order`, `order_payment`, `inventory_reservation` |
+
+Differences from Section 5:
+
+| # | Table | Difference | Reason |
+|---|---|---|---|
+| 1 | `customer_order` | `contact_email` not created | Owner decision of 2026-12-08: checkout contact is a name and a phone number |
+| 2 | `customer_order` | Added `cart_id` (no foreign key) and `confirmed_by` (FK to `staff_account`) | Support tracing of the source cart; FR-ORD-005 confirmation is attributable |
+| 3 | `customer_order` | Checks: `currency = 'USD'`; `total = subtotal + coalesce(delivery_charge, 0)`; delivery orders have a charge and no pickup location, pickup orders the reverse; confirmation, completion, and closing facts consistent with the state | UBD-10, UBD-22, FR-CHK-020; NFR-INT-011. Delivery orders record 0.00 (UBD-14, free delivery) |
+| 4 | `order_line` | Added `product_id`; unique `(order_id, sku_id)`; `line_total = unit_price × quantity` | Product links for the order view without the catalog; one line per SKU as in the cart |
+| 5 | `order_payment` | `method_code` accepts `CASH_ON_DELIVERY` and `PAY_AT_PICKUP` only; `state` the SM-03 subset `AWAITING_PAYMENT`, `PAID`, `NOT_REQUIRED` | FR-PAY-001; online payment deferred (ADR-013) |
+| 6 | `order_lifecycle_event` | `actor_id` required for `CUSTOMER` and `STAFF` actors; append-only by trigger | NFR-INT-016 |
+| 7 | `inventory_reservation` | Added `order_id` (no foreign key; the order belongs to another module) | An order's reservations are found together for release and display |
+| 8 | `customer_address` | Added `version` | Edits use `If-Match` (ADR-008) |
+| 9 | `cart` | `customer_id` cascades on account deletion | A cart has no value after the account is gone; orders keep their own snapshots |
+
+The header comments of the cart and ordering migrations cite this document's Sections 5.8 and 5.9; the tables are in Sections 5.9 and 5.10. The comments were not corrected because the migrations had already been applied to a development database and a change would alter their checksums.
+
+No migration applied before Task 16A was changed.
+
 ## 7. Revision History
 
 | Version | Date | Description |
@@ -1784,3 +1814,4 @@ No migration applied before Task 15A was changed.
 | 1.0 | 2026-12-06 | Initial data dictionary for Task 12. Not approved. |
 | 1.1 | 2026-12-07 | Task 14: Section 6.1, Milestone 1 migrations as implemented and differences from the plan. Not approved. |
 | 1.2 | 2026-12-08 | Task 15A: Section 6.2, Milestone 2 catalog and inventory migrations as implemented and differences from Section 5. Not approved. |
+| 1.3 | 2026-12-08 | Task 16A: Section 6.3, cart, order, reservation, service area, pickup location, and saved address migrations as implemented and differences from Section 5. Not approved. |

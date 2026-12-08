@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | SA-003 |
 | Title | Security Architecture |
-| Version | 1.2 |
+| Version | 1.3 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -425,6 +425,58 @@ Every service method carries its permission (`@PreAuthorize`), as in Milestone 1
 
 Public endpoints show only published products, active and visible categories, and active priced SKUs; they never contain SKU codes, quantities, versions, staff identifiers, or storage keys. Public responses are cacheable only privately (`Cache-Control: private`), because an anonymous response can carry the CSRF cookie. Search input is bound as parameters; `LIKE` patterns are escaped.
 
+## 15B. Cart, Checkout, and Order Implementation Notes (Task 16A)
+
+### 15B.1 Store Routes
+
+The store security chain now admits visitors to `/api/v1/store/cart`, `/api/v1/store/cart/**`, `/api/v1/store/checkout/**`, and `POST /api/v1/store/orders`. Reading orders (`GET /api/v1/store/orders`, `/api/v1/store/orders/**`) needs the customer authority. Every other store path is still denied. CSRF and Origin checks apply to all unsafe requests as in Milestone 1.
+
+### 15B.2 Guest Cart Token
+
+| Aspect | Implemented |
+|---|---|
+| Token | 32 random bytes (`SecureTokens.urlToken`), issued only when a guest first adds an item |
+| Cookie | `__Host-sf_cart` (with `app.security.cookie-secure`; `sf_cart` on plain HTTP locally); `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age` 30 days, refreshed on each change |
+| Storage | Only `HMAC-SHA-256(lookup key, "cart", token)` is stored (`cart.guest_token_hmac`); a database copy cannot be used as a cookie |
+| Unknown or forged token | Treated as no cart; a new random token is issued on the next addition (no fixation) |
+| Sign-in | The guest cart is merged into the account cart and the cookie is cleared |
+
+### 15B.3 Object-Level Access
+
+- The cart is always found from the session or cookie. `cartId` in a placement must equal the caller's own cart, otherwise 404.
+- Cart lines, saved addresses, and orders of other owners answer 404, the same as missing ones.
+- A saved address can be used at checkout only by its owner.
+- Staff order endpoints check `ORDER_VIEW` or `ORDER_MANAGE` on the service method. Configuration checks `SETTINGS_MANAGE`; the reservation list checks `INVENTORY_VIEW`.
+
+### 15B.4 Price and Total Integrity
+
+- Prices, delivery charge, and totals come only from the catalog and configuration.
+- The client's `expectedTotal` is compared exactly and never used. A mismatch answers 422 `PRICE_CHANGED` with the recalculated quote (FR-CHK-015).
+- Unknown request fields are refused (400), so a client cannot send a price, discount, or fee.
+- The database checks that line totals and order totals add up and that the currency is USD.
+
+### 15B.5 Abuse Limits
+
+Counted in PostgreSQL (`request_throttle`), shared by all instances:
+
+- Order placement: 20 per 10 minutes per source.
+- Cart changes: 300 per 10 minutes per source.
+
+These are proposed technical values, not owner decisions. Excess requests answer 429 with `Retry-After`.
+
+### 15B.6 Personal Data
+
+- Contact name and phone, and the delivery address, are stored on the order as snapshots. They are shown only to the owning customer and to staff with `ORDER_VIEW`.
+- Audit records of placement and confirmation carry the reference, states, method, line count, and total, never contact details.
+- Message payloads carry the reference and amounts only.
+- Order and cart responses are `Cache-Control: no-store`.
+
+### 15B.7 Integrity and Retry
+
+- The runtime role cannot update or delete order lines, address snapshots, or history, and cannot delete orders, payment records, or reservations.
+- A trigger keeps reservations from leaving a final state and from being deleted.
+- Lock timeouts, deadlocks, and serialization failures answer 503 `TRY_AGAIN` with no partial effect.
+
 ## 16. Revision History
 
 | Version | Date | Description |
@@ -432,3 +484,4 @@ Public endpoints show only published products, active and visible categories, an
 | 1.0 | 2026-12-06 | Initial security architecture for Task 12. Not approved. |
 | 1.1 | 2026-12-07 | Task 14: Section 15, Milestone 1 implementation notes (values, limitations, production configuration); Task 14.1: throttle security events, early refusal of unsafe production start-up. Not approved. |
 | 1.2 | 2026-12-08 | Task 15A: Section 15A, product image controls as implemented, catalog and inventory authorization, data integrity, public catalog exposure. Not approved. |
+| 1.3 | 2026-12-08 | Task 16A: Section 15B, store routes, guest cart token, object-level access, price integrity, abuse limits, personal data in orders. Not approved. |

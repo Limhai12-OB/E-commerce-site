@@ -44,7 +44,11 @@ class Throttle {
         REGISTRATION_SOURCE(Kind.WINDOW, 10, Duration.ofHours(1)),
         RECOVERY_SOURCE(Kind.WINDOW, 10, Duration.ofHours(1)),
         RECOVERY_ACCOUNT(Kind.WINDOW, 3, Duration.ofHours(1)),
-        CREDENTIAL_SETUP_SOURCE(Kind.WINDOW, 20, Duration.ofMinutes(10));
+        CREDENTIAL_SETUP_SOURCE(Kind.WINDOW, 20, Duration.ofMinutes(10)),
+        /** Order placements per network address (Task 16A engineering value, SECURITY_ARCHITECTURE.md 15B). */
+        ORDER_PLACEMENT_SOURCE(Kind.WINDOW, 20, Duration.ofMinutes(10)),
+        /** Cart changes per network address (Task 16A engineering value). */
+        CART_CHANGE_SOURCE(Kind.WINDOW, 300, Duration.ofMinutes(10));
 
         final Kind kind;
         final int limit;

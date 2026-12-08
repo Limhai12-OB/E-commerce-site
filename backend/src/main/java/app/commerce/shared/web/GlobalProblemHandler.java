@@ -67,6 +67,21 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, problem, new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 
+    /**
+     * A lock wait that timed out, a deadlock, or a serialization failure: the transaction was rolled back and the
+     * request may be repeated (with the same idempotency key where one is used). API 5.4: 503 TRY_AGAIN.
+     */
+    @ExceptionHandler(org.springframework.dao.PessimisticLockingFailureException.class)
+    ResponseEntity<Object> handleLockFailure(Exception ex, WebRequest request) {
+        log.warn("Transient lock failure: {}", ex.getClass().getSimpleName());
+        ProblemDetail problem = problems.create(HttpStatus.SERVICE_UNAVAILABLE, ProblemCodes.TRY_AGAIN,
+                "The service is busy. Try again in a moment.");
+        problem.setProperty(ProblemException.RETRY_AFTER, 1);
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, "1");
+        return handleExceptionInternal(ex, problem, headers, HttpStatus.SERVICE_UNAVAILABLE, request);
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<Object> handleUnexpected(Exception ex, WebRequest request) throws Exception {
         if (ex instanceof AccessDeniedException || ex instanceof AuthenticationException) {

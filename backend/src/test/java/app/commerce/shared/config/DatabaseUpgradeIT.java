@@ -20,6 +20,7 @@ class DatabaseUpgradeIT {
 
     static final String TASK_13_LAST_VERSION = "202612070910";
     static final String MILESTONE_1_LAST_VERSION = "202612071070";
+    static final String TASK_15A_LAST_VERSION = "202612081030";
 
     @Test
     void aTask13DatabaseUpgradesInPlace() throws Exception {
@@ -45,7 +46,7 @@ class DatabaseUpgradeIT {
                 assertThat(history.getBoolean(2)).isTrue();
                 versions.add(history.getString(1));
             }
-            assertThat(versions).hasSize(14).startsWith("202612070900", TASK_13_LAST_VERSION);
+            assertThat(versions).hasSize(20).startsWith("202612070900", TASK_13_LAST_VERSION);
             ResultSet settings = s.executeQuery("select count(*) from commerce.business_setting where value is not null");
             settings.next();
             assertThat(settings.getInt(1)).isZero();
@@ -91,6 +92,45 @@ class DatabaseUpgradeIT {
             ResultSet products = s.executeQuery("select count(*) from commerce.product");
             products.next();
             assertThat(products.getInt(1)).as("no catalog data is created by a migration").isZero();
+        }
+        FreshDatabase.migrate(database, "latest");
+    }
+
+    /**
+     * A Task 15A database (catalog and inventory with stock) gains carts, orders, and reservations without losing
+     * stock; every existing balance starts with no active reservation, so the reservation ledger check holds.
+     */
+    @Test
+    void aTask15ADatabaseUpgradesInPlace() throws Exception {
+        String database = FreshDatabase.create();
+        FreshDatabase.migrate(database, TASK_15A_LAST_VERSION);
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            s.execute("""
+                    insert into commerce.customer_account (email, password_hash, full_name, status)
+                    values ('upgrade@example.test', 'x', 'Upgrade Customer', 'ACTIVE')""");
+        }
+
+        FreshDatabase.migrate(database, "latest");
+
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            ResultSet customers = s.executeQuery("select count(*) from commerce.customer_account");
+            customers.next();
+            assertThat(customers.getInt(1)).isEqualTo(1);
+            for (String table : List.of("cart", "cart_item", "customer_address", "customer_order", "order_line",
+                    "order_payment", "inventory_reservation", "service_area", "pickup_location")) {
+                ResultSet rows = s.executeQuery("select count(*) from commerce." + table);
+                rows.next();
+                assertThat(rows.getInt(1)).as(table + " starts empty").isZero();
+            }
+            ResultSet scopes = s.executeQuery("""
+                    select pg_get_constraintdef(oid) from pg_constraint where conname = 'request_throttle_scope_check'""");
+            scopes.next();
+            assertThat(scopes.getString(1)).contains("ORDER_PLACEMENT_SOURCE", "CART_CHANGE_SOURCE",
+                    "SIGN_IN_SOURCE");
+            ResultSet history = s.executeQuery(
+                "select count(*) from commerce.flyway_schema_history where version is not null and success");
+            history.next();
+            assertThat(history.getInt(1)).isEqualTo(20);
         }
         FreshDatabase.migrate(database, "latest");
     }

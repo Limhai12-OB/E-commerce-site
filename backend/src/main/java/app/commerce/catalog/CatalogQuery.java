@@ -12,4 +12,7 @@ public interface CatalogQuery {
 
     /** The SKUs that exist among {@code skuIds}, by identifier, in one query. */
     Map<UUID, SkuSummary> skus(Collection<UUID> skuIds);
+
+    /** Display facts of the SKUs among {@code skuIds} that exist, in a fixed number of queries. */
+    Map<UUID, SkuDisplay> display(Collection<UUID> skuIds);
 }

@@ -10,27 +10,6 @@ final class Phones {
     }
 
     static String normalize(String field, String input) {
-        if (input == null || input.isBlank()) {
-            return null;
-        }
-        String digits = input.strip().replaceAll("[\\s.\\-()]", "");
-        String national;
-        if (digits.startsWith("+855")) {
-            national = digits.substring(4);
-        } else if (digits.startsWith("00855")) {
-            national = digits.substring(5);
-        } else if (digits.startsWith("0")) {
-            national = digits.substring(1);
-        } else {
-            throw CustomerAccountService.field(field, "PHONE_INVALID");
-        }
-        if (national.startsWith("0")) {
-            national = national.substring(1);
-        }
-        String result = "+855" + national;
-        if (!result.matches("\\+855[1-9][0-9]{7,8}")) {
-            throw CustomerAccountService.field(field, "PHONE_INVALID");
-        }
-        return result;
+        return app.commerce.shared.text.CambodianPhones.normalize(field, input);
     }
 }

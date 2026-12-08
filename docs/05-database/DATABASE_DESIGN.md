@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DB-001 |
 | Title | Database Design |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -224,7 +224,29 @@ An adjustment execution locks the balance row; placements on the same SKU wait f
 - Allocation transfers, receipt creation, adjustment requests, and count creation use the idempotency record (Section 10) with the actor in the scope.
 - The ledger check (EP-INV-04, and daily at 02:30 Cambodia time) compares every balance with the sum of its movements; a difference is written to the audit log.
 - Concurrency is verified with five simultaneous transfers against ten units: exactly three succeed and the balance ends at one (`InventoryIT`).
-- Reservations (Section 9.5) are Milestone 4; until then `reserved` changes only through tests.
+- Reservations (Section 9.5) were added in Task 16A (Section 9.11).
+
+### 9.11 As Implemented in Task 16A (Reservations and Order Placement)
+
+- `ReservationService` (inventory module) is the only code that creates or ends reservations, and it always runs inside the caller's transaction (`MANDATORY`).
+- **Reserving:** the balances of all lines are locked first, in ascending SKU order (Section 9.3). Then every line is checked: offered, no open sales hold, and enough of `sellable − reserved`. If any line falls short, nothing is written and 409 `INSUFFICIENT_STOCK` lists every short line. Otherwise one reservation per line is inserted and one `RESERVE` movement is applied per line (FR-INV-015, RULE-RSV-004).
+- **Ending:** consumption applies a `DEDUCT` movement (`sellable − q`, `reserved − q`); release applies `RELEASE` (`reserved − q`). A reservation ends once; the movement source key `(type, INVENTORY_RESERVATION, reservation id, sku)` and the reservation guard trigger both prevent a second effect.
+- **Placement** is one transaction (Section 9.4) with `lock_timeout = 5s`, in this order:
+  1. The idempotency record.
+  2. The cart row lock.
+  3. Repricing from the catalog.
+  4. The order rows.
+  5. The reservations (balance locks).
+  6. Audit and the outbox message.
+  7. Removal of the ordered cart lines.
+
+  Lock waits are therefore bounded, and a timeout or deadlock answers 503 `TRY_AGAIN` after a full rollback.
+- **Ledger check:** EP-INV-04 also compares each balance's `reserved` with the sum of its active reservations.
+- **Verified concurrency (`CheckoutIT`):**
+  - Eight placements for the last unit: exactly one order.
+  - Six orders of two SKUs in crossing order against three units each: exactly three orders, no deadlock.
+  - Six identical submissions with one idempotency key: one order.
+- **No expiry:** cash orders' reservations do not expire (FR-INV-020). Payment-deadline expiry belongs to online payment, which is deferred.
 
 ## 10. Idempotency
 
@@ -276,3 +298,4 @@ The idempotency record is inserted in the same transaction as the business chang
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial database design for Task 12. Not approved. |
 | 1.1 | 2026-12-08 | Task 15A: Section 9.10, inventory transaction design as implemented. Not approved. |
+| 1.2 | 2026-12-08 | Task 16A: Section 9.11, reservations and order placement as implemented. Not approved. |

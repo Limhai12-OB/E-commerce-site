@@ -47,6 +47,25 @@ final class MessageTemplates {
                                     + " account.\nIf this was you, sign in here: " + payload.get("signInUrl") + "\n"
                                     + "If you forgot your password, use password reset. If it was not you, you need"
                                     + " not do anything.\n");
+            case "ORDER_PLACED" -> {
+                String method = "PICKUP".equals(payload.get("fulfillmentMethod"))
+                        ? (km ? "បង់ប្រាក់ពេលមកយកទំនិញ" : "pay when you collect it")
+                        : (km ? "បង់ប្រាក់ពេលទទួលទំនិញ" : "pay on delivery");
+                yield km
+                        ? new Rendered("យើងបានទទួលការបញ្ជាទិញ " + payload.get("reference"),
+                                "សូមអរគុណ។ យើងបានទទួលការបញ្ជាទិញរបស់អ្នក " + payload.get("reference") + "។\n"
+                                        + "សរុប៖ " + payload.get("total") + " " + payload.get("currency") + " (" + method
+                                        + ")។\nបុគ្គលិករបស់យើងនឹងបញ្ជាក់ការបញ្ជាទិញនេះ។\n")
+                        : new Rendered("We received order " + payload.get("reference"),
+                                "Thank you. We received your order " + payload.get("reference") + ".\n"
+                                        + "Total: " + payload.get("total") + " " + payload.get("currency") + " (" + method
+                                        + ").\nOur staff will confirm the order.\n");
+            }
+            case "ORDER_CONFIRMED" -> km
+                    ? new Rendered("ការបញ្ជាទិញ " + payload.get("reference") + " ត្រូវបានបញ្ជាក់",
+                            "ការបញ្ជាទិញរបស់អ្នក " + payload.get("reference") + " ត្រូវបានបញ្ជាក់ ហើយកំពុងរៀបចំ។\n")
+                    : new Rendered("Order " + payload.get("reference") + " is confirmed",
+                            "Your order " + payload.get("reference") + " is confirmed and being prepared.\n");
             default -> throw new IllegalArgumentException("No template for " + eventType);
         };
     }

@@ -25,10 +25,51 @@ class CatalogQueryService implements CatalogQuery {
             left join product_translation en on en.product_id = p.id and en.locale = 'en'
             where s.id = any(:ids)""";
 
-    private final JdbcClient jdbc;
+    private static final tools.jackson.core.type.TypeReference<Map<String, String>> LABEL =
+            new tools.jackson.core.type.TypeReference<>() {
+            };
 
-    CatalogQueryService(JdbcClient jdbc) {
+    private final JdbcClient jdbc;
+    private final tools.jackson.databind.json.JsonMapper json;
+
+    CatalogQueryService(JdbcClient jdbc, tools.jackson.databind.json.JsonMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, app.commerce.catalog.SkuDisplay> display(Collection<UUID> skuIds) {
+        Map<UUID, app.commerce.catalog.SkuDisplay> result = new HashMap<>();
+        if (skuIds.isEmpty()) {
+            return result;
+        }
+        UUID[] ids = skuIds.toArray(UUID[]::new);
+        Map<UUID, java.util.List<app.commerce.catalog.SkuDisplay.OptionLabel>> options = new HashMap<>();
+        jdbc.sql("""
+                select sov.sku_id, o.name as option_name, v.value as option_value
+                from sku_option_value sov
+                join product_option_value v on v.id = sov.option_value_id
+                join product_option o on o.id = v.option_id
+                where sov.sku_id = any(:ids) order by sov.sku_id, o.position, o.id""").param("ids", ids)
+            .query((rs, n) -> options.computeIfAbsent(rs.getObject("sku_id", UUID.class), k -> new java.util.ArrayList<>())
+                .add(new app.commerce.catalog.SkuDisplay.OptionLabel(json.readValue(rs.getString("option_name"), LABEL),
+                        json.readValue(rs.getString("option_value"), LABEL))))
+            .list();
+        jdbc.sql("""
+                select s.id, p.slug,
+                       (select m.id from product_media m where m.product_id = p.id
+                        order by (m.sku_id = s.id) desc nulls last, (m.sku_id is null) desc, m.position, m.id
+                        limit 1) as image_id
+                from sku s join product p on p.id = s.product_id where s.id = any(:ids)""").param("ids", ids)
+            .query((rs, n) -> {
+                UUID id = rs.getObject("id", UUID.class);
+                return result.put(id, new app.commerce.catalog.SkuDisplay(id, rs.getString("slug"),
+                        java.util.List.copyOf(options.getOrDefault(id, java.util.List.of())),
+                        rs.getObject("image_id", UUID.class)));
+            })
+            .list();
+        return result;
     }
 
     @Override

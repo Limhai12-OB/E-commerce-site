@@ -94,6 +94,11 @@ class SecurityConfiguration {
                     STORE + "/auth/recovery-requests", STORE + "/auth/recovery-completions").permitAll()
                 .requestMatchers(HttpMethod.DELETE, STORE + "/auth/sessions/current").hasAuthority(customer)
                 .requestMatchers(STORE + "/account", STORE + "/account/**").hasAuthority(customer)
+                // Task 16A: carts and checkout serve guests and customers (FR-CHK-006); the cart is found from the
+                // session or the guest cookie, never from a client-supplied identifier.
+                .requestMatchers(STORE + "/cart", STORE + "/cart/**", STORE + "/checkout/**").permitAll()
+                .requestMatchers(HttpMethod.POST, STORE + "/orders").permitAll()
+                .requestMatchers(HttpMethod.GET, STORE + "/orders", STORE + "/orders/**").hasAuthority(customer)
                 .anyRequest().denyAll())
             .addFilterAfter(new SessionPrincipalFilter(Realm.CUSTOMER, refresher, clock),
                 SecurityContextHolderFilter.class);

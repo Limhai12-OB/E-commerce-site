@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | WF-001 |
 | Title | Core Technical Workflows and State Models |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -640,8 +640,34 @@ sequenceDiagram
 | FR-INV-012 | UC-INV-005 | SCR-A-011 | `POST /admin/stock-counts` | `StockCountService.record` | WF-15 | AC-INV-009 |
 | FR-MIG-006 | UC-MIG-001 | SCR-A-029 | `POST /admin/import-batches/{id}/submission` | `ImportService.submit` | WF-18 | AC-MIG-002 |
 
+## 6A. Order and Reservation Workflows as Implemented (Task 16A)
+
+Task 16A implements WF-07 (order placement), WF-08 (concurrent reservation), WF-09 (duplicate submission), the SM-04 reservation model, and the SM-02 transition PLACED to CONFIRMED. Details are in [TASK_16A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_16A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 8 to 11.
+
+Owner decisions of 2026-12-08 applied to these workflows:
+
+| Item | Decision | Effect on the workflows |
+|---|---|---|
+| UBD-14 | Free delivery | The WF-07 policy gate "delivery charge unset" no longer applies: delivery orders record USD 0.00 |
+| UBD-56 | Staff confirm | Cash-on-delivery and pay-at-pickup orders stay PLACED until a staff member with `ORDER_MANAGE` confirms them (EP-ORD-07). There is no automatic confirmation |
+| UBD-58 | 30 days, merge at sign-in | Carts unchanged for 30 days are deleted; a guest cart is merged into the account cart at sign-in |
+| Contact | Name and phone | No email is collected at checkout |
+
+Differences from Sections 3 and 4:
+
+| # | Workflow | As designed | As implemented | Reason |
+|---|---|---|---|---|
+| 1 | WF-07, WF-08 | Conditional `UPDATE … WHERE sellable − reserved >= q` per line | All balances of the order are locked with `SELECT … FOR UPDATE` in ascending SKU order, every line is checked, then the reservations are written | Same guarantee. Every short line can be reported in one response, and nothing is written unless all lines fit |
+| 2 | WF-07 | Notification after commit | The outbox message is written in the placement transaction by a synchronous listener; the worker delivers it after commit | The message exists exactly when the order does (ADR-007) |
+| 3 | WF-07 | Notification to every customer | Only registered customers are emailed. Guests gave a phone number only, and the messaging channel is undecided (UBD-25) | Owner decision on contact details; UBD-25 |
+| 4 | WF-08 | Deadlocks retried by the server | A lock timeout, deadlock, or serialization failure rolls back and answers 503 `TRY_AGAIN`. The client resubmits with the same idempotency key | The idempotency record rolls back with the order, so a client retry is safe and stays visible |
+| 5 | Section 6 | `OrderPlacementService.place` | `CheckoutService.place` (ordering module) | Naming only |
+| 6 | SM-02 | All transitions | Only placement and PLACED to CONFIRMED have workflows. The others are checked by the state machine (`OrderStates`) for the fulfillment and after-sales modules | Delivery, pickup, cancellation, and return workflows are outside Task 16A |
+| 7 | SM-04 | Reservation created, consumed, or released | All three exist as services. Only creation is reachable from an endpoint until fulfillment and cancellation are built | As row 6 |
+
 ## 7. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial workflows for Task 12. Not approved. |
+| 1.1 | 2026-12-08 | Task 16A: Section 6A, order placement, reservation, and confirmation as implemented, with owner decisions UBD-14, UBD-56, UBD-58. Not approved. |

@@ -35,15 +35,18 @@ class InventoryController {
     private final AllocationTransferService transfers;
     private final StockAdjustmentService adjustments;
     private final StockControlService control;
+    private final ReservationService reservations;
 
     InventoryController(InventoryQueryService queries, InventoryLocations locations, GoodsReceiptService receipts,
-            AllocationTransferService transfers, StockAdjustmentService adjustments, StockControlService control) {
+            AllocationTransferService transfers, StockAdjustmentService adjustments, StockControlService control,
+            ReservationService reservations) {
         this.queries = queries;
         this.locations = locations;
         this.receipts = receipts;
         this.transfers = transfers;
         this.adjustments = adjustments;
         this.control = control;
+        this.reservations = reservations;
     }
 
     record LocationInput(String code, String name) {
@@ -76,6 +79,13 @@ class InventoryController {
     InventoryQueryService.MovementPage movements(@PathVariable UUID skuId,
             @RequestParam(required = false) String cursor, @RequestParam(required = false) Integer size) {
         return queries.movements(skuId, cursor, PageRequests.size(size));
+    }
+
+    @GetMapping(ADMIN + "/inventory/{skuId}/reservations")
+    app.commerce.shared.web.PageResponse<app.commerce.inventory.InventoryReservations.Reservation> reservations(
+            @PathVariable UUID skuId, @RequestParam(required = false) String state,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return reservations.forSku(skuId, state, page, size);
     }
 
     @GetMapping("/api/v1/public/availability")

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | API-001 |
 | Title | REST API Specification |
-| Version | 1.2 |
+| Version | 1.3 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -653,6 +653,54 @@ EP-MIG-01 to EP-MIG-06 (initial data import and setup, FR-MIG; the `setup` modul
 - Allocation transfers move stock between the store (outside the platform, SEL-04) and the online allocation at the one active location (FR-INV-001, FR-INV-007). The Task 15A brief mentioned transfers between locations; that conflicts with the approved one-location design and was not implemented (reported in PROJECT_STATUS.md Section 16).
 - Transfers read the `ALLOCATION_TRANSFER` approval policy: an undecided policy answers 422 `POLICY_NOT_CONFIGURED`, a policy requiring approval answers 409 `OPERATION_NOT_AVAILABLE`.
 
+## 7C. Cart, Checkout, Orders, and Reservations Backend Status (Task 16A)
+
+Task 16A implements 26 endpoints: 21 from the catalogue (Section 7C.1) and 5 added (Section 7C.2). No frontend uses them yet. The catalogue in Section 6 is unchanged. Request and response shapes, error handling, and client rules are in [TASK_16A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_16A_BACKEND_IMPLEMENTATION_REPORT.md) Section 16.
+
+Owner decisions of 2026-12-08 that shape these endpoints:
+
+- Free delivery (UBD-14): the delivery charge is USD 0.00, basis `FREE_DELIVERY`.
+- Staff confirm cash orders (UBD-56).
+- Carts are kept 30 days and merged at sign-in (UBD-58).
+- Checkout contact is a name and a phone number.
+
+### 7C.1 Implemented from the Catalogue
+
+| Area | Endpoints | Notes |
+|---|---|---|
+| Cart | EP-CRT-01 to EP-CRT-04 | The cart is found from the customer session or the guest cookie `__Host-sf_cart` (`sf_cart` without HTTPS locally), never from a client identifier. Quantity 1 to 999 (`OUT_OF_RANGE`); PATCH with 0 removes the line. Unknown or unoffered SKU: 404 `SKU_NOT_PURCHASABLE`; more than available: 409 `QUANTITY_UNAVAILABLE` with `availableQuantity`. Every response is the whole rechecked cart, `no-store`. Changes are limited to 300 per 10 minutes per source |
+| Checkout | EP-CHK-01, EP-CHK-02 | Options list `DELIVERY` (available when a service area is active; `CASH_ON_DELIVERY`) and `PICKUP` (available when the pickup location is active; `PAY_AT_PICKUP`); otherwise `unavailableReason: NOT_CONFIGURED`. `estimate` is null (UBD-63); `termsRequired` is false (UBD-29). A quote writes nothing and returns `lines`, `excludedLines`, totals, `issues`, and `placeable` |
+| Placement | EP-CHK-03 | Requires `Idempotency-Key` (428 without it). Body: `cartId`, `expectedTotal {amount, currency}`, `contact {name, phone}`, `fulfillment {method, address \| savedAddressId, pickupLocationId}`, `paymentMethod`, `termsAccepted`, `locale`. Errors: 404 `CART_NOT_FOUND`; 422 `PRICE_CHANGED` with `quote`; 409 `INSUFFICIENT_STOCK` with `lines [{skuId, requestedQuantity, availableQuantity, reason}]`; 422 `AREA_NOT_SERVED`; 422 `POLICY_NOT_CONFIGURED`; 422 `PAYMENT_METHOD_NOT_ALLOWED`; 422 `IDEMPOTENCY_KEY_REUSED`; 503 `TRY_AGAIN` with `Retry-After`; 429. 201 with the customer order view; `Location` for customers only; `Idempotent-Replayed: true` on a replay. Limited to 20 per 10 minutes per source |
+| Customer orders | EP-ORD-01, EP-ORD-02 | Own orders only; another customer's reference answers 404 `ORDER_NOT_FOUND`. References are accepted as `XXXX-XXXX-XX` or without hyphens, in any case. The order, payment, and fulfillment states are separate fields; fulfillment state is null until the fulfillment module exists. No pickup code yet |
+| Staff orders | EP-ORD-05 to EP-ORD-07 | Search filters `reference`, `state`, `customerId`, `fulfillmentMethod`, `phone`, `placedFrom`, `placedTo` (ISO-8601 instants), `sort` (`placedAt,desc`, `placedAt,asc`, `total,desc`), page size 100 at most. Detail carries `ETag`, lines with SKU codes, reservations, and history with actors. Confirmation needs `If-Match`; any state other than `PLACED` answers 409 `INVALID_STATE` |
+| Service areas | EP-CFG-03 to EP-CFG-05 | Code `^[A-Z0-9]+(_[A-Z0-9]+)*$` (at most 40, cannot change); `name {km, en}`; `definition {provinces [1..30], districts [0..200]}`, matched without case or surrounding spaces; no districts means the whole province. No area is seeded (UBD-13) |
+| Pickup location | EP-CFG-06, EP-CFG-07 | `name`, `address` (`km`, `en` required), optional `collectionHours`; at most one active (409 `CONFLICT`). None is seeded (UBD-32) |
+| Saved addresses | EP-ACC-04 to EP-ACC-07 | Caller's own only (404 otherwise); PUT needs `If-Match`; at most 20; the first is the default; phone normalized to +855 |
+
+### 7C.2 Added in Task 16A
+
+| Method | Path | Purpose | Access |
+|---|---|---|---|
+| DELETE | `/api/v1/store/cart` | Clear the cart (204) | Cart owner |
+| GET | `/api/v1/store/orders/{reference}/history` | Own order's ORDER, PAYMENT, and FULFILLMENT history, without staff identities | Customer, owner |
+| GET | `/api/v1/admin/orders/{reference}/history` | Full history with actor types and identifiers | `ORDER_VIEW` |
+| GET | `/api/v1/admin/pickup-locations` | Pickup locations, active or not | `SETTINGS_MANAGE` |
+| GET | `/api/v1/admin/inventory/{skuId}/reservations` | Reservations of a SKU: `state`, `page`, `size`; completes EP-INV-02 | `INVENTORY_VIEW` |
+
+### 7C.3 Not Implemented in Task 16A
+
+- EP-ORD-03 and EP-ORD-04 (cancellation and return requests).
+- EP-ORD-08 to EP-ORD-10 (order exceptions).
+- EP-ORD-11 (offline payment recording, UBD-19).
+- EP-GST-01 to EP-GST-06 (guest order access; needs the verification channel, UBD-25).
+- Fulfillment, pickup, and payment endpoints.
+- EP-CFG-08 (public storefront settings).
+
+### 7C.4 Differences from Section 7
+
+- Lock timeouts, deadlocks, and serialization failures on any endpoint now answer 503 `TRY_AGAIN` with `Retry-After: 1` instead of 500.
+- EP-CHK-03 answers 404 `CART_NOT_FOUND` both for an empty cart and for a `cartId` that is not the caller's, so cart identifiers cannot be probed.
+
 ## 8. Revision History
 
 | Version | Date | Description |
@@ -660,3 +708,4 @@ EP-MIG-01 to EP-MIG-06 (initial data import and setup, FR-MIG; the `setup` modul
 | 1.0 | 2026-12-06 | Initial API specification for Task 12. Not approved. |
 | 1.1 | 2026-12-07 | Task 14: Section 7A, Milestone 1 implementation status, additions, and differences. Not approved. |
 | 1.2 | 2026-12-08 | Task 15A: Section 7B, Milestone 2 backend implementation status, additions, differences, and the multi-location transfer conflict. Not approved. |
+| 1.3 | 2026-12-08 | Task 16A: Section 7C, cart, checkout, order, configuration, address, and reservation endpoints as implemented, with the owner decisions UBD-14, UBD-56, UBD-58. Not approved. |

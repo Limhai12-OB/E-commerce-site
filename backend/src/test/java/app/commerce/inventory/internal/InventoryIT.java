@@ -18,6 +18,7 @@ import app.commerce.CatalogFixture;
 import app.commerce.PostgresIntegrationTest;
 import app.commerce.StaffLogin;
 import app.commerce.TestAccounts;
+import app.commerce.inventory.InventoryReservations;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -29,6 +30,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Inventory (Task 15A): receiving, allocation transfers (UBD-61), adjustments through the approval engine (UBD-45),
@@ -44,6 +46,12 @@ class InventoryIT extends PostgresIntegrationTest {
 
     @Autowired
     TestAccounts accounts;
+
+    @Autowired
+    InventoryReservations reservations;
+
+    @Autowired
+    TransactionTemplate transactions;
 
     StaffLogin.Signed admin;
     StaffLogin.Signed manager;
@@ -323,17 +331,11 @@ class InventoryIT extends PostgresIntegrationTest {
         manager.browser().get("/api/v1/admin/inventory/ledger-check").andExpect(jsonPath("$.consistent").value(true));
     }
 
-    /** Reservations arrive with ordering (Milestone 4); this records one the way the ledger requires. */
+    /** Reserves through the real reservation API, as order placement does (Task 16A). */
     private void reserve(String skuId, int quantity) {
-        UUID sku = UUID.fromString(skuId);
-        UUID location = jdbc.sql("select id from inventory_location where is_active").query(UUID.class).single();
-        jdbc.sql("update inventory_balance set reserved = reserved + :q where sku_id = :s and location_id = :l")
-            .param("q", quantity).param("s", sku).param("l", location).update();
-        jdbc.sql("""
-                insert into inventory_movement (sku_id, location_id, movement_type, reserved_delta, reference_type,
-                    reference_id)
-                values (:s, :l, 'RESERVE', :q, 'TEST_RESERVATION', :r)""")
-            .param("s", sku).param("l", location).param("q", quantity).param("r", UUID.randomUUID()).update();
+        transactions.executeWithoutResult(status -> reservations.reserve(UUID.randomUUID(),
+                List.of(new InventoryReservations.Line(UUID.randomUUID(), UUID.fromString(skuId), quantity)),
+                InventoryReservations.Actor.system()));
     }
 
     // ---- counts and holds --------------------------------------------------------------------------------------

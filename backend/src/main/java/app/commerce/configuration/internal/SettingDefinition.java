@@ -28,7 +28,8 @@ enum SettingDefinition {
             "BA-A04", "FR-PUP-009", "Optional waiting level for uncollected pickups. Its value needs Business Owner"
                     + " approval and has effect only with pickup orders (later milestone); not editable yet."),
     DELIVERY_PRICING("delivery.pricing", "undecided", Visibility.RESTRICTED, false, "UBD-14",
-            "FR-ADM-005", "The delivery pricing model is not decided; the setting cannot be edited until it is.");
+            "FR-ADM-005", "Owner decision of 2026-12-08 (UBD-14): delivery is free (USD 0.00) for now, applied in"
+                    + " code. A charged pricing model needs a new decision before this setting can be edited.");
 
     enum Visibility {
         /** Shown on the storefront without sign-in (EP-CFG-08). */

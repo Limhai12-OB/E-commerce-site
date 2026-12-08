@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-001 |
 | Title | Development Plan, Coding Standards, and Definition of Done |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -23,6 +23,19 @@
 - Financial capabilities stay gated: nothing simulates payment success outside test profiles.
 
 Sequence adjustment compared with the brief: staff cancellation of an order (needed for failed deliveries and uncollected pickup reviews in Milestone 4) is delivered in Milestone 4 together with the reservation release it requires; customer cancellation requests and returns remain in Milestone 5. The order confirmation notification is delivered with Milestone 4 on the notification foundation of Milestone 1.
+
+### 2.1 Development Sequence Decided by the Project Owner (2026-12-08)
+
+The project owner decided to complete the whole backend before more frontend work:
+
+1. Complete all backend modules.
+2. Complete backend verification.
+3. Deploy the backend to AWS manually (the owner is learning manual deployment; no infrastructure as code yet).
+4. Build the admin frontend.
+5. Build the storefront.
+6. Run full-stack verification.
+
+Payment (online methods, ADR-013) and CI/CD remain deferred by the owner. The milestone contents in Section 4 are unchanged; only their order of work changes. Frontend tasks (15B, the screens of Milestones 3 and 4) wait until step 4.
 
 ## 3. Milestone Overview
 
@@ -100,6 +113,7 @@ flowchart LR
 | Acceptance | AC-CAT-006, AC-CAT-007, AC-INV-004, AC-CHK-005, AC-CHK-006, AC-CHK-008 (when decided), AC-LOC-001 to AC-LOC-004, AC-LOC-008, AC-ACC-001 to AC-ACC-006, AC-PRV-004 |
 | Completion | Definition of Done; storefront passes automated accessibility checks on critical pages (manual assessment remains for launch) |
 | Business blockers | UBD-13 (service area), UBD-14 (delivery pricing), UBD-31 (categories), UBD-54 (price display), UBD-58 (cart retention and merge), UBD-37 (name and domain) |
+| Status (2026-12-08) | Backend implemented and verified locally in Task 16A: `cart` module, customer addresses, service areas and pickup location configuration, checkout options and quote. UBD-14 decided (free delivery for now) and UBD-58 decided (30 days, merge at sign-in) on 2026-12-08. Screens not started (owner sequence, Section 2.1) |
 
 ### 4.5 Milestone 4 — Orders and Fulfillment
 
@@ -116,6 +130,7 @@ flowchart LR
 | Acceptance | AC-ORD-001 to AC-ORD-010, AC-INV-001 to AC-INV-003, AC-INV-012, AC-INV-016, AC-CHK-001 to AC-CHK-004, AC-CHK-007, AC-CHK-009, AC-CHK-010 (when decided), AC-DLV-001 to AC-DLV-009, AC-PUP-001 to AC-PUP-008, AC-SEC-009, AC-SEC-014 to AC-SEC-016, AC-NOT-001, AC-LOC-005 |
 | Completion | Definition of Done; all critical integrity tests of Testing Strategy Section 4 green |
 | Business blockers | UBD-11 and UBD-19 (which payment methods are offered and how cash is recorded), UBD-56 (confirmation rule), UBD-25 (guest channel), UBD-32 and UBD-33 (pickup location and hours), UBD-63 (estimates), UBD-19 (rescheduling limit), BA-A04, BA-A06 |
+| Status (2026-12-08) | Task 16A implemented and verified locally: the `ordering` module (placement, snapshots, idempotency, lock order, customer and staff views, staff confirmation), inventory reservations (create, consume, release), and order messages for customers. UBD-56 decided (staff confirm) on 2026-12-08. Not yet done: `fulfillment` (delivery, pickup, pickup codes), staff cancellation, offline payment recording (UBD-19), order exceptions, guest order access (UBD-25), and all screens. See TASK_16A_BACKEND_IMPLEMENTATION_REPORT.md |
 
 ### 4.6 Milestone 5 — Commercial Operations
 
@@ -244,3 +259,4 @@ A change is done only when every applicable item holds:
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial development plan for Task 12. Not approved. |
 | 1.1 | 2026-12-08 | Task 15A: Milestone 2 status and business decisions (Section 4.3). Not approved. |
+| 1.2 | 2026-12-08 | Task 16A: owner development sequence (Section 2.1); Milestone 3 and 4 backend status (Sections 4.4, 4.5). Not approved. |

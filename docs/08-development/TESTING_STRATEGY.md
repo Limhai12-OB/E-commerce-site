@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-002 |
 | Title | Testing Strategy |
-| Version | 1.2 |
+| Version | 1.3 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -151,7 +151,22 @@ Journeys covered: customer registration, sign-in, profile update, password chang
 | `InventoryIT` | PostgreSQL | One location, receipt idempotency and single confirmation, availability without quantities, archived SKUs, transfers, five concurrent transfers (no overselling), adjustments with independent approval, self-approval refused, rejection, `BLOCKED_BY_RESERVATIONS` with the request still approved, archival blocked by reservations, counts, sales holds, append-only ledger, permissions, movement cursor |
 | `FlywayMigrationIT`, `DatabaseUpgradeIT` | PostgreSQL | New migrations and tables, append-only grants, upgrade of a Milestone 1 database in place |
 
-Every inventory test ends with the ledger agreeing with the balances where it checks it; `InventoryIT` calls EP-INV-04 after the concurrency and reservation tests. Reservations are recorded directly in those tests (a balance change with its `RESERVE` movement) because ordering arrives in Milestone 4. Performance with production-like volume is not measured in Task 15A.
+Every inventory test ends with the ledger agreeing with the balances where it checks it; `InventoryIT` calls EP-INV-04 after the concurrency and reservation tests. Since Task 16A these tests reserve stock through the real `InventoryReservations` service (Section 9C). Performance with production-like volume is not measured in Task 15A.
+
+## 9C. Cart, Checkout, Order, and Reservation Tests (Task 16A)
+
+| Test | Level | Covers |
+|---|---|---|
+| `OrderRulesTest` | Unit | SM-02 transitions and final states; reference format and parsing; exact totals without rounding; confirmed total in USD; payment method per fulfillment method; contact name and phone |
+| `CartRulesTest` | Unit | Quantity bounds 1 to 999 (0 to remove); cart owners and idempotency scopes |
+| `CambodianAddressTest` | Unit | Address cleaning, required fields, length limits, +855 phone |
+| `CheckoutIT` (24 tests) | PostgreSQL | Guest cart cookie and availability; validation and other owners' lines; CSRF and origin; forged cookie; merge at sign-in; 30-day purge; options; quote without writes; atomic delivery and pickup placement; input validation; price change and lowered totals; idempotent replay and key reuse; **six concurrent duplicate submissions → one order**; all-or-nothing reservation; **eight buyers for the last unit → one order**; **crossing two-SKU orders → no deadlock, no oversell**; placement rate limit; own orders only (IDOR); saved addresses; staff search, `If-Match`, confirmation, repeated confirmation refused; permissions; reservation consume and release once; append-only snapshots and amount checks |
+| `FulfillmentSettingsIT` | PostgreSQL | Area matching by province and district; deactivation; versions; validation; unknown fields; one active pickup location; `SETTINGS_MANAGE` |
+| `CustomerAddressIT` | PostgreSQL | Create, default, update with versions, delete; validation; other customers' addresses are invisible |
+| `OrderMessagesIT` | PostgreSQL and Mailpit | Placement and confirmation emails for a registered customer; no contact data in the payload |
+| `FlywayMigrationIT`, `DatabaseUpgradeIT` | PostgreSQL | 20 migrations; new tables; append-only order grants; upgrade from Task 15A |
+
+The concurrency tests use real threads against the shared PostgreSQL container and end with EP-INV-04, which also compares `reserved` with the active reservations. Performance at production volume (NFR-PERF) is not measured in Task 16A.
 
 ## 10. Revision History
 
@@ -160,3 +175,4 @@ Every inventory test ends with the ledger agreeing with the balances where it ch
 | 1.0 | 2026-12-06 | Initial testing strategy for Task 12. Not approved. |
 | 1.1 | 2026-12-07 | Task 14: Section 9A, full-stack end-to-end set-up and current gaps. Not approved. |
 | 1.2 | 2026-12-08 | Task 15A: Section 9B, Milestone 2 backend tests. Not approved. |
+| 1.3 | 2026-12-08 | Task 16A: Section 9C, cart, checkout, order, and reservation tests. Not approved. |

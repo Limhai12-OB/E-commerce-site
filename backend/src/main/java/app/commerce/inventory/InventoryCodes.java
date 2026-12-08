@@ -9,6 +9,7 @@ public final class InventoryCodes {
     public static final String BLOCKED_BY_RESERVATIONS = "BLOCKED_BY_RESERVATIONS";
     public static final String SKU_ARCHIVED = "SKU_ARCHIVED";
     public static final String ALREADY_ON_HOLD = "ALREADY_ON_HOLD";
+    public static final String RESERVATION_ENDED = "RESERVATION_ENDED";
 
     private InventoryCodes() {
     }

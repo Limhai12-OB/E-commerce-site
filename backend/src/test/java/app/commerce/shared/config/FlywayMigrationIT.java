@@ -40,7 +40,8 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
             .toList();
         assertThat(applied).containsExactly("202612070900", "202612070910", "202612071000", "202612071010",
             "202612071020", "202612071030", "202612071040", "202612071050", "202612071060", "202612071070",
-            "202612081000", "202612081010", "202612081020", "202612081030");
+            "202612081000", "202612081010", "202612081020", "202612081030", "202612081100", "202612081110",
+            "202612081115", "202612081120", "202612081130", "202612081140");
         assertThat(Arrays.stream(flyway.info().all()).map(MigrationInfo::getState))
             .allMatch(state -> state == MigrationState.SUCCESS);
         assertThat(flyway.info().pending()).isEmpty();
@@ -61,13 +62,15 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
             String.class)).containsExactly(OWNER_ROLE);
         assertThat(jdbc.queryForList("select tablename from pg_tables where schemaname = 'commerce' order by 1",
             String.class)).containsExactly("allocation_transfer", "approval_policy", "approval_request", "audit_record",
-                "business_setting", "category", "category_translation", "customer_account", "flyway_schema_history",
-                "goods_receipt", "goods_receipt_line", "goods_receipt_number", "idempotency_record",
-                "inventory_balance", "inventory_location", "inventory_movement", "notification", "permission",
-                "product", "product_category", "product_media", "product_option", "product_option_value",
-                "product_translation", "request_throttle", "role", "role_permission", "sales_hold", "sku",
-                "sku_option_value", "sku_price_change", "spring_session", "spring_session_attributes",
-                "staff_account", "staff_recovery_code", "staff_role_assignment", "stock_adjustment", "stock_count",
+                "business_setting", "cart", "cart_item", "category", "category_translation", "customer_account",
+                "customer_address", "customer_order", "flyway_schema_history", "goods_receipt", "goods_receipt_line",
+                "goods_receipt_number", "idempotency_record", "inventory_balance", "inventory_location",
+                "inventory_movement", "inventory_reservation", "notification", "order_address", "order_lifecycle_event",
+                "order_line", "order_payment", "permission", "pickup_location", "product", "product_category",
+                "product_media", "product_option", "product_option_value", "product_translation", "request_throttle",
+                "role", "role_permission", "sales_hold", "service_area", "sku", "sku_option_value",
+                "sku_price_change", "spring_session", "spring_session_attributes", "staff_account",
+                "staff_recovery_code", "staff_role_assignment", "stock_adjustment", "stock_count",
                 "verification_challenge");
     }
 
@@ -123,6 +126,24 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
                 Boolean.class)).as(table).isTrue();
             assertThat(jdbc.queryForObject("select has_table_privilege('commerce." + table + "', 'UPDATE')"
                 + " or has_table_privilege('commerce." + table + "', 'DELETE')"
+                + " or has_table_privilege('commerce." + table + "', 'TRUNCATE')", Boolean.class)).as(table).isFalse();
+        }
+    }
+
+    /** Task 16A: order snapshots and history are never rewritten; orders and reservations are never deleted. */
+    @Test
+    void orderSnapshotsAreAppendOnlyAndOrdersAreNeverDeletedByTheRuntimeRole() {
+        for (String table : List.of("order_line", "order_address", "order_lifecycle_event")) {
+            assertThat(jdbc.queryForObject("select has_table_privilege('commerce." + table + "', 'SELECT, INSERT')",
+                Boolean.class)).as(table).isTrue();
+            assertThat(jdbc.queryForObject("select has_table_privilege('commerce." + table + "', 'UPDATE')"
+                + " or has_table_privilege('commerce." + table + "', 'DELETE')"
+                + " or has_table_privilege('commerce." + table + "', 'TRUNCATE')", Boolean.class)).as(table).isFalse();
+        }
+        for (String table : List.of("customer_order", "order_payment", "inventory_reservation")) {
+            assertThat(jdbc.queryForObject("select has_table_privilege('commerce." + table
+                + "', 'SELECT, INSERT, UPDATE')", Boolean.class)).as(table).isTrue();
+            assertThat(jdbc.queryForObject("select has_table_privilege('commerce." + table + "', 'DELETE')"
                 + " or has_table_privilege('commerce." + table + "', 'TRUNCATE')", Boolean.class)).as(table).isFalse();
         }
     }
