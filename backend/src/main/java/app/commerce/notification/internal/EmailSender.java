@@ -1,9 +1,9 @@
 package app.commerce.notification.internal;
 
 /**
- * A delivery channel for email. Only the local development adapter ({@link MailpitEmailSender}, profile
- * {@code dev-notifications}) exists; the production provider is not decided (UBD-25) and no paid service is selected.
- * Without a bean of this type the email channel is unavailable and nothing is sent.
+ * A delivery channel for email: {@link MailpitEmailSender} (profile {@code dev-notifications}, local development) or
+ * {@link SmtpEmailSender} ({@code app.notifications.email.transport=smtp}, production; Amazon SES SMTP approved in
+ * AWS-01). Without a bean of this type the email channel is unavailable and nothing is sent.
  */
 interface EmailSender {
 

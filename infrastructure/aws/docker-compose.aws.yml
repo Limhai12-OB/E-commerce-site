@@ -1,0 +1,100 @@
+# AWS-01 — Deployment Compose for the manual AWS learning deployment on ONE EC2 instance.
+# The database (Amazon RDS), media (Amazon S3) and email (Amazon SES SMTP) are external services: there is no
+# PostgreSQL, Mailpit or S3 emulator here. The local development stack stays in the repository's docker-compose.yml.
+#
+# Layout on the instance (see docs/09-deployment/AWS_MANUAL_DEPLOYMENT_GUIDE.md):
+#   /opt/commerce/docker-compose.aws.yml      this file
+#   /opt/commerce/backend.env                 from backend.env.example, chmod 600, never committed
+#   /opt/commerce/nginx/commerce.conf         from nginx/commerce.conf.template, server names filled in
+#   /opt/commerce/rds-ca/global-bundle.pem    Amazon RDS CA bundle
+#   /etc/letsencrypt/                         certificates (certbot, AWS-07)
+#
+#   docker compose -f docker-compose.aws.yml config                  # validate
+#   docker compose -f docker-compose.aws.yml up -d                   # backend + nginx
+#   docker compose -f docker-compose.aws.yml run --rm migrate        # one-off schema migration (before up)
+#   docker compose -f docker-compose.aws.yml run --rm bootstrap --step=owner --email=... --name="..."
+#
+# Only Nginx publishes ports (80, 443). Spring Boot's 8080 is reachable only on the private Compose network.
+
+name: commerce
+
+x-backend: &backend
+  image: ${BACKEND_IMAGE:-commerce-backend:release}
+  env_file: ./backend.env
+  volumes:
+    - ./rds-ca:/etc/commerce/rds-ca:ro
+  networks: [private]
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+services:
+  backend:
+    <<: *backend
+    restart: unless-stopped
+    # Graceful shutdown (server.shutdown=graceful) needs time to finish in-flight requests.
+    stop_grace_period: 40s
+    mem_limit: ${BACKEND_MEM_LIMIT:-1536m}
+    cpus: ${BACKEND_CPUS:-1.5}
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    expose: ["8080"]
+
+  nginx:
+    image: ${NGINX_IMAGE:-nginx:1.30-alpine}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    # Fixed address: the backend trusts forwarded headers from this address only
+    # (SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES in backend.env, checklist PRX-2).
+    volumes:
+      - ./nginx/commerce.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - ./certbot-webroot:/var/www/certbot:ro
+    networks:
+      private:
+        ipv4_address: 172.30.0.10
+    mem_limit: ${NGINX_MEM_LIMIT:-128m}
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  # One-off tasks (not started by "up"): same image, different profiles.
+  migrate:
+    <<: *backend
+    profiles: [ops]
+    restart: "no"
+    environment:
+      - SPRING_PROFILES_ACTIVE=production,migrate
+      # Taken from the operator's shell for this run only (no value here), never written to backend.env:
+      #   read -rs APP_DB_MIGRATION_PASSWORD && export APP_DB_MIGRATION_PASSWORD
+      #   docker compose -f docker-compose.aws.yml run --rm migrate; unset APP_DB_MIGRATION_PASSWORD
+      - APP_DB_MIGRATION_PASSWORD
+
+  bootstrap:
+    <<: *backend
+    profiles: [ops]
+    restart: "no"
+    stdin_open: true
+    tty: true
+    environment:
+      - SPRING_PROFILES_ACTIVE=production,bootstrap
+
+networks:
+  private:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

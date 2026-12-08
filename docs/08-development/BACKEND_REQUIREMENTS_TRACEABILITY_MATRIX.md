@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Document ID | DEV-RTM |
-| Title | Backend Requirements Traceability Matrix (Task 20A — backend acceptance) |
-| Version | 1.1 |
+| Title | Backend Requirements Traceability Matrix (Task 20A — backend acceptance; updated in AWS-01) |
+| Version | 1.2 |
 | Status | Draft — Pending Project Owner Review |
 | Date | 2026-12-08 |
 | Scope | Backend only (`backend/`): modules access, aftersales, approval, audit, cart, catalog, configuration, fulfillment, identity, inventory, notification, ordering, payment, reporting, setup, shared, support |
@@ -20,7 +20,7 @@
 **Method.**
 
 1. All 220 FR and 187 NFR identifiers were extracted from the requirement documents.
-2. Each was checked against the code, not only the reports. Checks used: controller mappings, service classes, migrations (`db/migration`), and test classes and method names under `backend/src/test/java`. Test methods named here exist in the source. Version 1.0 did not re-run them. Version 1.1 adds the Task 20A results: final regression `./mvnw -B -ntp verify` with 397 tests (117 unit, 280 integration), 0 failures; HTTP acceptance 124/124; load test, restore rehearsal and container checks (TESTING_STRATEGY Section 9G).
+2. Each was checked against the code, not only the reports. Checks used: controller mappings, service classes, migrations (`db/migration`), and test classes and method names under `backend/src/test/java`. Test methods named here exist in the source. Version 1.0 did not re-run them. Version 1.1 adds the Task 20A results: final regression `./mvnw -B -ntp verify` with 397 tests (117 unit, 280 integration), 0 failures; HTTP acceptance 124/124; load test, restore rehearsal and container checks (TESTING_STRATEGY Section 9G). Version 1.2 adds the AWS-01 results: `./mvnw -B -ntp verify` with 422 tests (119 unit, 303 integration), 0 failures, and the owner decisions of AWS-01 (AWS_01_BACKEND_DEPLOYMENT_PREPARATION_REPORT.md).
 3. Report claims were compared with the code. Where they differ, the code decides. Section 4 and the summary list the differences.
 
 **Status rules.**
@@ -46,9 +46,9 @@
 | Area | Total | Impl. and verified | Impl., not fully verified | Partially impl. | Blocked | Deferred | Not impl. | N/A |
 |---|---|---|---|---|---|---|---|---|
 | 01 Accounts (ACC) | 13 | 6 | 1 | 0 | 4 | 2 | 0 | 0 |
-| 02 Staff (STA) | 12 | 9 | 0 | 1 | 1 | 1 | 0 | 0 |
+| 02 Staff (STA) | 12 | 9 | 0 | 0 | 1 | 2 | 0 | 0 |
 | 03 Catalog (CAT) | 13 | 11 | 0 | 0 | 0 | 1 | 1 | 0 |
-| 04 Inventory (INV) | 24 | 21 | 0 | 1 | 0 | 2 | 0 | 0 |
+| 04 Inventory (INV) | 24 | 22 | 0 | 0 | 0 | 2 | 0 | 0 |
 | 05 Receiving (SUP) | 6 | 5 | 0 | 0 | 0 | 0 | 1 | 0 |
 | 06 Storefront (STO) | 7 | 6 | 0 | 1 | 0 | 0 | 0 | 0 |
 | 07 Cart and checkout (CHK) | 20 | 18 | 0 | 0 | 2 | 0 | 0 | 0 |
@@ -57,25 +57,25 @@
 | 10 Pickup (PUP) | 12 | 12 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 11 Cancellation and returns (RET) | 12 | 10 | 0 | 1 | 1 | 0 | 0 | 0 |
 | 12 Support (SPT) | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 13 Notifications (NOT) | 13 | 10 | 0 | 0 | 1 | 2 | 0 | 0 |
+| 13 Notifications (NOT) | 13 | 10 | 0 | 1 | 0 | 2 | 0 | 0 |
 | 14 Administration and reporting (ADM) | 11 | 5 | 3 | 1 | 1 | 1 | 0 | 0 |
 | 15 Localization (LOC) | 10 | 7 | 1 | 0 | 1 | 0 | 0 | 1 |
-| 16 Data migration (MIG) | 9 | 0 | 0 | 0 | 1 | 0 | 8 | 0 |
+| 16 Data migration (MIG) | 9 | 1 | 0 | 0 | 1 | 7 | 0 | 0 |
 | 17 Payment and currency (PAY) | 29 | 2 | 0 | 6 | 9 | 12 | 0 | 0 |
-| **FR total** | **220** | **147** | **5** | **12** | **23** | **21** | **11** | **1** |
+| **FR total** | **220** | **149** | **5** | **11** | **22** | **29** | **3** | **1** |
 
 ### 2.2 Non-Functional Requirements
 
 | Area | Total | Impl. and verified | Impl., not fully verified | Partially impl. | Blocked | Deferred | Not impl. | N/A |
 |---|---|---|---|---|---|---|---|---|
-| SEC Security | 35 | 22 | 3 | 5 | 2 | 1 | 1 | 1 |
+| SEC Security | 35 | 22 | 4 | 5 | 1 | 1 | 1 | 1 |
 | PRV Privacy | 9 | 1 | 2 | 0 | 3 | 3 | 0 | 0 |
 | PER Performance | 7 | 0 | 3 | 1 | 0 | 1 | 1 | 1 |
 | SCL Scalability | 6 | 2 | 4 | 0 | 0 | 0 | 0 | 0 |
 | AVL Availability | 5 | 0 | 2 | 1 | 0 | 0 | 2 | 0 |
-| REL Reliability | 13 | 5 | 3 | 3 | 0 | 2 | 0 | 0 |
+| REL Reliability | 13 | 6 | 2 | 3 | 0 | 2 | 0 | 0 |
 | INT Integrity | 16 | 14 | 0 | 2 | 0 | 0 | 0 | 0 |
-| REC Backup and recovery | 11 | 0 | 0 | 3 | 1 | 1 | 6 | 0 |
+| REC Backup and recovery | 11 | 0 | 0 | 4 | 1 | 1 | 5 | 0 |
 | OBS Observability | 11 | 4 | 3 | 3 | 0 | 0 | 1 | 0 |
 | MNT Maintainability | 8 | 4 | 3 | 1 | 0 | 0 | 0 | 0 |
 | TST Testing | 11 | 3 | 0 | 7 | 0 | 0 | 1 | 0 |
@@ -86,18 +86,18 @@
 | DEP Deployability | 8 | 0 | 2 | 2 | 0 | 1 | 3 | 0 |
 | CFG Configuration | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
 | RES Resource efficiency | 6 | 0 | 3 | 1 | 0 | 0 | 2 | 0 |
-| **NFR total** | **187** | **65** | **30** | **31** | **6** | **9** | **17** | **29** |
+| **NFR total** | **187** | **66** | **30** | **32** | **5** | **9** | **16** | **29** |
 
 ### 2.3 Combined
 
 | Status | FR | NFR | Total |
 |---|---|---|---|
-| Implemented and verified | 147 | 65 | 212 |
+| Implemented and verified | 149 | 66 | 215 |
 | Implemented but not fully verified | 5 | 30 | 35 |
-| Partially implemented | 12 | 31 | 43 |
-| Blocked by business policy | 23 | 6 | 29 |
-| Explicitly deferred | 21 | 9 | 30 |
-| Not implemented | 11 | 17 | 28 |
+| Partially implemented | 11 | 32 | 43 |
+| Blocked by business policy | 22 | 5 | 27 |
+| Explicitly deferred | 29 | 9 | 38 |
+| Not implemented | 3 | 16 | 19 |
 | Not applicable | 1 | 29 | 30 |
 | **Total** | **220** | **187** | **407** |
 
@@ -131,7 +131,7 @@ Column key: **Module** is the owning backend module. **Implementation** lists th
 | FR-STA-002 | Staff account lifecycle | access | StaffManagementService, StaffController | EP-STF-04, EP-STF-05; added reactivation, session-revocations, credential-setups | staff_account | StaffAdministrationIT.deactivationEndsSessionsAndBlocksSignIn, creatingStaffIsIdempotentAndGrantsNoRole; ApprovalIT.sensitiveAccountTakeoverPathsNeedIndependentApproval (Task 20A) | Implemented and verified | Tests. Task 20A (SR-01, owner decision 2026-12-08): for accounts holding sensitive permissions, email change, reactivation and setup-link issue are approval requests (202) | UBD-43 |
 | FR-STA-003 | Access approval | approval, access | ApprovalService, AccessGrantExecutor | EP-STF-06, EP-APR-01 to EP-APR-05 | approval_request, approval_policy | ApprovalIT.aGrantTakesEffectOnlyAfterAnIndependentApprovalAndExecution; ApprovalIT.sensitiveAccountTakeoverPathsNeedIndependentApproval, nobodyApprovesTheWideningOfARoleTheyHold (Task 20A) | Implemented and verified | Tests; HTTP acceptance (Task 20A, role management) | UBD-43 (appointee) |
 | FR-STA-004 | Roles and multiple roles | access | RoleService | EP-ROL-01 to EP-ROL-04 | role, role_permission, staff_role_assignment | StaffAdministrationIT.permissionsAreTheUnionOfAllRoles; StaffAdministrationIT.permissionsAwaitingABusinessDecisionAreShownAsNotAssignable (Task 20A) | Implemented and verified | Tests. Task 20A (owner decision 2026-12-08): RETURN_DECIDE, SALES_HOLD_MANAGE and PAYMENT_RECORD are assignable through the approved role workflow; TRANSFER_APPROVE retired as reserved | UBD-27 |
-| FR-STA-005 | Configurable roles and sensitive operations | access, approval | RoleService; approval policies only through migrations | EP-ROL-02, EP-ROL-03, EP-ROL-05; EP-ROL-06 not built | role, approval_policy | ApprovalIT.wideningARoleIsAnApprovalRequestWhileNarrowingAppliesAtOnce | Partially implemented | Changing which operations are sensitive is not built (M1 §3.1) | Recorded outstanding (Section 4.2) |
+| FR-STA-005 | Configurable roles and sensitive operations | access, approval | RoleService; approval policies only through migrations | EP-ROL-02, EP-ROL-03, EP-ROL-05; EP-ROL-06 not built | role, approval_policy | ApprovalIT.wideningARoleIsAnApprovalRequestWhileNarrowingAppliesAtOnce | Explicitly deferred (owner decision 2026-12-08, AWS-01) | Roles and the permission groups they grant are configurable with approval (EP-ROL-02/03/05). Which operations are sensitive stays a fixed, reviewed list in code and migrations (approval policies, second-factor enforcement unchanged); EP-ROL-06 deferred by the owner | — |
 | FR-STA-006 | Permission enforcement | access, shared/security | AccessGuards, SecurityConfiguration | All admin endpoints | permission | StaffAdministrationIT.operationsWithoutThePermissionAreRefused; per-module `…NeedTheirPermissions` tests | Implemented and verified | Tests | — |
 | FR-STA-007 | Sensitive operation approval and separation | approval, inventory | ApprovalService, StockAdjustmentExecutor, StaffMfaResetExecutor | EP-APR-03, EP-APR-04, EP-ADJ-02 | approval_request, stock_adjustment | ApprovalIT (15); InventoryIT.anAdjustmentChangesStockOnlyAfterIndependentApproval, nobodyApprovesTheirOwnAdjustmentAndRejectionChangesNothing; ApprovalIT.nobodyApprovesTheWideningOfARoleTheyHold (Task 20A) | Implemented and verified | Tests; HTTP acceptance inventory approval (STOCK_ADJUSTMENT, Task 20A). Refunds (a listed operation) are deferred | UBD-44, UBD-45 (design default) |
 | FR-STA-008 | Business Owner oversight arrangement | access, audit | — | EP-ROL-07, EP-ROL-08, EP-AUD-03 not built | — | — | Blocked by business policy | M1 §3.1 | BA-A02 |
@@ -151,7 +151,7 @@ Column key: **Module** is the owning backend module. **Implementation** lists th
 | FR-CAT-005 | Controlled SKU correction | catalog | SkuService.correctCode | EP-SKU-05 | sku, audit_record | CatalogAdminIT.codeCorrectionNeedsAReasonAndKeepsTheOldCodeInTheAuditLog | Implemented and verified | Tests | — |
 | FR-CAT-006 | Product lifecycle and publication | catalog | ProductService, PublicationRules | EP-PRD-08 to EP-PRD-10 | product | CatalogAdminIT.lifecycleFollowsSm01AndArchivedIsFinal, publicationRequiresTheApprovedConditions | Implemented and verified | Tests; UBD-41 decided | — |
 | FR-CAT-007 | Minimum information before publication | catalog | PublicationRules | EP-PRD-08 | product | CatalogRulesTest.publicationNeedsContentInBothLanguagesAndASellableSku; CatalogAdminIT.aPublishedProductKeepsMeetingTheConditions | Implemented and verified | Tests | — |
-| FR-CAT-008 | Product images | catalog | MediaService, ImageInspector, FileSystemMediaStorage | EP-MED-01 to EP-MED-04 | product_media | MediaIT (7), ImageInspectorTest (4), FileSystemMediaStorageTest | Implemented and verified | Tests. Development storage only; S3 adapter missing (F-15A-02) | S3 adapter (deployment) |
+| FR-CAT-008 | Product images | catalog | MediaService, ImageInspector, FileSystemMediaStorage (development), S3MediaStorage (production, AWS-01) | EP-MED-01 to EP-MED-04 | product_media | MediaIT (7), ImageInspectorTest (4), FileSystemMediaStorageTest, S3MediaIT (10, S3-compatible emulator) | Implemented and verified | Tests. AWS-01: S3 adapter built and verified against S3Mock; Amazon S3 itself is verified in AWS-05 | — |
 | FR-CAT-009 | Archival instead of deletion | catalog, inventory | ProductService, SkuArchivalCheck | EP-PRD-10 | product | CatalogAdminIT.lifecycleFollowsSm01AndArchivedIsFinal; InventoryIT.archivedProductsCannotReceiveStock | Implemented and verified | Tests | — |
 | FR-CAT-010 | SKU purchasability | catalog | SkuService | EP-SKU-03 | sku | CatalogAdminIT; CatalogCheckoutConcurrencyIT.placementWaitsForAnUncommittedSkuDeactivationAndThenRefusesTheSku | Implemented and verified | Tests | — |
 | FR-CAT-011 | USD prices and price changes | catalog | SkuService, Money | EP-SKU-04; added GET price-changes | sku_price_change | CatalogAdminIT.pricesAreDecimalUsdWithHistoryAndNeedPriceChange; MoneyTest | Implemented and verified | Tests | UBD-10 (currency) |
@@ -172,7 +172,7 @@ Column key: **Module** is the owning backend module. **Implementation** lists th
 | FR-INV-008 | Allocation transfer authority | inventory | AllocationTransferService (TRANSFER_REQUEST/RECORD) | EP-INV-07 | approval_policy (ALLOCATION_TRANSFER: no approval) | InventoryIT.inventoryNeedsInventoryPermissions | Implemented and verified | Tests; owner decided no approval | — |
 | FR-INV-009 | Stock adjustment request | inventory | StockAdjustmentService | EP-ADJ-01 to EP-ADJ-03 | stock_adjustment | InventoryIT.anAdjustmentChangesStockOnlyAfterIndependentApproval | Implemented and verified | Tests | UBD-45 |
 | FR-INV-010 | Stock adjustment approval and execution | inventory, approval | StockAdjustmentExecutor, ApprovalService | EP-APR-03, EP-APR-04 | stock_adjustment, approval_request | InventoryIT.nobodyApprovesTheirOwnAdjustmentAndRejectionChangesNothing | Implemented and verified | Tests | UBD-45 (design default applied) |
-| FR-INV-011 | Adjustments that break reservations | inventory | StockLedger refuses with BLOCKED_BY_RESERVATIONS (StockLedger.java:99-106) | EP-APR-04 | inventory_balance | InventoryIT.reservedStockCannotBeAdjustedAwayAndTheRequestStaysApproved | Partially implemented | Refusal verified. Identifying the affected orders and recording order exceptions is not done: inventory never calls OrderLifecycle.raiseException | Silently omitted part (Section 4) |
+| FR-INV-011 | Adjustments that break reservations | inventory | StockLedger refuses (409 BLOCKED_BY_RESERVATIONS, affectedOrders); StockAdjustmentExecutor publishes AdjustmentBlockedByReservations after rollback; ordering InventoryExceptionRecorder records one INVENTORY order exception per affected order (V202612081510) | EP-APR-04; EP-ORD-08 (stockAdjustmentId) | inventory_balance, order_exception | InventoryExceptionIT (7): one and several orders, repeated execution, apply after resolution, concurrent checkout, concurrent handover, authorization; InventoryIT.reservedStockCannotBeAdjustedAwayAndTheRequestStaysApproved; DatabaseUpgradeIT.aTask20ADatabaseUpgradesInPlace | Implemented and verified | AWS-01. Nothing cancelled or released, no ordering between customers (AC-INV-008: every order holding a reservation); the still-approved adjustment applies once resolved | — |
 | FR-INV-012 | Physical count and discrepancy | inventory | StockControlService | EP-REC-01 to EP-REC-04 | stock_count | InventoryIT.countsRecordDiscrepanciesWithoutChangingStock | Implemented and verified | Tests | UBD-45, UBD-61 |
 | FR-INV-013 | Damaged stock | inventory | GoodsReceiptService, StockAdjustmentService (bucket DAMAGED), ReturnedStockService | EP-RCV-05, EP-ADJ-02, EP-RET-07 | inventory_balance (damaged), inventory_movement | InventoryIT.confirmingAReceiptAddsStockExactlyOnce; AftersalesIT.aCancelledFailedDeliveryIsRecoveredInPartsAndRestoredOnlyByInspection | Implemented and verified | Tests; not listed in 15A §2 | — |
 | FR-INV-014 | Returned goods held for inspection | inventory, aftersales | ReturnedStockService, ReturnedGoodsService | EP-RET-04 to EP-RET-07 | returned_goods_item, inventory_balance | AftersalesIT.aReturnIsRequestedDecidedReceivedAndInspectedWithoutAnyRefund, twoInspectionsOfTheSameItemRestoreOnce | Implemented and verified | Tests | UBD-20 |
@@ -232,7 +232,7 @@ Column key: **Module** is the owning backend module. **Implementation** lists th
 | FR-CHK-016 | Terms acceptance | ordering | `termsRequired` false; accepted flag stored if sent | EP-CHK-03 | customer_order | — | Blocked by business policy | 16A §7.3 | UBD-29 |
 | FR-CHK-017 | Order submission | ordering | OrderService | EP-CHK-03 | customer_order, order_line, order_address, order_payment | CheckoutIT.aGuestPlacesADeliveryOrderAtomically | Implemented and verified | Tests | — |
 | FR-CHK-018 | Duplicate submission prevention | ordering, shared | IdempotencyService | EP-CHK-03 | idempotency_record | CheckoutIT.theSameSubmissionCreatesOneOrder, concurrentDuplicateSubmissionsCreateOneOrder | Implemented and verified | Tests | — |
-| FR-CHK-019 | Interrupted or failed checkout | ordering | OrderService (one transaction) | EP-CHK-03 | customer_order | CheckoutIT.anOrderIsReservedInFullOrNotAtAll, placementValidatesEveryInput | Implemented and verified | Tests. No crash-point test (planned AC-ORD-001) | — |
+| FR-CHK-019 | Interrupted or failed checkout | ordering | OrderService (one transaction) | EP-CHK-03 | customer_order | CheckoutIT.anOrderIsReservedInFullOrNotAtAll, placementValidatesEveryInput; OrderPlacementCrashIT (3) | Implemented and verified | Tests. AWS-01: interruption at 13 points of placement, a killed database session, and a lost response (AC-ORD-001) | — |
 | FR-CHK-020 | No discounts in Release 1 | ordering | CheckoutRules | EP-CHK-02 | — | OrderRulesTest.totalsAreExactWithoutRounding | Implemented and verified | Tests | — |
 
 ### 3.8 Module 08 — Order Management (FR-ORD)
@@ -324,7 +324,7 @@ Column key: **Module** is the owning backend module. **Implementation** lists th
 | FR-NOT-005 | Ready-for-pickup notification | notification | OrderMessages | — | notification | FulfillmentMessagesIT.aPickupCustomerIsToldWhereToCollectAndRemindedButNeverSentTheCode | Implemented and verified | Tests | UBD-33 |
 | FR-NOT-006 | Refund notification | — | — | — | — | — | Explicitly deferred | Refunds deferred by owner | UBD-21 |
 | FR-NOT-007 | In-app notifications | — | — | EP-ACC-09, EP-ACC-10 not built | — | — | Explicitly deferred (owner decision 2026-12-08, Task 20A) | No endpoint. Deferred by the project owner on 2026-12-08 (Task 20A); previously silently omitted (Section 4) | Owner scheduling |
-| FR-NOT-008 | External notifications | notification | EmailSender, MailpitEmailSender (development only) | — | notification | MailpitIntegrationTest base; NotificationOutboxIT | Blocked by business policy | No production channel or provider. Guests not messaged | UBD-25; F-19A-06 |
+| FR-NOT-008 | External notifications | notification | EmailSender: MailpitEmailSender (development), SmtpEmailSender (production SMTP, Amazon SES approved AWS-01) | — | notification | MailpitIntegrationTest base; NotificationOutboxIT; SmtpEmailSenderIT (2, STARTTLS + AUTH server) | Partially implemented | AWS-01: email to customers through SES SMTP prepared and tested locally (not against SES). Guests still receive no message (no channel for a phone number) | UBD-25 (guest channel, contact verification); SES delivery verified in AWS-08 |
 | FR-NOT-009 | Notification language | notification | MessageTemplates (order or account locale) | — | notification | AfterSalesMessagesIT.anApprovedReturnIsEmailedOnceInTheOrdersLanguage; CustomerRecoveryIT.duplicateRegistrationNotifiesTheAddressHolderInTheirLanguage | Implemented and verified | Tests. Khmer drafts unreviewed (F-07) | Khmer review |
 | FR-NOT-010 | Notification content | notification | MessageTemplates, AfterSalesMessages | — | notification | AfterSalesTemplatesTest.destinationsAreMasked, theInquiryMessageNeedsNoPayload; FulfillmentMessagesIT (never the code) | Implemented and verified | Tests | — |
 | FR-NOT-011 | One notification per event | notification | AfterSalesMessages (key EVENT:subjectId), NotificationOutbox | — | notification | AfterSalesMessagesIT.anApprovedReturnIsEmailedOnceInTheOrdersLanguage; NotificationOutboxIT.concurrentWorkersClaimEachMessageOnce | Implemented and verified | Tests; at least once at SMTP level | — |
@@ -368,14 +368,14 @@ Module `setup` contains only `package-info.java`. No EP-MIG endpoint and no impo
 
 | ID | Requirement | Module | Implementation | API | Tables | Tests | Status | Evidence | Dependency |
 |---|---|---|---|---|---|---|---|---|---|
-| FR-MIG-001 | Initial catalog setup | setup | — | EP-MIG-01 to EP-MIG-03 not built | — | — | Not implemented | 15A §11 lists it as not done; no owner deferral | UBD-03 |
-| FR-MIG-002 | Import validation | setup | — | EP-MIG-04 not built | — | — | Not implemented | Same | UBD-03 |
-| FR-MIG-003 | Duplicate detection | setup | — | — | — | — | Not implemented | Same | — |
-| FR-MIG-004 | Opening count | setup | — | — | — | — | Not implemented | Same. A goods receipt can enter stock, but it is not an opening count | UBD-61 |
-| FR-MIG-005 | Initial online allocation | setup | — | — | — | — | Not implemented | Same | UBD-61 |
-| FR-MIG-006 | Opening stock approval | setup, approval | — | EP-MIG-05 not built | — | — | Not implemented | Same | UBD-27 |
-| FR-MIG-007 | Migration verification report | setup | — | EP-MIG-06 not built | — | — | Not implemented | Same | UBD-03 |
-| FR-MIG-008 | No existing electronic source | setup | — | — | — | — | Not implemented | Same | UBD-47, UBD-61 |
+| FR-MIG-001 | Initial catalog setup | setup | — | EP-MIG-01 to EP-MIG-03 not built | — | — | Explicitly deferred (owner decision 2026-12-08, AWS-01) | The business starts with an empty database and enters catalog and opening stock by hand (catalog API, goods receipts); import, opening-count approval and migration report deferred | — |
+| FR-MIG-002 | Import validation | setup | — | EP-MIG-04 not built | — | — | Explicitly deferred (owner decision 2026-12-08, AWS-01) | The business starts with an empty database and enters catalog and opening stock by hand (catalog API, goods receipts); import, opening-count approval and migration report deferred | — |
+| FR-MIG-003 | Duplicate detection | setup | — | — | — | — | Explicitly deferred (owner decision 2026-12-08, AWS-01) | The business starts with an empty database and enters catalog and opening stock by hand (catalog API, goods receipts); import, opening-count approval and migration report deferred | — |
+| FR-MIG-004 | Opening count | setup | — | — | — | — | Explicitly deferred (owner decision 2026-12-08, AWS-01) | The business starts with an empty database and enters catalog and opening stock by hand (catalog API, goods receipts); import, opening-count approval and migration report deferred | — |
+| FR-MIG-005 | Initial online allocation | setup | — | — | — | — | Explicitly deferred (owner decision 2026-12-08, AWS-01) | The business starts with an empty database and enters catalog and opening stock by hand (catalog API, goods receipts); import, opening-count approval and migration report deferred | — |
+| FR-MIG-006 | Opening stock approval | setup, approval | — | EP-MIG-05 not built | — | — | Explicitly deferred (owner decision 2026-12-08, AWS-01) | The business starts with an empty database and enters catalog and opening stock by hand (catalog API, goods receipts); import, opening-count approval and migration report deferred | — |
+| FR-MIG-007 | Migration verification report | setup | — | EP-MIG-06 not built | — | — | Explicitly deferred (owner decision 2026-12-08, AWS-01) | The business starts with an empty database and enters catalog and opening stock by hand (catalog API, goods receipts); import, opening-count approval and migration report deferred | — |
+| FR-MIG-008 | No existing electronic source | catalog, inventory | Manual entry: catalog administration API and goods receipts | EP-CAT-*, EP-REC-* (goods receipts) | — | CatalogAdminIT, InventoryIT; Task 20A HTTP acceptance and AWS-01 rehearsal set up from manual entry only | Implemented and verified | AWS-01: owner decision to start empty; no existing electronic source is needed | — |
 | FR-MIG-009 | Historical and customer data | — | — | — | — | — | Blocked by business policy | Conditional | UBD-04, UBD-29 |
 
 ### 3.17 Module 17 — Payment and Currency Boundaries (FR-PAY)
@@ -453,7 +453,7 @@ Module `payment` contains only `package-info.java`. The offline payment record l
 | NFR-SEC-029 | Secret management | shared/config | Environment variables; gitleaks | — | — | RequiredProductionSettingsTest | Partially implemented | No lookup-key rotation (M1 §12; the data key has retired-key decryption). Task 20A (G-09): equal data and lookup keys refuse start-up | Secret store (deployment) |
 | NFR-SEC-030 | Environment separation | shared/config | Profiles; development adapters refused in production | — | — | ProductionSafetyCheckTest.refusesDevelopmentProfilesAlongsideProduction, refusesTheDevelopmentMediaStorage, refusesTheDevelopmentMailProfile; refusesUnknownStorageSharedKeysAndTheMigrationRoleAtRuntime (Task 20A) | Partially implemented | Code safeguards verified; Task 20A adds G-02 (unknown storage value) and G-06 (migration user at runtime). Environments not provisioned | AWS deployment |
 | NFR-SEC-031 | Production access control | — | — | — | — | — | Not implemented | Infrastructure | AWS deployment |
-| NFR-SEC-032 | External integration security | notification | No production integration exists | — | — | — | Blocked by business policy | Provider not selected | UBD-25; F-19A-06; online payment deferred |
+| NFR-SEC-032 | External integration security | notification | SMTP with required STARTTLS and authentication; S3 through the EC2 role (no keys), TLS-only bucket policy; production start-up refuses emulator settings | — | — | SmtpEmailSenderIT, S3MediaIT, ProductionSafetyCheckTest | Implemented but not fully verified | AWS-01; verified locally against emulators only | AWS-05, AWS-08; online payment deferred |
 | NFR-SEC-033 | Guest verification security | — | — | EP-GST not built | — | — | Blocked by business policy | — | UBD-25 |
 | NFR-SEC-034 | Pickup code security | fulfillment | PickupService, KeyedHash, SecretBox | EP-PUP-02 | pickup_authorization | FulfillmentIT.wrongPickupCodesAreLimitedPerOrderAndPerStaffMember, concurrentWrongCodesAreAllCounted; FulfillmentRulesTest.pickupCodesAreEightRandomDigitsShownInTwoGroups | Implemented and verified | Tests | TGT-20 (proposed) |
 
@@ -509,7 +509,7 @@ Module `payment` contains only `package-info.java`. The offline payment record l
 |---|---|---|---|---|---|---|---|---|---|
 | NFR-REL-001 | Atomic order placement | ordering, inventory | OrderService (one transaction) | EP-CHK-03 | customer_order, inventory_reservation | CheckoutIT.aGuestPlacesADeliveryOrderAtomically, anOrderIsReservedInFullOrNotAtAll; FulfillmentIT.aFailureAfterConsumingOneReservationRollsBackTheWholeDispatch | Implemented and verified | Tests | — |
 | NFR-REL-002 | Safe repetition | shared/idempotency | IdempotencyService | Creating endpoints | idempotency_record | CheckoutIT.theSameSubmissionCreatesOneOrder; StaffAdministrationIT.creatingStaffIsIdempotentAndGrantsNoRole | Implemented and verified | Tests | — |
-| NFR-REL-003 | Knowable outcome after interruption | ordering | Idempotent replay returns the same order | EP-CHK-03 | idempotency_record | CheckoutIT.theSameSubmissionCreatesOneOrder | Implemented but not fully verified | Planned crash-point test (AC-ORD-001, DEVELOPMENT_PLAN §4.5) not found | — |
+| NFR-REL-003 | Knowable outcome after interruption | ordering | Idempotent replay returns the same order | EP-CHK-03 | idempotency_record | CheckoutIT.theSameSubmissionCreatesOneOrder; OrderPlacementCrashIT.aLostResponseAfterCommitIsRecoveredByResubmittingWithoutADuplicate, anInterruptionAtAnyStepLeavesNothingAndTheSameSubmissionThenSucceedsOnce, aKilledDatabaseSessionMidTransactionLeavesNothing | Implemented and verified | AWS-01 crash-point verification (AC-ORD-001). A JVM kill is represented by killing the database session; not a kill of the running process | — |
 | NFR-REL-004 | Durable confirmation | ordering | Commit before response | EP-CHK-03 | customer_order | — | Implemented but not fully verified | Design property | — |
 | NFR-REL-005 | Valid and consistent transitions | ordering, fulfillment, catalog | OrderStates, FulfillmentStates; conditional updates | — | — | OrderRulesTest.onlyApprovedTransitionsExist; FulfillmentRulesTest.deliveryFollowsSm05, pickupFollowsSm06; CatalogAdminIT.lifecycleFollowsSm01AndArchivedIsFinal | Implemented and verified | Tests | — |
 | NFR-REL-006 | Cancellation and handover race | aftersales, fulfillment | Row locks in a fixed order | EP-CAN-03, EP-DLV-02 | — | AftersalesIT.cancellationAndDispatchOfTheSameOrderNeverBothSucceed; FulfillmentIT.releaseAndDispatchOfTheSameOrderNeverBothSucceed | Implemented and verified | Tests | — |
@@ -533,7 +533,7 @@ Module `payment` contains only `package-info.java`. The offline payment record l
 | NFR-INT-006 | Fulfillment stock integrity | fulfillment, aftersales, inventory | Deduction kept on failure; restore only by inspection | — | inventory_movement | FulfillmentIT.aFailedDeliveryKeepsTheDeductionAndIsRescheduledWithoutAnother; AftersalesIT.twoInspectionsOfTheSameItemRestoreOnce | Implemented and verified | Tests | — |
 | NFR-INT-007 | Quantities agree with movements | inventory | Ledger check | EP-INV-04 | inventory_movement | InventoryIT.theMovementLedgerIsAppendOnly | Implemented and verified | Tests | — |
 | NFR-INT-008 | Authorized movements only | inventory | Permissions; append-only grants | — | inventory_movement | InventoryIT.inventoryNeedsInventoryPermissions; FlywayMigrationIT.inventoryLedgerAndPriceHistoryAreAppendOnlyForTheRuntimeRole | Implemented and verified | Tests | — |
-| NFR-INT-009 | Physical discrepancy handling | inventory | StockControlService | EP-REC-01 to EP-REC-04 | stock_count | InventoryIT.countsRecordDiscrepanciesWithoutChangingStock, reservedStockCannotBeAdjustedAwayAndTheRequestStaysApproved | Implemented and verified | Tests. Order exceptions for affected reservations missing (FR-INV-011) | — |
+| NFR-INT-009 | Physical discrepancy handling | inventory | StockControlService | EP-REC-01 to EP-REC-04 | stock_count | InventoryIT.countsRecordDiscrepanciesWithoutChangingStock, reservedStockCannotBeAdjustedAwayAndTheRequestStaysApproved; InventoryExceptionIT | Implemented and verified | Tests. AWS-01: affected orders recorded as order exceptions (FR-INV-011) | — |
 | NFR-INT-010 | Sales hold during discrepancy | inventory | StockControlService | EP-REC-05, EP-REC-06 | sales_hold | InventoryIT.aSalesHoldStopsSellingUntilLifted | Implemented and verified | Tests | — |
 | NFR-INT-011 | Historical order preservation | ordering | Snapshot tables, append-only grants | — | order_line, order_address | CheckoutIT.orderSnapshotsAndHistoryCannotBeChangedOrDeleted; FlywayMigrationIT.orderSnapshotsAreAppendOnlyAndOrdersAreNeverDeletedByTheRuntimeRole | Implemented and verified | Tests | — |
 | NFR-INT-012 | Record integrity | all | Constraints, foreign keys, optimistic versions | — | — | StaffAdministrationIT.concurrentEditsDoNotOverwriteEachOther; ConfigurationIT.aStaleVersionIsRefused; SupportIT.deletingAnInquiryRemovesItsNotesThroughTheForeignKey | Implemented and verified | Tests | — |
@@ -548,7 +548,7 @@ Module `payment` contains only `package-info.java`. The offline payment record l
 |---|---|---|---|---|---|---|---|---|---|
 | NFR-REC-001 | Database backup | — | — | — | — | — | Not implemented | Deployment phase | AWS deployment |
 | NFR-REC-002 | Recovery time | — | — | — | — | — | Not implemented | Same | AWS deployment |
-| NFR-REC-003 | Media recovery | — | — | — | — | — | Not implemented | No production storage | S3 adapter |
+| NFR-REC-003 | Media recovery | — | S3 versioning and lifecycle (documented), orphan clean-up keeps referenced keys | — | — | S3MediaIT.orphanCleanUpRemovesOnlyUnreferencedApplicationObjects | Partially implemented | AWS-01 guide Sections 7 and 13; no restore on AWS yet | AWS-05 |
 | NFR-REC-004 | Configuration recovery | configuration | Business settings and history stored in the database | EP-CFG-01 | business_setting | ConfigurationIT.aValidValueIsSavedVersionedAndAudited | Partially implemented | Settings recoverable with the database. Deployment definitions not in version control (no IaC, owner) | AWS deployment |
 | NFR-REC-005 | Backup confidentiality and separation | — | — | — | — | — | Not implemented | Deployment phase | AWS deployment |
 | NFR-REC-006 | Backup verification | — | — | — | — | — | Partially implemented | Task 20A rehearsal on disposable databases: per-table count and md5 fingerprints identical for 67 of 68 tables (`scheduled_job_status` changed after the dump). No production backups | AWS deployment |
@@ -644,7 +644,7 @@ These requirements fall within a milestone whose backend was reported delivered.
 
 | ID | Milestone (DEVELOPMENT_PLAN) | What is missing | Evidence | Related |
 |---|---|---|---|---|
-| FR-INV-011 (part) | M2 (§4.3) | When a reduction is blocked by reservations, identify the affected orders and record order exceptions | StockLedger.java:99-106 refuses; inventory never calls `OrderLifecycle.raiseException` (only PickupService.java:180 does). 15A §2 lists FR-INV-009 to FR-INV-011 as implemented. Unchanged in Task 20A; no owner decision | NFR-INT-009 |
+| — | — | None remaining. AWS-01 implemented the FR-INV-011 part (affected orders recorded as order exceptions) | InventoryExceptionIT | — |
 
 **No longer silently omitted.** Version 1.0 listed three more requirements here. The project owner deferred them on 2026-12-08 (Task 20A); they are now "Explicitly deferred" (Section 5.2):
 
@@ -660,10 +660,10 @@ These are recorded as outstanding. No business decision blocks them, and the own
 
 | ID | Recorded where | State |
 |---|---|---|
-| FR-MIG-001 to FR-MIG-008 | 15A §1 and §11 ("deferred"); DEVELOPMENT_PLAN §4.3 ("not yet done") | The `setup` module is empty. Milestone 2 is incomplete on this point. The 15A wording "deferred" is not an owner decision, and Task 20A recorded no owner deferral |
-| FR-STA-005 (sensitive-operation configuration, EP-ROL-06) | M1 §3.1 Partial; PROJECT_STATUS §14.6 | Approval policies change only through migrations |
-| NFR-REL-003 / AC-ORD-001 crash-point test | Planned in DEVELOPMENT_PLAN §4.5 (Tests) | Not found among the test classes. No report records that it was dropped. Still missing after Task 20A |
-| S3 media adapter (FR-CAT-008 production storage) | 15A §11; F-15A-02 | Owner decision 2026-12-08: a deployment-task dependency, not built in Task 20A. Until it exists a production-profile deployment, staging included, cannot upload images and so cannot publish products |
+| FR-MIG-001 to FR-MIG-008 | 15A §1 and §11 | **Resolved in AWS-01.** Owner decision 2026-12-08: start with an empty database; FR-MIG-001 to 007 explicitly deferred, FR-MIG-008 met by manual entry |
+| FR-STA-005 (sensitive-operation configuration, EP-ROL-06) | M1 §3.1 Partial | **Resolved in AWS-01.** Owner decision 2026-12-08: deferred; the fixed list of sensitive operations stays |
+| NFR-REL-003 / AC-ORD-001 crash-point test | DEVELOPMENT_PLAN §4.5 | **Resolved in AWS-01.** OrderPlacementCrashIT (13 interruption points, killed database session, lost response) |
+| S3 media adapter (FR-CAT-008 production storage) | 15A §11; F-15A-02 | **Resolved in AWS-01.** S3MediaStorage, verified against an S3-compatible emulator; Amazon S3 verification in AWS-05 |
 
 ## 5. Blocked and Deferred List
 
@@ -692,6 +692,8 @@ These are recorded as outstanding. No business decision blocks them, and the own
 | Requirement(s) | Deferral | Source |
 |---|---|---|
 | FR-PAY-002 to FR-PAY-004, FR-PAY-007 to FR-PAY-010, FR-INV-019, FR-INV-023, NFR-PER-006, NFR-REL-009, NFR-REL-010 | Online payment | DEVELOPMENT_PLAN §2.1; 19A §12.4 |
+| FR-MIG-001 to FR-MIG-007 | Data import, opening-count approval and migration report: the business starts with an empty database and enters data by hand | AWS-01 owner decision 2026-12-08 |
+| FR-STA-005 (configuring which operations are sensitive, EP-ROL-06) | Fixed list in code and migrations stays | AWS-01 owner decision 2026-12-08 |
 | FR-PAY-018 to FR-PAY-022, FR-NOT-006, NFR-REC-010 | Refunds | DEVELOPMENT_PLAN §4.7; 18A §13; PROJECT_STATUS §2 |
 | FR-CAT-012 | Product reviews (UBD-38, UBD-62 remain open) | Task 18A §13 |
 | Support threads, attachments, escalation (part of the support scope) | Contact form only | Task 18A §13 |
@@ -707,4 +709,5 @@ These are recorded as outstanding. No business decision blocks them, and the own
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-08 | Initial backend requirements traceability matrix for Task 20A. Not approved. |
+| 1.2 | 2026-12-08 | AWS-01. FR-INV-011 and NFR-REL-003 implemented and verified (InventoryExceptionIT, OrderPlacementCrashIT); FR-MIG-001 to FR-MIG-007 and FR-STA-005 explicitly deferred (owner decisions 2026-12-08); FR-MIG-008 verified (manual entry); FR-CAT-008, FR-NOT-008, NFR-SEC-032, NFR-REC-003, FR-CHK-019, NFR-INT-009 updated for the S3 and SMTP adapters. Final regression 422 tests (119 unit, 303 integration). Summary counts recomputed by script from the rows. Not approved. |
 | 1.1 | 2026-12-08 | Task 20A results. FR-ACC-013, FR-ADM-004, FR-NOT-007 and the dependent FR-ACC-005, FR-STA-009, NFR-SEC-007, NFR-PRV-003, NFR-PRV-005, NFR-PRV-007 changed from "Not implemented" or "Partially implemented" to "Explicitly deferred (owner decision 2026-12-08)". New test evidence for the security fixes (SR-01 to SR-05, SR-08), the role assignability decision, single-run integrity jobs and production configuration checks. Load test, restore rehearsal, container checks and the final regression (397 tests) added to the performance, recovery, deployment and testing rows. FR-MIG-001 to FR-MIG-008, FR-STA-005, the FR-INV-011 part and AC-ORD-001 unchanged (not implemented, no owner decision). Summary counts recomputed by script from the rows. Not approved. |

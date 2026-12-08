@@ -2,8 +2,15 @@
 # Backend image (Spring Boot, Java 21). Build context: backend/
 #   docker build -f infrastructure/docker/backend.Dockerfile -t commerce-backend:dev backend
 # Runtime configuration comes from environment variables (see .env.example); nothing secret is baked in.
+#
+# AWS-01, CPU architecture: an image runs only on the architecture it was built for. An Apple Silicon Mac builds
+# linux/arm64 by default (Graviton EC2, e.g. t4g). For an x86 EC2 instance (e.g. t3) build linux/amd64:
+#   docker buildx build --platform linux/amd64 -f infrastructure/docker/backend.Dockerfile \
+#       -t commerce-backend:<version>-amd64 --load backend
+# The Maven stage always runs on the build machine's own architecture (bytecode is portable), so a cross-build
+# emulates only the small runtime stage. See docs/09-deployment/AWS_MANUAL_DEPLOYMENT_GUIDE.md (AWS-06).
 
-FROM eclipse-temurin:21.0.13_9-jdk-alpine-3.24 AS build
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21.0.13_9-jdk-alpine-3.24 AS build
 WORKDIR /workspace
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./

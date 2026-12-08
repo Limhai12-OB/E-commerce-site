@@ -24,6 +24,7 @@ class DatabaseUpgradeIT {
     static final String TASK_16A_LAST_VERSION = "202612081140";
     static final String TASK_17A_LAST_VERSION = "202612081220";
     static final String TASK_18A_LAST_VERSION = "202612081330";
+    static final String TASK_20A_LAST_VERSION = "202612081500";
 
     @Test
     void aTask13DatabaseUpgradesInPlace() throws Exception {
@@ -49,7 +50,7 @@ class DatabaseUpgradeIT {
                 assertThat(history.getBoolean(2)).isTrue();
                 versions.add(history.getString(1));
             }
-            assertThat(versions).hasSize(39).startsWith("202612070900", TASK_13_LAST_VERSION);
+            assertThat(versions).hasSize(40).startsWith("202612070900", TASK_13_LAST_VERSION);
             ResultSet settings = s.executeQuery("select count(*) from commerce.business_setting where value is not null");
             settings.next();
             assertThat(settings.getInt(1)).isZero();
@@ -133,7 +134,7 @@ class DatabaseUpgradeIT {
             ResultSet history = s.executeQuery(
                 "select count(*) from commerce.flyway_schema_history where version is not null and success");
             history.next();
-            assertThat(history.getInt(1)).isEqualTo(39);
+            assertThat(history.getInt(1)).isEqualTo(40);
         }
         FreshDatabase.migrate(database, "latest");
     }
@@ -321,6 +322,48 @@ class DatabaseUpgradeIT {
             }
             assertThat(holders).containsExactly("REPORT_EXPORT:BUSINESS_OWNER", "REPORT_SALES:ACCOUNTANT",
                     "REPORT_SALES:BUSINESS_OWNER");
+        }
+        FreshDatabase.migrate(database, "latest");
+    }
+
+    /**
+     * AWS-01: a Task 20A database with existing order exceptions gains the INVENTORY source and the adjustment link
+     * (FR-INV-011) without changing them; an INVENTORY exception needs its adjustment, and one per order and
+     * adjustment is allowed.
+     */
+    @Test
+    void aTask20ADatabaseUpgradesInPlace() throws Exception {
+        String database = FreshDatabase.create();
+        FreshDatabase.migrate(database, TASK_20A_LAST_VERSION);
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            s.execute("""
+                    insert into commerce.customer_order (id, order_reference, state, fulfillment_method, locale,
+                        contact_name, contact_phone, currency, subtotal_amount, delivery_charge_amount, total_amount)
+                    values ('01900000-0000-7000-8000-000000000040', 'ABCD1234XY', 'PLACED', 'DELIVERY', 'en',
+                            'Upgrade Buyer', '+85512345678', 'USD', 10.00, 0.00, 10.00)""");
+            s.execute("""
+                    insert into commerce.order_exception (order_id, source, description)
+                    values ('01900000-0000-7000-8000-000000000040', 'DELIVERY', 'Customer not at home')""");
+        }
+
+        FreshDatabase.migrate(database, "latest");
+
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            ResultSet kept = s.executeQuery(
+                    "select source, state, stock_adjustment_id is null from commerce.order_exception");
+            kept.next();
+            assertThat(kept.getString(1)).isEqualTo("DELIVERY");
+            assertThat(kept.getString(2)).isEqualTo("OPEN");
+            assertThat(kept.getBoolean(3)).isTrue();
+            assertThat(kept.next()).isFalse();
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> s.execute("""
+                    insert into commerce.order_exception (order_id, source, description)
+                    values ('01900000-0000-7000-8000-000000000040', 'INVENTORY', 'No adjustment')"""))
+                .hasMessageContaining("order_exception_inventory_check");
+            ResultSet history = s.executeQuery(
+                "select count(*) from commerce.flyway_schema_history where version is not null and success");
+            history.next();
+            assertThat(history.getInt(1)).isEqualTo(40);
         }
         FreshDatabase.migrate(database, "latest");
     }

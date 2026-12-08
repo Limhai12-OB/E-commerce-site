@@ -6,13 +6,13 @@
 |---|---|
 | Document ID | DEV-CFG |
 | Title | Backend Configuration Inventory |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Draft — Pending Project Owner Review |
 | Phase | Task 20A — Backend acceptance |
 | Date | 2026-12-08 |
 | Source baseline | Commit `1650636` (working tree clean apart from untracked frontend `AGENTS.md` files). Read: `backend/src/main/resources/application*.yml` (7 files), `META-INF/spring.factories`, the `@ConfigurationProperties` classes (`AppProperties`, `MediaProperties`, `PickupProperties`), every `@Value` / `@Scheduled("${…}")` placeholder in `backend/src/main/java`, `.env.example`, `docker-compose.yml`, `infrastructure/docker/backend.Dockerfile`, `scripts/dev.sh`, `scripts/e2e-stack.sh` |
 | Related documents | [Infrastructure](../09-deployment/INFRASTRUCTURE.md) Section 2.5, [Bootstrap](../09-deployment/BOOTSTRAP.md), [Security Architecture](../04-system-architecture/SECURITY_ARCHITECTURE.md), [Testing Strategy](TESTING_STRATEGY.md) |
-| Method | Version 1.0: static reading of code and configuration of `1650636`. Version 1.1: status of the gaps after the Task 20A fixes (Section 4.3a), verified by tests and by starting the production image (TASK_20A_BACKEND_ACCEPTANCE_REPORT.md Section 21). |
+| Method | Version 1.0: static reading of code and configuration of `1650636`. Version 1.1: status of the gaps after the Task 20A fixes (Section 4.3a), verified by tests and by starting the production image (TASK_20A_BACKEND_ACCEPTANCE_REPORT.md Section 21). Version 1.2: AWS-01 adapters and deployment files (AWS_01_BACKEND_DEPLOYMENT_PREPARATION_REPORT.md). |
 | Approval | Not approved. Proposed targets (TGT-xx, NFR-SEC-008) quoted here are not business decisions. |
 
 ## 1. Conventions
@@ -37,7 +37,7 @@
 
 **Validation vocabulary.** *Fails start-up* = the process exits before serving traffic, with the cited code throwing. *Fails on use* = start-up succeeds; the feature fails when called. *Silent* = no check found.
 
-**Deployment dependency.** The AWS service the value comes from, per INFRASTRUCTURE.md Section 3.1 (proposed): Secrets Manager (via ECS task role), RDS for PostgreSQL 18, S3, ALB, CloudWatch. The email provider is undecided (UBD-25); SES is a candidate only.
+**Deployment dependency.** The AWS service the value comes from, per INFRASTRUCTURE.md Section 3.1 (proposed): Secrets Manager (via ECS task role), RDS for PostgreSQL 18, S3, ALB, CloudWatch. Since AWS-01 the owner has approved Amazon SES (SMTP) as the email provider (2026-12-08). The AWS-01 learning deployment (Profile A) uses one EC2 instance with a Compose file instead of ECS, and a placeholder environment file instead of Secrets Manager (`infrastructure/aws/`, AWS_MANUAL_DEPLOYMENT_GUIDE.md).
 
 ## 2. Inventory Tables by Group
 
@@ -113,7 +113,7 @@ CSRF protection is on for every chain (`SecurityConfiguration.java:185-187`); CO
 | Property | Env var | Purpose | Local/Test | Staging/Prod | Validation | Notes |
 |---|---|---|---|---|---|---|
 | `server.forward-headers-strategy` | *`SERVER_FORWARDHEADERSSTRATEGY`* | Trust `X-Forwarded-For/-Proto` from the load balancer so client address, scheme, and redirects are correct | not set (Spring default: off) | `native` (`application-production.yml:10`) | Silent | Uses Tomcat `RemoteIpValve` (Tomcat is the embedded server, `pom.xml:54`) |
-| `server.tomcat.remoteip.internal-proxies` | *`SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES`* | Which proxy addresses are trusted | not set | **not set** → Tomcat default regex (all RFC 1918, loopback, link-local, CGNAT and IPv6 ULA/link-local ranges) | Silent | See Section 4, gap G-05 |
+| `server.tomcat.remoteip.internal-proxies` | *`SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES`* | Which proxy addresses are trusted | not set | **AWS-01 Profile A:** `172\.30\.0\.10` (fixed Nginx address on the private Compose network, `infrastructure/aws/backend.env.example`, `docker-compose.aws.yml`). Profile B: the load balancer subnets. Not set → Tomcat default regex (all RFC 1918, loopback, link-local, CGNAT and IPv6 ULA/link-local) | Silent | Gap G-05 (resolved for Profile A by deployment configuration). AWS-01 local check: with a non-matching value the request is not treated as HTTPS |
 
 Client address use: `ClientAddress.of` returns `request.getRemoteAddr()` (`ClientAddress.java:16-18`), which feeds per-source abuse counters (Section 2.11). Without the production profile behind an ALB, every client would share the ALB's address.
 
@@ -132,13 +132,18 @@ Since Task 20A, production start refuses equal `APP_DATA_KEY` and `APP_LOOKUP_KE
 
 | Property | Env var | Purpose | Local | Test | Staging | Prod | Default | Secret | Validation | Example | Dependency |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| (profile) `dev-notifications` | `SPRING_PROFILES_ACTIVE` | Registers the only `EmailSender` bean, `MailpitEmailSender` (`MailpitEmailSender.java:17`) | opt (`scripts/dev.sh backend --mail`, `dev.sh:144`) | e2e uses it (`e2e-stack.sh:92`) | **forbidden** | **forbidden** | off | No | `production` + `dev-notifications` fails start-up before beans (`RequiredProductionSettings.java:48-52`) and in `ProductionSafetyCheck.java:21,42-46` | `local,dev-notifications` | — |
-| `spring.mail.host` | `APP_MAIL_HOST` | SMTP host (Mailpit) | opt | e2e | — | — | `localhost` (`application-dev-notifications.yml:5`) | No | Silent; mail health check disabled (`application.yml:76-77`) | `localhost` | — |
-| `spring.mail.port` | `APP_MAIL_PORT` | SMTP port | opt | e2e | — | — | `1025` (`:6`) | No | Silent | `1025` | — |
-| `spring.mail.properties.mail.smtp.*timeout` | — | Connect/read/write timeouts | fixed 5000 ms (`:8-10`) | | | | | No | — | — | — |
-| `app.notifications.from` | *`APP_NOTIFICATIONS_FROM`* | Sender address | `no-reply@commerce.localhost` (`application-dev-notifications.yml:14`) | | — | — | `no-reply@localhost` (`MailpitEmailSender.java:24`) | No | Silent | `no-reply@<domain>` | Verified sender at the future provider |
+| (profile) `dev-notifications` | `SPRING_PROFILES_ACTIVE` | Registers `MailpitEmailSender` (`MailpitEmailSender.java:17`) | opt (`scripts/dev.sh backend --mail`) | e2e uses it (`e2e-stack.sh:92`) | **forbidden** | **forbidden** | off | No | `production` + `dev-notifications` fails start-up (`RequiredProductionSettings.java`, `ProductionSafetyCheck.java`) | `local,dev-notifications` | — |
+| `app.notifications.email.transport` | `APP_MAIL_TRANSPORT` | AWS-01. `smtp` registers `SmtpEmailSender` (production SMTP); `disabled` = email channel deliberately off | empty | empty (Mailpit tests use the profile; `SmtpEmailSenderIT` sets `smtp`) | Req | Req | empty (`application.yml:148`) | No | Production (outside the migrate task) fails start-up unless `smtp` or `disabled` (`ProductionSafetyCheck.mailViolations`) | `disabled` until SES is ready, then `smtp` | Amazon SES (AWS-08) |
+| `spring.mail.host` | `APP_MAIL_HOST` | SMTP host: Mailpit (dev) or SES SMTP endpoint (production) | opt | e2e | Req with `smtp` | Req with `smtp` | dev `localhost`; production empty (`application-production.yml:9`) | No | Production + `smtp`: blank fails start-up | `email-smtp.<region>.amazonaws.com` | SES |
+| `spring.mail.port` | `APP_MAIL_PORT` | SMTP port | `1025` | e2e | opt | opt | production `587` (`application-production.yml:10`) | No | Silent | `587` (STARTTLS) or `465` with `smtps` | SES |
+| `spring.mail.protocol` | `APP_MAIL_PROTOCOL` | `smtp` (STARTTLS) or `smtps` (implicit TLS) | — | — | opt | opt | `smtp` (`application-production.yml:12`) | No | Production + `smtp` transport: plain SMTP without required STARTTLS fails start-up | `smtp` | — |
+| `spring.mail.username`, `spring.mail.password` | `APP_MAIL_USERNAME`, `APP_MAIL_PASSWORD` | SES SMTP credentials (derived from an IAM user's key, region specific) | — | — | Req with `smtp` | Req with `smtp` | empty | **Yes (password)** | Production + `smtp`: blank fails start-up | `<ses-smtp-username>`, `<ses-smtp-password>` | SES; stored on the instance env file (Profile A) or Secrets Manager (Profile B) |
+| `spring.mail.properties.mail.smtp.starttls.required` | `APP_MAIL_STARTTLS_REQUIRED` | Refuse to send without STARTTLS | — | — | opt | opt | `true` (`application-production.yml:18`) | No | `false` with protocol `smtp` fails production start-up | `true` | — |
+| `spring.mail.properties.mail.smtp(s).*timeout` | `APP_MAIL_CONNECT_TIMEOUT_MS`, `APP_MAIL_READ_TIMEOUT_MS`, `APP_MAIL_WRITE_TIMEOUT_MS` | Connect/read/write timeouts | dev fixed 5000 ms | | production 10000 ms | 10000 ms | | No | — | `10000` | — |
+| `app.notifications.from` | `APP_MAIL_FROM` (production), *`APP_NOTIFICATIONS_FROM`* | Sender address | `no-reply@commerce.localhost` (`application-dev-notifications.yml:14`) | | Req with `smtp` | Req with `smtp` | production empty (`application-production.yml:41`) | No | Production + `smtp`: blank fails start-up; `SmtpEmailSender` refuses a value without `@` | `no-reply@<domain>` | Verified SES identity (domain) |
+| `app.notifications.from-name` | `APP_MAIL_FROM_NAME` | Sender display name | — | — | opt | opt | empty | No | — | `<store name>` | — |
 | `app.notifications.poll-interval` | `APP_NOTIFICATIONS_POLL_INTERVAL` | Delay between outbox delivery rounds (`DeliveryWorker.java:76`, initial delay 10 s) | opt (e2e uses `1s`, `e2e-stack.sh:93`) | scheduling often off | opt | opt | `5s` (`application.yml:130`) | No | Invalid duration fails start-up | `5s` | — |
-| (no production sender) | — | No production `EmailSender` exists (UBD-25 undecided; `EmailSender.java:3-6`) | | | | | | | **Silent**: without the bean, `available(EMAIL)` is false (`NotificationOutbox.java:37-40`), order/after-sales emails are skipped (`OrderMessages.java:122`, `AfterSalesMessages.java:57`) and queued messages are never sent (`DeliveryWorker.java:84-87`). No start-up warning | — | Email provider (SES candidate), credentials in Secrets Manager |
+| (production sender) | — | Since AWS-01 `SmtpEmailSender` is the production `EmailSender`. With `APP_MAIL_TRANSPORT=disabled` there is no sender: `available(EMAIL)` is false, order and after-sales emails are skipped, recovery answers 503 | | | | | | | Explicit choice required at production start (`smtp` or `disabled`) | — | SES |
 
 Fixed in code: 3 attempts per message (`DeliveryWorker.java:44`), 2-minute claim lease (`:46`), batch 20 (`:45`), exponential retry 1–64 min (`:169`), 5 manual resends (`NotificationAdminService.java:46`).
 
@@ -146,15 +151,21 @@ Fixed in code: 3 attempts per message (`DeliveryWorker.java:44`), 2-minute claim
 
 | Property | Env var | Purpose | Local | Test | Staging | Prod | Default | Secret | Validation | Example | Dependency |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `app.media.storage` | `APP_STORAGE_MODE` | `filesystem` (dev only) or empty (uploads answer 503 `STORAGE_NOT_CONFIGURED`, `MediaService.java:313`) | `filesystem` (`application-local.yml:32`) | `filesystem` (`application-test.yml:11`) | empty (no S3 adapter yet) | empty (no S3 adapter yet) | empty (`application.yml:111`) | No | Production + `filesystem` fails start-up (`ProductionSafetyCheck.java:47-49`). Any other non-empty value: no adapter is registered (`MediaStorageConfiguration.java:12`) — silent, behaves as empty | `s3` (future) | S3 private bucket (adapter not built) |
+| `app.media.storage` | `APP_STORAGE_MODE` | `filesystem` (dev only), `s3` (AWS-01 `S3MediaStorage`), or empty (uploads answer 503 `STORAGE_NOT_CONFIGURED`) | `filesystem` (`application-local.yml:32`) | `filesystem`; `s3` in `S3IntegrationTest` | `s3` | `s3` | empty (`application.yml:111`) | No | Production fails start-up unless `s3` (`ProductionSafetyCheck`; only the migrate task may leave it empty); unknown values fail start-up | `s3` | S3 private bucket |
 | `app.media.filesystem-root` | `APP_MEDIA_ROOT` | Directory of the local adapter | `$ROOT/var/media` (absolute, set by `dev.sh:21`); YAML default `../var/media` (`application-local.yml:33`) | `${java.io.tmpdir}/commerce-test-media` | — | — | empty | No | Missing with `filesystem` fails start-up (`MediaStorageConfiguration.java:14-16`). Relative paths are refused by Spring's resource loader (comment `dev.sh:18-20`) | `/absolute/path/var/media` | — |
 | `app.media.max-upload-size` | *`APP_MEDIA_MAXUPLOADSIZE`* | Per-image limit (TGT-29 proposed) | `10MB` (`application.yml:113`, `MediaProperties.java:29`) | | | | | No | `@NotNull` | | Keep aligned with `spring.servlet.multipart.max-file-size: 10MB` / `max-request-size: 11MB` (`application.yml:8-9`) and `app.web.max-upload-request-bytes` |
 | `app.media.max-dimension` | *…_MAXDIMENSION* | Longest side, px | `10000`, range 100–30000 (`MediaProperties.java:30`) | | | | | No | `@Min/@Max` | | |
 | `app.media.max-pixels` | *…_MAXPIXELS* | Width × height | `40000000`, min 10000 (`MediaProperties.java:31`) | | | | | No | `@Min` | | |
 | `app.media.orphan-grace` | *…_ORPHANGRACE* | Age before orphaned objects are deleted (NFR-RES-004) | `24h` (`MediaProperties.java:31`) | | | | | No | `@NotNull` | | |
 | `app.media.orphan-cleanup-interval` | *`APP_MEDIA_ORPHANCLEANUPINTERVAL`* | Orphan cleanup job delay | `PT6H` (`CatalogJobs.java:20`, initial 10 min) | | | | | No | Invalid fails start-up | | |
-| `APP_S3_BUCKET`, `APP_S3_REGION` | `.env.example:49-50` | Used **only** by the local S3Mock container (`docker-compose.yml:64-65`); the backend reads neither | | | | | | No | — | `commerce-media-<env>`, `ap-southeast-1` | S3 (future) |
-| Internal media endpoint | — | `GET /api/v1/internal/media/*/original` is `permitAll` for the storefront image optimizer (`SecurityConfiguration.java:139-141`) | | | | | | | No application-level authentication; relies on the ALB not routing `/api/v1/internal` from the internet | | ALB listener rules |
+| `app.media.s3.bucket` | `APP_S3_BUCKET` | Bucket name | S3Mock option in `.env.example` | `commerce-media-test` | Req with `s3` | Req with `s3` | empty | No | With `s3`: blank or invalid name fails start-up (`MediaStorageConfiguration.validate`) | `<bucket-name>` | S3 (AWS-05). Also used by the local S3Mock container |
+| `app.media.s3.region` | `APP_S3_REGION` | Bucket region | opt | `ap-southeast-1` | Req | Req | empty | No | With `s3`: blank or malformed fails start-up | `ap-southeast-1` (owner's choice) | — |
+| `app.media.s3.key-prefix` | `APP_S3_KEY_PREFIX` | Prefix before `products/...` (one to four lower-case segments ending in `/`) | — | `it-media/` | opt | `media/` (matches the IAM policy) | empty | No | Malformed prefix fails start-up | `media/` | IAM policy resource `<bucket>/media/products/*` |
+| `app.media.s3.endpoint` | `APP_S3_ENDPOINT` | Endpoint override, emulator only | `http://localhost:9090` (S3Mock) | container URL | **must be empty or https** | **empty** | empty | No | Production: plain-HTTP endpoint fails start-up; relative URI fails start-up | — | — |
+| `app.media.s3.path-style` | `APP_S3_PATH_STYLE` | Path-style addressing (emulator) | `true` with S3Mock | `true` | `false` | `false` | `false` | No | — | `false` | — |
+| `app.media.s3.test-credentials` | `APP_S3_TEST_CREDENTIALS` | Fixed dummy credentials for the emulator instead of the default chain (instance profile) | `true` with S3Mock | `true` | **forbidden** | **forbidden** | `false` | No | Production: `true` fails start-up | `false` | EC2 instance profile (IMDSv2, hop limit 2) |
+| `app.media.s3.connect-timeout`, `request-timeout`, `call-timeout`, `max-attempts` | `APP_S3_CONNECT_TIMEOUT`, `APP_S3_REQUEST_TIMEOUT`, `APP_S3_CALL_TIMEOUT`, `APP_S3_MAX_ATTEMPTS` | Client timeouts and SDK standard retry attempts | | | opt | opt | `3s`, `20s`, `45s`, `3` (range 1–10) | No | Out-of-range attempts fail start-up | defaults | — |
+| Internal media endpoint | — | `GET /api/v1/internal/media/*/original` is `permitAll` for the storefront image optimizer (`SecurityConfiguration.java`) | | | | | | | No application-level authentication; the AWS-01 Nginx template answers 404 for `/api/v1/internal/` and port 8080 is not published | | Nginx template (Profile A); ALB rules (Profile B) |
 
 ### 2.10 Reporting
 
@@ -329,15 +340,15 @@ Values that are safe by default even without the production profile: `cookie-sec
 | G-11 | **Health check port hard-coded.** Overriding `SERVER_PORT` in the container breaks the image `HEALTHCHECK` and `EXPOSE`. | Low | `backend.Dockerfile:29-31`; `application.yml:63` | Do not override `SERVER_PORT` in task definitions, or use `$SERVER_PORT` in the check |
 | G-12 | **Documentation drift.** INFRASTRUCTURE.md 2.5 says data-key rotation is an open item, but `app.crypto.data-key-id` / `retired-data-keys` exist; it does not list `APP_MEDIA_ROOT`, the reporting variables, or `APP_NOTIFICATIONS_POLL_INTERVAL` / `APP_INVENTORY_LOW_STOCK_INTERVAL`. `application.yml:2` lists four profiles (omits `bootstrap`, `dev-notifications`). `MailpitEmailSender.java:12` refers to `infra/compose.yaml`, which does not exist (it is `docker-compose.yml`). `.env.example:49-50` suggests the backend reads `APP_S3_*`; it does not. | Info | as cited | Update INFRASTRUCTURE.md 2.5 to point to this inventory |
 
-### 4.3a Status After Task 20A
+### 4.3a Status After Task 20A (updated in AWS-01)
 
 | ID | Status |
 |---|---|
-| G-01 | Open: production email provider undecided (UBD-25); deployment dependency |
-| G-02 | Fixed in part: production start refuses any `app.media.storage` value other than empty (filesystem was already refused). The S3 adapter itself is a deployment-task dependency (owner decision, 2026-12-08) |
-| G-03 | Open: the proxy must not route `/api/v1/internal/**` (SR-06); see the AWS deployment handoff |
-| G-04 | Open: deployment sets `sslmode=verify-full` and supplies the CA bundle |
-| G-05 | Open: deployment sets the trusted proxy range (`SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES`) |
+| G-01 | **Resolved in AWS-01**: `SmtpEmailSender` for Amazon SES SMTP (owner approval 2026-12-08); production requires an explicit `APP_MAIL_TRANSPORT`. SES delivery verified in AWS-08. Guest channel remains UBD-25 |
+| G-02 | **Resolved in AWS-01**: `S3MediaStorage`; production requires `APP_STORAGE_MODE=s3` and refuses emulator settings |
+| G-03 | **Mitigated in AWS-01** by the Nginx template (404 for `/api/v1/internal/`, port 8080 private); apply on AWS (AWS-07) |
+| G-04 | **Mitigated in AWS-01**: `backend.env.example` uses `sslmode=verify-full` with the RDS CA bundle mounted by the Compose file. Not refused at start-up (AWS01-04) |
+| G-05 | **Resolved for Profile A in AWS-01**: Nginx pinned to `172.30.0.10`, `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` set to it |
 | G-06 | Fixed: production start refuses a runtime `spring.datasource.username` equal to `spring.flyway.user` or `APP_DB_MIGRATION_USER` outside the migrate task (`ProductionSafetyCheckTest`) |
 | G-07 | Accepted: only health is exposed, without details |
 | G-08 | Accepted (low) |
@@ -361,3 +372,4 @@ Values that are safe by default even without the production profile: `cookie-sec
 |---|---|---|---|
 | 1.0 | 2026-12-08 | Task 20A (backend acceptance) | First inventory from static reading of commit `1650636`: all profiles, property classes, placeholders, compose, Dockerfile, scripts; business settings registry; production safety review with gaps G-01 to G-12 |
 | 1.1 | 2026-12-08 | Task 20A | Status of the gaps after the Task 20A fixes (Section 4.3a); Dockerfile line references updated |
+| 1.2 | 2026-12-08 | AWS-01 | S3 adapter properties (`APP_S3_*`), production SMTP (`APP_MAIL_*`, `APP_MAIL_TRANSPORT`), trusted proxy for Profile A; G-01, G-02, G-05 resolved, G-03 and G-04 mitigated. SES approved by the owner. Not approved. |

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | API-001 |
 | Title | REST API Specification |
-| Version | 1.7 |
+| Version | 1.8 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-08 (first issued 2026-12-06) |
@@ -324,7 +324,7 @@ Response 200 with `state: "APPROVED"`. Errors: 403 `SELF_APPROVAL_NOT_ALLOWED`, 
 POST /api/v1/admin/approvals/{id}/execution
 ```
 
-Response 200 with `state: "EXECUTED"` and the result, or 403 `APPROVER_CANNOT_EXECUTE`, or 409 `BLOCKED_BY_RESERVATIONS` (request stays approved). Requirements: FR-INV-009 to FR-INV-011, FR-STA-007; workflow WF-16.
+Response 200 with `state: "EXECUTED"` and the result, or 403 `APPROVER_CANNOT_EXECUTE`, or 409 `BLOCKED_BY_RESERVATIONS` (request stays approved). Since AWS-01 the 409 problem also carries `affectedOrders` (number of orders holding reservations for the SKU at the location), and each affected order receives one order exception with `source: "INVENTORY"` and `stockAdjustmentId` (EP-ORD-08). Executing again after the exceptions are resolved applies the reduction if it now fits; repeated refusals do not duplicate exceptions. Requirements: FR-INV-009 to FR-INV-011, FR-STA-007, AC-INV-008; workflow WF-16.
 
 ### 5.9 Staff Identity
 
@@ -692,7 +692,8 @@ Owner decisions of 2026-12-08 that shape these endpoints:
 ### 7C.3 Not Implemented in Task 16A
 
 - EP-ORD-03 and EP-ORD-04 (cancellation and return requests).
-- EP-ORD-08 to EP-ORD-10 (order exceptions).
+- EP-ORD-08 to EP-ORD-10 (order exceptions). Since AWS-01 the exception view has `stockAdjustmentId` (null unless `source` is `INVENTORY`).
+- Product image upload (EP-MED-01) and media reads: 503 `STORAGE_UNAVAILABLE` with `Retry-After: 30` when the object store fails (AWS-01 S3 adapter); 503 `STORAGE_NOT_CONFIGURED` remains for an environment without storage.
 - EP-ORD-11 (offline payment recording, UBD-19).
 - EP-GST-01 to EP-GST-06 (guest order access; needs the verification channel, UBD-25).
 - Fulfillment, pickup, and payment endpoints.
@@ -902,3 +903,4 @@ Clients should retry after the `Retry-After` interval; nothing has changed on th
 | 1.5 | 2026-12-08 | Task 18A: Sections 7E and 7F, cancellation, returns, returned goods, and support endpoints as implemented, with owner decisions on reviews, support scope, paid cancellation, and return decisions. Not approved. |
 | 1.6 | 2026-12-08 | Task 19A: Section 7G, reporting, alerts, CSV export, notification administration, and the return period as implemented, with the owner decisions of 2026-12-08. Not approved. |
 | 1.7 | 2026-12-08 | Task 20A: Section 7H (approval path for account changes of staff with sensitive permissions, with 202 responses, `setupToken` and `no-store`; approver check on role widening; permission assignability; 503 `TRY_AGAIN` for saturated password hashing; 429 behaviour). Corrections: Section 7G endpoint count (5, not 6), EP-CFG-08 implemented in Task 14 (Sections 7C.3 and 7F), Document Control version field (it read 1.4 after v1.6). As-implemented notes added to Section 3.6 (problem `type` URN until UBD-37), Section 3.9 (412 with `currentVersion`, no `ETag`; malformed `If-Match` also 412) and Section 3.10 (locale selection). Not approved. |
+| 1.8 | 2026-12-08 | AWS-01: `affectedOrders` on 409 `BLOCKED_BY_RESERVATIONS`, INVENTORY order exceptions with `stockAdjustmentId`, 503 `STORAGE_UNAVAILABLE`. Not approved. |

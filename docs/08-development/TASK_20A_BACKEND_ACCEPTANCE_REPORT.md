@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Document ID | DEV-20A |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Project Owner Review |
 | Date | 2026-12-08 |
 | Baseline | Commit `1650636` on `main` (Task 19A), equal to `origin/main` |
@@ -494,8 +494,23 @@ Complete backend integration, security verification and acceptance (Task 20A)
 
 Task 20A stops here. Nothing was deployed, no frontend was started, and no payment or CI/CD work was done. The project owner's review and acceptance are awaited.
 
+## Addendum — AWS-01 (2026-12-08)
+
+This report records Task 20A as it was accepted for review. It is not rewritten. AWS-01 changed the following results; details are in [AWS_01_BACKEND_DEPLOYMENT_PREPARATION_REPORT.md](AWS_01_BACKEND_DEPLOYMENT_PREPARATION_REPORT.md).
+
+| Item in this report | After AWS-01 |
+|---|---|
+| Section 22, Gate A (not passed) | **Passed, with conditions.** FR-INV-011 implemented (InventoryExceptionIT) and AC-ORD-001 verified (OrderPlacementCrashIT). FR-MIG-001 to 007 and FR-STA-005 were explicitly deferred by the owner on 2026-12-08; FR-MIG-008 is met by manual entry |
+| Gates B to I | Still passed; Gate F with the same limitations |
+| Section 23, S3 adapter | Built (`S3MediaStorage`); verified against an S3-compatible emulator only |
+| Section 23, email provider (UBD-25) | Amazon SES approved by the owner; `SmtpEmailSender` built and tested against a local SMTP server. Guest messaging and contact verification remain open |
+| Section 23, proxy, network and database settings | Prepared in `infrastructure/aws/` (Nginx template, Compose file, env placeholders with `verify-full`), verified locally |
+| Section 19, regression | 422 tests (119 unit, 303 integration), 0 failures, 0 skipped |
+| Section 26, readiness | Replaced by the six classifications of the AWS-01 report, Section 18. Actual AWS deployment has not started; production launch is not ready |
+
 ## Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-08 | Created in Task 20A. Not approved. |
+| 1.1 | 2026-12-08 | AWS-01 addendum (gate A, blockers, regression, readiness). Original sections unchanged. Not approved. |

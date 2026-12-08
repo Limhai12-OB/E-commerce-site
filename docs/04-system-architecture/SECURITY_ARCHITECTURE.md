@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | SA-003 |
 | Title | Security Architecture |
-| Version | 1.7 |
+| Version | 1.8 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12); implementation notes to Task 20A (Sections 15 to 15F) |
 | Date | 2026-12-08 |
@@ -680,6 +680,47 @@ Recorded here; the earlier sections are not rewritten:
 - **Section 11 (Actuator):** "`health` and `info` exposed publicly; metrics on a separate management port". As implemented, the actuator is on the application port, only health is public, and `info` answers 401 (BACKEND_CONFIGURATION_INVENTORY G-07).
 - **Document Control:** version 1.6 left the version field at 1.4. Corrected in v1.7.
 
+## 15G. Deployment Preparation Security (AWS-01)
+
+Nothing was provisioned on AWS. Every statement below is verified locally (tests, the production image, the Nginx template, emulators) unless marked otherwise. Guide: [AWS_MANUAL_DEPLOYMENT_GUIDE.md](../09-deployment/AWS_MANUAL_DEPLOYMENT_GUIDE.md); report: [AWS_01_BACKEND_DEPLOYMENT_PREPARATION_REPORT.md](../08-development/AWS_01_BACKEND_DEPLOYMENT_PREPARATION_REPORT.md).
+
+### 15G.1 Object Storage (S3)
+
+| Control | Design | Evidence |
+|---|---|---|
+| Credentials | Default provider chain; on EC2 the instance profile through IMDSv2 (required, hop limit 2). No access keys in files or environment. Fixed test credentials only for the emulator, refused in production | `ProductionSafetyCheckTest.requiresS3StorageWithoutEmulatorSettings` |
+| Least privilege | Role policy: `s3:PutObject`, `GetObject`, `DeleteObject` on `<bucket>/media/products/*`; `s3:ListBucket` only with prefix `media/products/` | `infrastructure/aws/iam/ec2-backend-media-policy.json` |
+| Bucket | Private, Block Public Access, SSE-S3, versioning, `aws:SecureTransport` deny | `iam/s3-bucket-policy.json`; guide Section 7 (applied in AWS-05, not verified) |
+| Keys | Server generated, validated against the key pattern before every call; client file names never used; clean-up limited to the prefix and the pattern | `S3MediaIT` (invalid key refused; orphan clean-up leaves foreign objects) |
+| Failures | 503 `STORAGE_UNAVAILABLE` without internal detail; logs name operation, status and error code only | `S3MediaIT.storeFailuresAnswerServiceUnavailable` |
+| Exposure | Images reach the storefront only through the internal media endpoint on the private network; the edge returns 404 for `/api/v1/internal/` (SR-06, F-15A-03 mitigated). EXIF metadata still not stripped | Local Nginx run |
+
+### 15G.2 Email (Amazon SES SMTP)
+
+- TLS required: STARTTLS with `starttls.required=true` on 587, or `smtps` on 465; server identity checked. Production refuses plain SMTP, a missing transport choice, and SMTP without host, credentials or sender.
+- The SES SMTP password is a secret (root-only env file in Profile A; Secrets Manager in Profile B). It belongs to the dedicated IAM user that the SES console creates with only the SES send permission (guide Section 10.1).
+- Pickup codes and other secrets are still not sent by email; recovery and setup links are sent as before (single use, hashed lookup).
+
+### 15G.3 Edge and Proxy Trust (Profile A)
+
+- Nginx terminates TLS (1.2 and 1.3), redirects HTTP to HTTPS, and proxies only `/api/` plus the liveness and readiness probes; every other actuator path, the API documentation and `/api/v1/internal/` answer 404. Port 8080 is not published.
+- Nginx overwrites `X-Forwarded-For` with the client address and sets `X-Forwarded-Proto`. Tomcat trusts forwarded headers only from Nginx's fixed address (`SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES=172\.30\.0\.10`), so per-source limits see the real client (G-05 resolved for Profile A). Verified: with a non-matching value the request is not treated as HTTPS.
+- Security headers come from the application only (Nginx adds none, so no duplicate headers); HSTS is sent on HTTPS requests.
+- The container runs as uid 10001 with a read-only root file system, all capabilities dropped and `no-new-privileges`.
+
+### 15G.4 Database
+
+- `sslmode=verify-full` with the RDS CA bundle mounted read-only; `rds.force_ssl=1` on the server (AWS-04). Not refused at start-up (AWS01-04).
+- Roles unchanged: `commerce_owner` (migration only, password typed at run time and not stored on the instance) and `commerce_app` (runtime, no DDL). The provisioning script runs as the RDS master, which is not a superuser.
+
+### 15G.5 Unchanged Controls
+
+CSRF, the credentialed CORS allow-list (no wildcard), session and cookie settings, second-factor policy, approval rules and authentication architecture are unchanged. The security regression suite ran in the full `verify` (422 tests, 0 failures).
+
+### 15G.6 Dependency and Secret Scans (2026-12-08)
+
+OSV: 167 runtime Maven packages (30 AWS SDK modules), 0 advisories; Alpine 3.24 runtime packages, 0 advisories. gitleaks: no finding in files that would be committed (findings only in ignored files: local `.env`, frontend `node_modules`).
+
 ## 16. Revision History
 
 | Version | Date | Description |
@@ -692,3 +733,4 @@ Recorded here; the earlier sections are not rewritten:
 | 1.5 | 2026-12-08 | Task 18A: Section 15D, after-sales and support permissions, contact form throttle, personal data rules. Not approved. |
 | 1.6 | 2026-12-08 | Task 19A: Section 15E, report and export permissions, Accountant second factor, data exposure in reports and the notification log, injection and abuse limits. Not approved. |
 | 1.7 | 2026-12-08 | Task 20A: Section 15F (status of SR-01 to SR-10; account changes through approval; approver check; throttle reservation; bounded hashing; ACCESS_DENIED audit cap; permission assignability; production fail-safe additions; single-run integrity jobs; container patching and scans; runtime verification; differences between earlier sections and the code). Section 15E corrected: only the REPORT_SALES grant, REPORT_EXPORT and the report code placement were owner decisions (F-20A-08 (d)). Section 6.2 points to BACKEND_ROLE_PERMISSION_MATRIX.md. Document Control version field corrected (it read 1.4 after v1.6). Not approved. |
+| 1.8 | 2026-12-08 | AWS-01: Section 15G (S3 credentials and least privilege, SES SMTP with required TLS, Nginx edge and proxy trust, database TLS, scans). Not approved. |

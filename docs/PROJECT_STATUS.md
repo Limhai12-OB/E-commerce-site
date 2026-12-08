@@ -6,15 +6,15 @@
 |---|---|
 | Document ID | PS-001 |
 | Title | Project Status |
-| Version | 1.8 |
+| Version | 1.9 |
 | Status | Draft — Pending Project Owner Review |
 | Date | 2026-12-08 |
-| Source baseline | Commit `1650636` on `main` (Task 19A), plus the uncommitted Task 20A changes |
+| Source baseline | Commit `2692573` on `main` (Task 20A), plus the uncommitted AWS-01 changes |
 | Approval | Not approved. No document in the repository has formal Business Owner approval. |
 
 ## 2. Summary
 
-The documentation baseline for the first commercial release is complete up to technical system design. Task 13 created the development foundation (Section 13). Task 14 implemented Milestone 1, the platform foundation, and Task 14.1 verified it (Section 14); the project owner accepted Milestone 1 for continued development. **Task 15A implemented the Milestone 2 backend**: categories, products and their lifecycle, variants and SKUs, prices with history, product images, and inventory with receiving, allocation transfers, approved adjustments, counts, sales holds, and the movement ledger (Section 16). Task 15A was accepted for continued development. **Task 16A implemented the cart, checkout, order, and inventory reservation backend** (Section 17): guest and customer carts, checkout with free delivery or pickup and offline payment methods, atomic order placement without overselling, order views, and staff confirmation. **Task 17A implemented the fulfillment, delivery, and pickup backend** (Section 18): preparation, delivery assignment, dispatch with stock deduction, delivery outcomes and rescheduling, pickup codes with verification and collection, uncollected order follow-up, the minimal offline payment record, order exceptions, and order completion. **Task 18A implemented the cancellation, returns, and customer support backend** (Section 19): customer cancellation requests and staff decisions, staff cancellation, failed-delivery recovery, returns with receipt and inspection, and the contact form with inquiry handling; product reviews are deferred by the owner. **Task 19A implemented reporting, analytics, notifications, and scheduled operations** (Section 20): dashboard overview, operational, performance and operational sales reports, CSV export, alerts, after-sales customer messages, delivery attempt history with notification administration and resend, recorded scheduled jobs with a low-stock monitor, and the return period setting. Online payment, refunds, and accounting revenue do not exist. The project owner decided to finish the whole backend before more frontend work, then deploy the backend to AWS manually (Section 15). Business decisions made by the project owner on 2026-12-08 are listed in Sections 16 to 20 (among them UBD-06, UBD-41, UBD-61, BA-A05, UBD-14, UBD-56, UBD-58, UBD-19 minimal payment record, interim UBD-25 guest restriction, BA-A04, BA-A06, and the Task 18A and 19A decisions); all other business policies remain unapproved.
+The documentation baseline for the first commercial release is complete up to technical system design. Task 13 created the development foundation (Section 13). Task 14 implemented Milestone 1, the platform foundation, and Task 14.1 verified it (Section 14); the project owner accepted Milestone 1 for continued development. **Task 15A implemented the Milestone 2 backend**: categories, products and their lifecycle, variants and SKUs, prices with history, product images, and inventory with receiving, allocation transfers, approved adjustments, counts, sales holds, and the movement ledger (Section 16). Task 15A was accepted for continued development. **Task 16A implemented the cart, checkout, order, and inventory reservation backend** (Section 17): guest and customer carts, checkout with free delivery or pickup and offline payment methods, atomic order placement without overselling, order views, and staff confirmation. **Task 17A implemented the fulfillment, delivery, and pickup backend** (Section 18): preparation, delivery assignment, dispatch with stock deduction, delivery outcomes and rescheduling, pickup codes with verification and collection, uncollected order follow-up, the minimal offline payment record, order exceptions, and order completion. **Task 18A implemented the cancellation, returns, and customer support backend** (Section 19): customer cancellation requests and staff decisions, staff cancellation, failed-delivery recovery, returns with receipt and inspection, and the contact form with inquiry handling; product reviews are deferred by the owner. **Task 19A implemented reporting, analytics, notifications, and scheduled operations** (Section 20): dashboard overview, operational, performance and operational sales reports, CSV export, alerts, after-sales customer messages, delivery attempt history with notification administration and resend, recorded scheduled jobs with a low-stock monitor, and the return period setting. Online payment, refunds, and accounting revenue do not exist. The project owner decided to finish the whole backend before more frontend work, then deploy the backend to AWS manually (Section 15). Business decisions made by the project owner on 2026-12-08 are listed in Sections 16 to 20 (among them UBD-06, UBD-41, UBD-61, BA-A05, UBD-14, UBD-56, UBD-58, UBD-19 minimal payment record, interim UBD-25 guest restriction, BA-A04, BA-A06, and the Task 18A, 19A, 20A and AWS-01 decisions); all other business policies remain unapproved. **Task 20A** verified the whole backend (Section 21, committed `2692573`). **AWS-01** built the S3 and Amazon SES (SMTP) adapters, completed FR-INV-011, added crash-point tests and prepared the manual AWS deployment (Section 22). Nothing is provisioned on AWS yet.
 
 ## 3. Phases
 
@@ -31,7 +31,9 @@ The documentation baseline for the first commercial release is complete up to te
 | Implementation | Fulfillment, delivery, and pickup backend (Task 17A) | Rest of the Milestone 4 backend except guest access (Section 18) | Committed (`2be56bf`) |
 | Implementation | Cancellation, returns, and support backend (Task 18A) | Most of the Milestone 5 backend (Section 19) | Committed (`b0f389a`) |
 | Implementation | Reporting, notifications, and scheduled operations backend (Task 19A) | Rest of the Milestone 5 backend (Section 20) | Committed (`1650636`) |
-| Verification | Backend integration, security verification and acceptance (Task 20A) | Whole backend (Section 21) | Verified locally; security fixes made; not committed; awaiting owner review |
+| Verification | Backend integration, security verification and acceptance (Task 20A) | Whole backend (Section 21) | Committed (`2692573`) |
+| Deployment preparation | Backend deployment preparation, S3 storage and final remediation (AWS-01) | S3 and SMTP adapters, FR-INV-011, crash-point tests, AWS deployment files and guide (Section 22) | Verified locally; not committed; nothing provisioned on AWS; awaiting owner review |
+| Deployment | Manual AWS learning deployment (AWS-02 to AWS-08) | Owner, following the guide | Not started |
 | Implementation | Rest of Milestones 3 to 6 | Application | Not started |
 
 ## 4. Baseline Figures (Verified on 2026-12-06)
@@ -655,9 +657,63 @@ Production email provider and guest messages (UBD-25), guest order tracking (UBD
 
 ### 21.6 Recommended Next Step
 
-Owner review of Task 20A. Then the deployment task: the S3 adapter, the email decision, and the manual AWS deployment of the learning or staging profile.
+Owner review of Task 20A (done; committed as `2692573`). Then the deployment task: AWS-01 (Section 22).
 
-## 22. Revision History
+## 22. AWS-01 — Backend Deployment Preparation, Cloud Storage and Final Remediation
+
+Full evidence: [AWS_01_BACKEND_DEPLOYMENT_PREPARATION_REPORT.md](08-development/AWS_01_BACKEND_DEPLOYMENT_PREPARATION_REPORT.md). Owner guide: [AWS_MANUAL_DEPLOYMENT_GUIDE.md](09-deployment/AWS_MANUAL_DEPLOYMENT_GUIDE.md). **Nothing was provisioned on AWS.**
+
+### 22.1 Delivered
+
+- S3 media adapter (`S3MediaStorage`, AWS SDK v2). The file-system adapter is kept for development.
+- SMTP sender for Amazon SES (`SmtpEmailSender`).
+- FR-INV-011: an approved reduction blocked by reservations records an INVENTORY order exception for each affected order (migration `V202612081510`, additive).
+- AC-ORD-001 crash-point tests.
+- Production start-up checks for storage and email.
+- Deployment files in `infrastructure/aws/`: Compose file for one EC2 instance, Nginx/HTTPS templates, RDS scripts, IAM policy examples, environment placeholders.
+- Images for ARM64 and AMD64.
+
+### 22.2 Verification (local, 2026-12-08)
+
+| Check | Result |
+|---|---|
+| `./mvnw -B -ntp verify` | 422 tests (119 unit, 303 integration), 0 failures, 0 errors, 0 skipped; 1 min 02 s |
+| New tests | S3MediaIT 10 (S3Mock emulator), InventoryExceptionIT 7, OrderPlacementCrashIT 3, SmtpEmailSenderIT 2, upgrade from Task 20A |
+| `scripts/dev.sh backend` | Development database upgraded 39 → 40 migrations; ready; public endpoints 200 |
+| RDS rehearsal | Provisioning script as a non-superuser on PostgreSQL 18.7; 40 migrations as `commerce_owner`; verification script clean |
+| Containers | ARM64 and AMD64 images ready; six unsafe configurations refused; bootstrap in the image; graceful shutdown |
+| Nginx, Compose | `nginx -t` OK; routing and proxy trust observed; Compose file valid |
+| Scans | OSV: 0 advisories (167 Maven packages; Alpine 3.24.4). gitleaks: nothing in committable files |
+
+### 22.3 Business Decisions Made by the Project Owner (2026-12-08)
+
+| Decision | Outcome |
+|---|---|
+| Data migration (FR-MIG-001 to 008) | The business starts with an empty database and enters catalog and opening stock by hand. Import, opening-count approval and migration report deferred; FR-MIG-008 met |
+| Sensitive-operation configuration (FR-STA-005) | Deferred; the fixed list stays |
+| Email provider | Amazon SES approved (rest of UBD-25 still open) |
+| EC2 CPU architecture | Not decided; both ARM64 and AMD64 documented |
+
+### 22.4 Readiness
+
+| Area | Classification |
+|---|---|
+| Backend development completion | Ready (owner-deferred and business-blocked items excepted) |
+| Local integration acceptance | Ready (Gate A now passed with conditions) |
+| AWS learning deployment preparation | Ready; AWS-07 needs a domain (UBD-37) |
+| Actual AWS deployment | Not started |
+| Production launch | Not ready |
+| Frontend integration | Ready |
+
+### 22.5 Still Open
+
+UBD-25 remainder, UBD-37, NFR-SEC-008, UBD-29, UBD-48, UBD-16, UBD-45, order access for the Business Owner and Administrator, bootstrap operator, SR-06 EXIF stripping, EC2 architecture, SES bounce processing (AWS01-05), and the commercial launch decisions (Section 10).
+
+### 22.6 Recommended Next Step
+
+Owner review of AWS-01. Then the owner performs AWS-02 to AWS-08 with guidance, one phase at a time.
+
+## 23. Revision History
 
 | Version | Date | Description |
 |---|---|---|
@@ -670,3 +726,4 @@ Owner review of Task 20A. Then the deployment task: the S3 adapter, the email de
 | 1.6 | 2026-12-08 | Task 18A: cancellation, returns, and support backend delivered, verification, owner decisions on reviews, support scope, paid cancellation, and return decisions, limitations, recommended next task (Section 19); Task 17A committed. |
 | 1.7 | 2026-12-08 | Task 19A: reporting, analytics, notifications, and scheduled operations backend delivered, verification, owner decisions on the return period, sales figures, additional analytics, after-sales messages, export, and timezone, limitations, next step (Section 20); Task 18A committed. |
 | 1.8 | 2026-12-08 | Task 20A: backend verification, security fixes, owner decisions on staff account changes, permission locks, media storage and omitted requirements, readiness (Section 21); Task 19A committed. |
+| 1.9 | 2026-12-08 | AWS-01: Section 22 (S3 and SMTP adapters, FR-INV-011, crash-point tests, deployment preparation, owner decisions on FR-MIG, FR-STA-005, SES and EC2 architecture, readiness); Task 20A marked committed. |

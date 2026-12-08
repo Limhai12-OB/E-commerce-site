@@ -106,11 +106,25 @@ app:
     # Product image uploads (EP-MED-01) only: 10 MB image (TGT-29, proposed) plus multipart overhead.
     max-upload-request-bytes: 11534336
   media:
-    # filesystem (development only) or empty (uploads answer 503 STORAGE_NOT_CONFIGURED). The S3 adapter of
-    # INTEGRATION_DESIGN.md Section 5 is built with deployment, which is deferred.
+    # filesystem (development only), s3 (Amazon S3 or an S3-compatible emulator, AWS-01), or empty (uploads answer
+    # 503 STORAGE_NOT_CONFIGURED). Production requires s3.
     storage: ${APP_STORAGE_MODE:}
     filesystem-root: ${APP_MEDIA_ROOT:}
     max-upload-size: 10MB
+    s3:
+      # Credentials never appear here: the AWS default provider chain supplies them (EC2 instance profile).
+      bucket: ${APP_S3_BUCKET:}
+      region: ${APP_S3_REGION:}
+      key-prefix: ${APP_S3_KEY_PREFIX:}
+      # Emulator only (local development and tests); production refuses an endpoint override over http.
+      endpoint: ${APP_S3_ENDPOINT:}
+      path-style: ${APP_S3_PATH_STYLE:false}
+      # Fixed dummy credentials for the local S3Mock emulator only; refused in production.
+      test-credentials: ${APP_S3_TEST_CREDENTIALS:false}
+      connect-timeout: ${APP_S3_CONNECT_TIMEOUT:3s}
+      request-timeout: ${APP_S3_REQUEST_TIMEOUT:20s}
+      call-timeout: ${APP_S3_CALL_TIMEOUT:45s}
+      max-attempts: ${APP_S3_MAX_ATTEMPTS:3}
   crypto:
     data-key: ${APP_DATA_KEY:}
     lookup-key: ${APP_LOOKUP_KEY:}
@@ -128,6 +142,10 @@ app:
     export-max-rows: ${APP_REPORTING_EXPORT_MAX_ROWS:50000}
   notifications:
     poll-interval: ${APP_NOTIFICATIONS_POLL_INTERVAL:5s}
+    email:
+      # smtp (production: Amazon SES SMTP or another relay, AWS-01) or disabled. Local development uses the
+      # dev-notifications profile (Mailpit) instead.
+      transport: ${APP_MAIL_TRANSPORT:}
   inventory:
     low-stock-interval: ${APP_INVENTORY_LOW_STOCK_INTERVAL:PT15M}
 

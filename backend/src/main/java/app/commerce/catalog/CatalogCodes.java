@@ -21,6 +21,8 @@ public final class CatalogCodes {
     public static final String UNSUPPORTED_IMAGE = "UNSUPPORTED_IMAGE";
     public static final String IMAGE_TOO_LARGE = "IMAGE_TOO_LARGE";
     public static final String STORAGE_NOT_CONFIGURED = "STORAGE_NOT_CONFIGURED";
+    /** AWS-01: the configured object store failed (timeout, access denied, unavailable). */
+    public static final String STORAGE_UNAVAILABLE = "STORAGE_UNAVAILABLE";
 
     private CatalogCodes() {
     }

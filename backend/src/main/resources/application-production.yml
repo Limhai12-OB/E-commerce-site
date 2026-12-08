@@ -3,6 +3,27 @@
 spring:
   flyway:
     enabled: false
+  # AWS-01: production email over SMTP (Amazon SES SMTP approved). Used only when APP_MAIL_TRANSPORT=smtp; the
+  # username and password are the SES SMTP credentials (not AWS access keys) and come from the environment only.
+  mail:
+    host: ${APP_MAIL_HOST:}
+    port: ${APP_MAIL_PORT:587}
+    # smtp with STARTTLS (port 587) or smtps for implicit TLS (port 465).
+    protocol: ${APP_MAIL_PROTOCOL:smtp}
+    username: ${APP_MAIL_USERNAME:}
+    password: ${APP_MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: ${APP_MAIL_STARTTLS_REQUIRED:true}
+      mail.smtp.ssl.checkserveridentity: true
+      mail.smtps.ssl.checkserveridentity: true
+      mail.smtp.connectiontimeout: ${APP_MAIL_CONNECT_TIMEOUT_MS:10000}
+      mail.smtp.timeout: ${APP_MAIL_READ_TIMEOUT_MS:10000}
+      mail.smtp.writetimeout: ${APP_MAIL_WRITE_TIMEOUT_MS:10000}
+      mail.smtps.connectiontimeout: ${APP_MAIL_CONNECT_TIMEOUT_MS:10000}
+      mail.smtps.timeout: ${APP_MAIL_READ_TIMEOUT_MS:10000}
+      mail.smtps.writetimeout: ${APP_MAIL_WRITE_TIMEOUT_MS:10000}
 
 server:
   # TLS ends at the load balancer; trust its forwarded headers so that secure cookies and redirects
@@ -15,6 +36,10 @@ app:
     # Required and without a default: NFR-SEC-008 is proposed, so the operator states the policy
     # (SENSITIVE_PERMISSIONS or ALL_STAFF). There is no value that turns the second factor off.
     staff-second-factor: ${APP_STAFF_SECOND_FACTOR:}
+
+  notifications:
+    from: ${APP_MAIL_FROM:}
+    from-name: ${APP_MAIL_FROM_NAME:}
 
 logging:
   structured:

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-API-INV |
 | Title | Backend REST API Inventory and Authorization Audit (Task 20A, backend acceptance) |
-| Version | 1.1 |
+| Version | 1.2 |
 | Date | 2026-12-08 |
 | Status | Draft — Pending Project Owner Review |
 | Scope | Every `@GetMapping`, `@PostMapping`, `@PutMapping`, `@PatchMapping`, `@DeleteMapping` in `backend/src/main/java/app/commerce/**/*Controller.java` (23 controllers), the four `SecurityFilterChain` beans, and the springdoc configuration |
@@ -639,3 +639,4 @@ The Task 20A security review found and fixed the account-takeover paths of A19, 
 |---|---|---|
 | 1.0 | 2026-12-08 | Initial backend API inventory (187 endpoints), comparison with API-001 v1.6, OpenAPI and documentation-CSP review, and authorization audit for Task 20A. Draft — Pending Project Owner Review. |
 | 1.1 | 2026-12-08 | Task 20A changes: A19, A21 and A23 answer 202 with an approval request for accounts holding sensitive permissions (SR-01); A28 and A29 approver rules, `setupToken` and `no-store` (SR-01, SR-02); StaffController line numbers refreshed. Section 1.3 corrected (which endpoints send `Idempotent-Replayed`); Section 1.5 lists every 503 `TRY_AGAIN` cause, including password-hashing saturation (SR-04), and the problem `type` prefix. D-1 to D-3 marked corrected in API-001 v1.7. Endpoint count unchanged (187). Draft — Pending Project Owner Review. |
+| 1.2 | 2026-12-08 | AWS-01: A29 409 `BLOCKED_BY_RESERVATIONS` carries `affectedOrders` and records INVENTORY order exceptions; `ExceptionView.stockAdjustmentId` (A96 to A98); media endpoints may answer 503 `STORAGE_UNAVAILABLE`. No endpoint added or removed. |

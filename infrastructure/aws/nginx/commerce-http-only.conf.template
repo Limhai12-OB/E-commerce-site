@@ -1,0 +1,15 @@
+# AWS-01 — Temporary HTTP-only configuration, used ONCE before the first certificate exists (AWS-07):
+# serves the Let's Encrypt HTTP-01 challenge and nothing else. Replace with commerce.conf.template afterwards.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name api.example.invalid;
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+    location / {
+        return 404;
+    }
+}

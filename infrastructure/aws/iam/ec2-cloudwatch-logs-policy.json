@@ -1,0 +1,14 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ShipContainerLogsToOneLogGroup",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
+      "Resource": [
+        "arn:aws:logs:<aws-region>:<account-id>:log-group:/commerce/learning:*",
+        "arn:aws:logs:<aws-region>:<account-id>:log-group:/commerce/learning:log-stream:*"
+      ]
+    }
+  ]
+}

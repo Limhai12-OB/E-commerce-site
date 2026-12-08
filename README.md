@@ -3,18 +3,20 @@
 Single-business e-commerce platform for a retailer in Phnom Penh: a Khmer-first customer storefront, an English
 administration dashboard, and a Spring Boot modular monolith on PostgreSQL.
 
-> **Status: backend verified locally (Task 20A: integration, security verification, and acceptance; awaiting owner review).** Customer accounts, staff
-> sign-in with a second factor, roles and permissions, approvals, the audit log, and business settings are built and
-> have screens. The catalog, inventory, cart, checkout (free delivery, or pickup for signed-in customers, paid in cash
-> on delivery or at pickup), order placement with stock reservation, staff confirmation, preparation, delivery and
-> pickup with stock deduction at handover, pickup codes, offline payment recording, order completion, cancellation
-> requests and staff cancellation, failed-delivery recovery, returns with inspection, the support contact form,
-> operational reports with CSV export, alerts, customer messages with delivery history, and recorded scheduled jobs
-> exist as backend APIs only. The project owner is completing the whole backend first, then deploying it to AWS
-> manually, then building the screens. There are no refunds, product reviews, guest order tracking, or online payment
-> yet, and the system is not production-ready: production media storage (S3 adapter) and a production email provider
-> are still missing. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
-> [Task 20A acceptance report](docs/08-development/TASK_20A_BACKEND_ACCEPTANCE_REPORT.md).
+> **Status: backend prepared for a manual AWS deployment (AWS-01; awaiting owner review). Nothing is deployed yet.**
+> Customer accounts, staff sign-in with a second factor, roles and permissions, approvals, the audit log, and business
+> settings are built and have screens. The catalog, inventory, cart, checkout (free delivery, or pickup for signed-in
+> customers, paid in cash on delivery or at pickup), order placement with stock reservation, staff confirmation,
+> preparation, delivery and pickup with stock deduction at handover, pickup codes, offline payment recording, order
+> completion, cancellation requests and staff cancellation, failed-delivery recovery, returns with inspection, the
+> support contact form, operational reports with CSV export, alerts, customer messages with delivery history, and
+> recorded scheduled jobs exist as backend APIs only. Product images are stored in Amazon S3 in deployed environments
+> and customer email is sent through Amazon SES (SMTP); both are verified locally against emulators only. The project
+> owner deploys the backend to AWS manually next, following the
+> [AWS manual deployment guide](docs/09-deployment/AWS_MANUAL_DEPLOYMENT_GUIDE.md), then builds the screens. There are
+> no refunds, product reviews, guest order tracking, guest messages, or online payment yet, and the system is not
+> production-ready. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
+> [AWS-01 report](docs/08-development/AWS_01_BACKEND_DEPLOYMENT_PREPARATION_REPORT.md).
 
 ## Repository Layout
 
@@ -24,6 +26,7 @@ administration dashboard, and a Spring Boot modular monolith on PostgreSQL.
 | `frontend/` | pnpm workspace: `apps/storefront`, `apps/admin`, shared `packages/` (`tokens`, `ui`, `api-client`, `validation`, `config`), `e2e/` Playwright tests |
 | `infrastructure/local/` | PostgreSQL initialization for local development (roles and database) |
 | `infrastructure/docker/` | Container images for the backend, storefront, and dashboard |
+| `infrastructure/aws/` | AWS learning deployment files (Compose file, Nginx templates, RDS scripts, IAM policy examples, environment placeholders); nothing provisioned |
 | `scripts/dev.sh` | Developer commands (setup, database, run, test) |
 | `docker-compose.yml` | Local PostgreSQL (default), Mailpit (`mail` profile), S3Mock (`storage` profile) |
 | `.github/` | CI workflows (backend, frontend, security) and Dependabot |
@@ -142,7 +145,9 @@ docker build -f infrastructure/docker/admin.Dockerfile      -t commerce-admin:de
 ```
 
 The images run as a non-root user and hold no secrets; configuration comes from environment variables. Nothing is
-pushed to a registry, and no cloud resource is provisioned by this repository yet.
+pushed to a registry, and no cloud resource is provisioned by this repository. For the AWS learning deployment, build
+the backend image for the instance's CPU (`docker buildx build --platform linux/arm64` or `linux/amd64`) and follow
+`infrastructure/aws/` with the [AWS manual deployment guide](docs/09-deployment/AWS_MANUAL_DEPLOYMENT_GUIDE.md).
 
 ## Continuous Integration
 
@@ -172,11 +177,13 @@ reservations), the [Task 17A report](docs/08-development/TASK_17A_BACKEND_IMPLEM
 delivery, pickup), the [Task 18A report](docs/08-development/TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md) (cancellation,
 returns, support), the [Task 19A report](docs/08-development/TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md) (reports,
 export, notifications, scheduled jobs), the [Task 20A acceptance report](docs/08-development/TASK_20A_BACKEND_ACCEPTANCE_REPORT.md)
-(verification, security fixes, readiness, frontend and deployment handoff), then [ARCHITECTURE.md](docs/04-system-architecture/ARCHITECTURE.md),
+(verification, security fixes, readiness, frontend and deployment handoff), the
+[AWS-01 report](docs/08-development/AWS_01_BACKEND_DEPLOYMENT_PREPARATION_REPORT.md) (S3 and SES adapters, deployment
+preparation) with the [AWS manual deployment guide](docs/09-deployment/AWS_MANUAL_DEPLOYMENT_GUIDE.md), then [ARCHITECTURE.md](docs/04-system-architecture/ARCHITECTURE.md),
 [MODULE_DESIGN.md](docs/04-system-architecture/MODULE_DESIGN.md),
 [DEVELOPMENT_PLAN.md](docs/08-development/DEVELOPMENT_PLAN.md), and
 [UI_DESIGN_SYSTEM.md](docs/03-product-design/UI_DESIGN_SYSTEM.md). Security controls as implemented:
-[SECURITY_ARCHITECTURE.md](docs/04-system-architecture/SECURITY_ARCHITECTURE.md) Sections 15, 15A, and 15B; first-owner set-up:
+[SECURITY_ARCHITECTURE.md](docs/04-system-architecture/SECURITY_ARCHITECTURE.md) Sections 15 to 15G; first-owner set-up:
 [BOOTSTRAP.md](docs/09-deployment/BOOTSTRAP.md).
 
 ## Troubleshooting

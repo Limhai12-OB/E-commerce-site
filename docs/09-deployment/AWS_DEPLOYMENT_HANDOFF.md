@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | OPS-003 |
 | Title | AWS Deployment Handoff — Backend |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Project Owner Review |
 | Phase | Task 20A — Backend acceptance |
 | Date | 2026-12-08 |
@@ -14,7 +14,9 @@
 | Related documents | [Infrastructure](INFRASTRUCTURE.md), [Bootstrap](BOOTSTRAP.md), [ADR-010](../04-system-architecture/ADR/ADR-010-aws-hosting.md) |
 | Approval | Not approved. |
 
-> **Nothing was provisioned on AWS in Task 20A.** All evidence comes from the developer computer (Docker, local PostgreSQL, disposable databases).
+> **AWS-01 update.** Profile (a) is now detailed, step by step, in [AWS_MANUAL_DEPLOYMENT_GUIDE.md](AWS_MANUAL_DEPLOYMENT_GUIDE.md) (OPS-004), with the files in `infrastructure/aws/` (Compose file, Nginx templates, RDS scripts, IAM policies, environment placeholders). Where this document and the guide differ, the guide is current. The S3 adapter and the SMTP sender now exist; the owner approved Amazon SES (2026-12-08).
+>
+> **Nothing was provisioned on AWS in Task 20A or AWS-01.** All evidence comes from the developer computer (Docker, local PostgreSQL, disposable databases).
 >
 > **No prices are given.** This document lists components only. The project owner must price each profile with the AWS Pricing Calculator for the chosen region before deciding (ADR-010, INFRASTRUCTURE.md Section 3).
 >
@@ -29,8 +31,8 @@
 | Compute | One container host (for example one EC2 instance running Docker, or one ECS service with one task) | ECS (for example Fargate) service behind an Application Load Balancer |
 | Entry point | Nginx on the host (or a single ALB) terminating TLS | ALB with ACM certificate (CloudFront in front is optional, per INFRASTRUCTURE.md 3.1) |
 | Database | RDS for PostgreSQL 18, Single-AZ, automated backups | RDS for PostgreSQL 18, Multi-AZ, automated backups + point-in-time recovery |
-| Media | S3 bucket **only once the S3 adapter exists**; until then uploads answer 503 and products cannot be published | S3 private bucket + S3 adapter (required) |
-| Email | None (UBD-25 open) | Amazon SES or another provider **once UBD-25 is decided** and an adapter exists |
+| Media | S3 private bucket, `APP_STORAGE_MODE=s3`, credentials from the EC2 instance profile (AWS-01 adapter) | S3 private bucket, adapter credentials from the task role |
+| Email | Amazon SES SMTP (owner approval 2026-12-08); `APP_MAIL_TRANSPORT=disabled` until SES is out of the sandbox | Amazon SES SMTP, verified domain with DKIM, SPF and DMARC |
 | Secrets | SSM Parameter Store SecureString or Secrets Manager | Secrets Manager (or SSM SecureString), read by task roles |
 | Logs / alarms | CloudWatch Logs (container log driver), basic alarms | CloudWatch Logs with retention, alarms (Section 4.9) |
 | WAF | No | Optional (AWS WAF on ALB or CloudFront) |
@@ -52,7 +54,7 @@ Both profiles run the same image with `SPRING_PROFILES_ACTIVE=production`; the a
 | TLS | Certificate on Nginx (for example from a public CA) or ACM on a single ALB | Needs a domain name (UBD-37); a test subdomain is enough |
 | Secrets | SSM Parameter Store SecureString or Secrets Manager | Separate values from any other environment |
 | Logs | CloudWatch Logs via the Docker `awslogs` driver or the ECS log configuration | Set a retention period |
-| Media | Not available until the S3 adapter exists | See Section 3.10 |
+| Media | S3 bucket through `S3MediaStorage` | Guide Section 7 (AWS-05) |
 
 ### 3.2 Environment settings mapping
 
@@ -70,7 +72,9 @@ Both profiles run the same image with `SPRING_PROFILES_ACTIVE=production`; the a
 | `APP_STORAGE_MODE` | **empty** (any value is refused until the adapter exists) |
 | `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` | Regular expression matching only the Nginx address as seen by the container (for example the Docker bridge gateway, or `127\.0\.0\.1` with host networking); for a single ALB, the ALB subnets |
 | `SERVER_PORT` | Do not set (image expects 8080) |
-| `APP_S3_BUCKET`, `APP_S3_REGION` | Not read by the backend today |
+| `APP_STORAGE_MODE`, `APP_S3_BUCKET`, `APP_S3_REGION`, `APP_S3_KEY_PREFIX` | `s3`, bucket, region, `media/` (AWS-01; see `infrastructure/aws/backend.env.example`) |
+| `APP_MAIL_TRANSPORT`, `APP_MAIL_*` | `disabled`, later `smtp` with the SES SMTP endpoint and credentials (AWS-08) |
+| `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` | `172\.30\.0\.10` (Nginx's fixed address on the Compose network) |
 | `APP_DB_POOL_SIZE`, `APP_REPORTING_*`, `APP_NOTIFICATIONS_POLL_INTERVAL`, `APP_INVENTORY_LOW_STOCK_INTERVAL` | Defaults |
 
 ### 3.3 Network and security groups
@@ -147,8 +151,8 @@ Single instance. All shared state (sessions, throttle counters, idempotency keys
 
 ### 3.10 Open dependencies for this profile
 
-- **S3 adapter (owner decision 2026-12-08: deployment-task dependency).** Without it, image uploads answer 503 `STORAGE_NOT_CONFIGURED`, so **products cannot be published** on staging. Catalog, cart, checkout and staff workflows that do not need new images can still be exercised.
-- **UBD-25 email.** No messages are sent; customer recovery answers 503 `CHANNEL_NOT_CONFIGURED`; registration has no contact verification.
+- **S3 adapter:** built in AWS-01 (`S3MediaStorage`); the bucket and role are created in AWS-05.
+- **UBD-25 remainder:** customer email through SES is built (AWS-01); guests still receive no message and registration has no contact verification. Recovery answers 503 `CHANNEL_NOT_CONFIGURED` only while `APP_MAIL_TRANSPORT=disabled`.
 - UBD-37 domain (certificate, origins, link bases); NFR-SEC-008 value; bootstrap operator decision.
 
 ## 4. Profile (b): Production
@@ -162,8 +166,8 @@ Single instance. All shared state (sessions, throttle counters, idempotency keys
 | Compute | ECS service, at least 2 backend tasks spread over two zones, rolling deployment with deployment circuit breaker | |
 | Load balancer | Application Load Balancer, HTTPS listener with ACM certificate, HTTP→HTTPS redirect | Optional CloudFront and AWS WAF in front |
 | Database | RDS for PostgreSQL 18 Multi-AZ, encrypted (KMS), `rds.force_ssl=1`, automated backups with point-in-time recovery, deletion protection | Optional read replica for reports later (INFRASTRUCTURE.md 3.2) |
-| Media | S3 private bucket, versioning, encryption, Block Public Access; S3 adapter in the backend; access through the task role | Adapter must be built and its settings added to the start-up checks |
-| Email | Amazon SES (candidate) or another provider, after UBD-25; verified sender domain | Adapter to be built |
+| Media | S3 private bucket, versioning, encryption, Block Public Access; S3 adapter in the backend; access through the task role | Adapter built in AWS-01; settings `APP_S3_*`. Settings added to the start-up checks |
+| Email | Amazon SES (approved 2026-12-08); verified sender domain | `SmtpEmailSender` built in AWS-01 |
 | Secrets | Secrets Manager (or SSM SecureString); injected as ECS task secrets | Migration secret readable only by the migration task's role |
 | Logs and alarms | CloudWatch Logs with retention; CloudWatch alarms | Section 4.9 |
 | Registry | ECR with scan on push; immutable tags | |
@@ -181,8 +185,8 @@ As Section 3.2, with these differences:
 | `APP_STAFF_SECOND_FACTOR` | Owner's choice (NFR-SEC-008) |
 | `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` | Regular expression matching only the ALB subnets' private addresses |
 | `APP_DB_POOL_SIZE` | Default 10; (pool × maximum task count) + one-off tasks must stay below the RDS connection limit |
-| `APP_STORAGE_MODE` | Empty until the S3 adapter exists; then the adapter's value and its new required settings (bucket, region) |
-| Email settings | Defined by the future email adapter (UBD-25) |
+| `APP_STORAGE_MODE` | `s3` with `APP_S3_BUCKET`, `APP_S3_REGION`, `APP_S3_KEY_PREFIX` (AWS-01) |
+| Email settings | `APP_MAIL_TRANSPORT=smtp`, `APP_MAIL_HOST`, `APP_MAIL_PORT`, `APP_MAIL_USERNAME`, `APP_MAIL_PASSWORD` (secret), `APP_MAIL_FROM`, `APP_MAIL_FROM_NAME` (AWS-01) |
 
 ### 4.3 Network and security groups
 
@@ -219,7 +223,7 @@ First deployment:
 
 1. Network, security groups, VPC endpoints.
 2. RDS Multi-AZ (encrypted, `rds.force_ssl=1`, backups + PITR, deletion protection, not public).
-3. S3 bucket (once the adapter exists); SES set-up (once UBD-25 is decided).
+3. S3 bucket; SES domain identity and production access.
 4. Secrets.
 5. ECR repository; image built, scanned, pushed with an immutable tag.
 6. ECS cluster, task definitions (service, migration, bootstrap), IAM task roles (least privilege), CloudWatch log groups with retention.
@@ -279,7 +283,7 @@ Run from outside (internet) unless stated. Expected results are those observed o
 | V-9 | On the database: `SELECT usename, ssl FROM pg_stat_ssl JOIN pg_stat_activity USING (pid) WHERE datname = 'commerce'` | Service connections use `commerce_app` with `ssl = t` |
 | V-10 | `commerce.flyway_schema_history` | All rows successful; latest version equals the release |
 | V-11 | Client address | Repeated wrong sign-ins from one client reach 429 for that client only; another client unaffected |
-| V-12 | Product image upload | 503 `STORAGE_NOT_CONFIGURED` until the S3 adapter exists; success afterwards |
+| V-12 | Product image upload | 201; the object appears under `media/products/` in the bucket (AWS-01 adapter; guide AWS-05/AWS-07) |
 | V-13 | Customer recovery request | 503 `CHANNEL_NOT_CONFIGURED` until an email adapter exists (UBD-25) |
 | V-14 | Next day: scheduled jobs | `audit-chain-verification` and `inventory-ledger-check` succeeded once (not once per task) |
 | V-15 | Graceful stop of one task | In-flight requests complete; no 5xx at the ALB during a rolling update |
@@ -289,3 +293,4 @@ Run from outside (internet) unless stated. Expected results are those observed o
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0 | 2026-12-08 | Task 20A (backend acceptance) | First handoff: learning/staging and production profiles, settings mapping, routing, migration/bootstrap order, verification. Nothing provisioned; no prices |
+| 1.1 | 2026-12-08 | AWS-01 | Points to AWS_MANUAL_DEPLOYMENT_GUIDE.md for Profile (a); S3 and SES rows and settings updated (adapters built, SES approved). |

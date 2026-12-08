@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | SA-004 |
 | Title | Integration Design |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -18,9 +18,9 @@
 
 | Integration | Direction | Release 1 status | Selected technical approach | Blocking decision |
 |---|---|---|---|---|
-| Object storage | Outbound | Selected | S3 API through a `MediaStorage` port; file system adapter locally | None |
+| Object storage | Outbound | Built (AWS-01) | `S3MediaStorage` through the `MediaStorage` port; file system adapter locally | None |
 | In-app notifications | Internal | Selected | Database rows written by event listeners | None |
-| External notifications (messages to customers and verification codes) | Outbound | Conditional | `ExternalMessageChannel` port; provider adapter added when chosen | UBD-25 |
+| External notifications (messages to customers and verification codes) | Outbound | Email built (AWS-01); guest channel conditional | `EmailSender` port; `SmtpEmailSender` for Amazon SES SMTP (owner approval 2026-12-08) | UBD-25 for guests and contact verification |
 | Payment provider | Both (requests, callbacks) | Deferred | `PaymentProvider` port only | UBD-10, UBD-11, UBD-57 |
 | Exchange rate source | Inbound data | Deferred | `ExchangeRateSource` port only | UBD-07, UBD-08, UBD-09 |
 | Delivery providers | Outbound | Not in Release 1 | Manual assignment (FR-DLV-003); provider integration FR-DLV-013 is Release 2 | UBD-12 |
@@ -79,11 +79,15 @@ There is no job that cancels or expires pickup orders, cash-on-delivery orders, 
 
 | Aspect | Design |
 |---|---|
-| Port | `MediaStorage.put(key, stream, contentType)`, `open(key)`, `delete(key)` |
-| Production adapter | AWS SDK for Java 2.x S3 client; private bucket; server-side encryption with KMS; versioning on for recovery (TGT-27, proposed) |
-| Local adapter | File system directory outside the repository; optional S3-compatible emulator profile for adapter tests |
-| Consistency | Object stored first, then the database row; on database failure the object becomes an orphan removed by the cleanup job |
-| Serving | The storefront image optimizer reads originals through a backend media endpoint restricted to the private network and serves variants through the CDN |
+| Port | `MediaStorage`: `put(key, bytes, contentType)`, `read(key)`, `exists(key)`, `delete(key)`, `keysOlderThan(instant)` (orphan clean-up) |
+| Production adapter (AWS-01) | `S3MediaStorage`: AWS SDK for Java 2.x S3 client with the URL-connection HTTP client (Netty and Apache clients excluded), standard retry strategy (`APP_S3_MAX_ATTEMPTS`, default 3), connect/attempt/call timeouts. Credentials from the default provider chain: on EC2 the instance profile through IMDSv2 (metadata hop limit 2 for containers); no access keys in configuration |
+| Bucket | Private; Block Public Access on; SSE-S3 (SSE-KMS optional); versioning on (TGT-27, proposed) with a lifecycle rule for non-current versions; bucket policy denies non-TLS requests (`infrastructure/aws/iam/`) |
+| Object keys | Server-generated: `<APP_S3_KEY_PREFIX>products/<product-id>/<media-id>.<jpg, png or webp>` (prefix default empty, production `media/`). Client file names are never used. The IAM role may only Put/Get/Delete under `<bucket>/media/products/*` and list that prefix |
+| Errors | Missing key → 404 to the caller; every other store failure (wrong bucket, denied, timeout, unreachable) → 503 `STORAGE_UNAVAILABLE` with `Retry-After: 30` and a warning log naming operation, status and error code (no credentials) |
+| Local adapter | File system directory outside the repository (development and most tests). S3 adapter tests run against the S3Mock emulator container (`S3MediaIT`); never against AWS |
+| Consistency | Object stored first, then the database row. If the transaction does not commit, the object is deleted after completion; if that delete also fails, the object is an orphan for the clean-up job. Deletion of an object happens only after the database commit. The orphan clean-up job lists only `<prefix>products/` and deletes keys that match the generated pattern, are older than `orphan-grace` (24 h) and have no database row |
+| Serving | The storefront image optimizer reads originals through `GET /api/v1/internal/media/*/original` on the private network; the edge (Nginx template in AWS-01, ALB in Profile B) answers 404 for `/api/v1/internal/`. Only published products are served; EXIF metadata is not stripped (SR-06). No public bucket and no pre-signed URLs |
+| Selection | `APP_STORAGE_MODE=s3` (required in production; empty, `filesystem` and emulator settings are refused at start-up) |
 
 ## 6. Notification Delivery
 
@@ -112,7 +116,8 @@ sequenceDiagram
 - Content is rendered from templates per locale (`km`, `en`) using the order's stored language (FR-NOT-009).
 - Payloads contain the data needed for the template and no secrets; pickup codes are not sent in messages.
 - Verification codes take a separate synchronous path: `VerificationCodeSender` sends immediately after the challenge commits and does not store the code.
-- External sending is Conditional on UBD-25. Until a provider is chosen, production has only in-app notifications for registered customers; guests receive nothing externally, which keeps guest verification and recovery as launch blockers.
+- External email (AWS-01): the owner approved Amazon SES on 2026-12-08. `SmtpEmailSender` sends over SMTP with required STARTTLS (port 587) or implicit TLS (465), authenticated with SES SMTP credentials, UTF-8, with a sender display name. It is selected by `APP_MAIL_TRANSPORT=smtp`; `disabled` turns the email channel off deliberately, and production refuses any other value. Failures map to the outbox categories: rejected recipient or invalid message permanent; authentication or connection failure temporary (retried). Bounce and complaint processing is not built (AWS01-05); SES's account suppression list applies.
+- Guests still receive nothing externally (no channel for a phone number) and contact verification is not built: UBD-25 remains open for these.
 - Development uses a capture adapter (for example a local mail catcher) in the `local` profile only.
 
 ## 7. Payment Provider Boundary (Deferred)
@@ -142,3 +147,4 @@ Release 1 has no delivery provider integration. Delivery parties are records (`d
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial integration design for Task 12. Not approved. |
+| 1.1 | 2026-12-08 | AWS-01: object storage as built (`S3MediaStorage`, keys, errors, consistency, serving) and email over Amazon SES SMTP (owner approval). Not approved. |

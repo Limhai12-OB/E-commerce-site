@@ -148,7 +148,8 @@ class OrderAdminService {
     // ---- EP-ORD-08 to EP-ORD-10 order exceptions ----------------------------------------------------------------
 
     record ExceptionView(UUID id, String orderReference, String source, String description, String state,
-            UUID assignedTo, UUID raisedBy, Instant raisedAt, String resolution, UUID resolvedBy, Instant resolvedAt) {
+            UUID assignedTo, UUID raisedBy, Instant raisedAt, String resolution, UUID resolvedBy, Instant resolvedAt,
+            UUID stockAdjustmentId) {
     }
 
     record RaiseInput(String orderReference, String description, UUID assignedTo) {
@@ -245,7 +246,8 @@ class OrderAdminService {
                 rs.getString("source"), rs.getString("description"), rs.getString("state"),
                 rs.getObject("assigned_to", UUID.class), rs.getObject("raised_by", UUID.class),
                 rs.getTimestamp("raised_at").toInstant(), rs.getString("resolution"),
-                rs.getObject("resolved_by", UUID.class), resolved == null ? null : resolved.toInstant());
+                rs.getObject("resolved_by", UUID.class), resolved == null ? null : resolved.toInstant(),
+                rs.getObject("stock_adjustment_id", UUID.class));
     }
 
     private static String text(String field, String value) {

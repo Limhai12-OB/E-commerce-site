@@ -50,7 +50,7 @@ class ProductionSafetyCheckTest {
     /** Task 20A (G-02, G-06, G-09). */
     @Test
     void refusesUnknownStorageSharedKeysAndTheMigrationRoleAtRuntime() {
-        assertThat(ProductionSafetyCheck.violations(production().withProperty("app.media.storage", "s3"), SECURE))
+        assertThat(ProductionSafetyCheck.violations(production().withProperty("app.media.storage", "minio"), SECURE))
             .singleElement().asString().contains("not a known adapter");
         assertThat(ProductionSafetyCheck.violations(production().withProperty("app.crypto.data-key", "same")
                 .withProperty("app.crypto.lookup-key", "same"), SECURE)).singleElement().asString()
@@ -106,10 +106,45 @@ class ProductionSafetyCheckTest {
 
     @Test
     void requiresAnExplicitStaffSecondFactorPolicy() {
-        MockEnvironment environment = new MockEnvironment();
-        environment.setActiveProfiles("production");
-        assertThat(ProductionSafetyCheck.violations(environment, SECURE)).singleElement().asString()
+        MockEnvironment without = new MockEnvironment().withProperty("app.media.storage", "s3")
+            .withProperty("app.notifications.email.transport", "disabled");
+        without.setActiveProfiles("production");
+        assertThat(ProductionSafetyCheck.violations(without, SECURE)).singleElement().asString()
             .contains("staff-second-factor");
+    }
+
+    /** AWS-01: object storage is required and emulator settings are refused. */
+    @Test
+    void requiresS3StorageWithoutEmulatorSettings() {
+        MockEnvironment none = production().withProperty("app.media.storage", "");
+        assertThat(ProductionSafetyCheck.violations(none, SECURE)).singleElement().asString()
+            .contains("must be s3");
+        assertThat(ProductionSafetyCheck.violations(production().withProperty("app.media.s3.test-credentials", "true"),
+                SECURE)).singleElement().asString().contains("test-credentials");
+        assertThat(ProductionSafetyCheck.violations(production().withProperty("app.media.s3.endpoint",
+                "http://localhost:9090"), SECURE)).singleElement().asString().contains("endpoint");
+        assertThat(ProductionSafetyCheck.violations(production().withProperty("app.media.s3.endpoint",
+                "https://s3.ap-southeast-1.amazonaws.com"), SECURE)).isEmpty();
+    }
+
+    /** AWS-01: the email transport is explicit; SMTP needs credentials, a sender, and TLS. */
+    @Test
+    void requiresAnExplicitAndEncryptedEmailTransport() {
+        assertThat(ProductionSafetyCheck.violations(production().withProperty("app.notifications.email.transport", ""),
+                SECURE)).singleElement().asString().contains("smtp or disabled");
+        MockEnvironment smtp = production().withProperty("app.notifications.email.transport", "smtp")
+            .withProperty("spring.mail.host", "email-smtp.ap-southeast-1.amazonaws.com")
+            .withProperty("spring.mail.username", "smtp-user").withProperty("spring.mail.password", "smtp-secret")
+            .withProperty("app.notifications.from", "no-reply@shop.example.test")
+            .withProperty("spring.mail.properties.mail.smtp.starttls.required", "true");
+        assertThat(ProductionSafetyCheck.violations(smtp, SECURE)).isEmpty();
+        smtp.setProperty("spring.mail.properties.mail.smtp.starttls.required", "false");
+        assertThat(ProductionSafetyCheck.violations(smtp, SECURE)).singleElement().asString().contains("TLS");
+        smtp.setProperty("spring.mail.protocol", "smtps");
+        assertThat(ProductionSafetyCheck.violations(smtp, SECURE)).isEmpty();
+        smtp.setProperty("spring.mail.password", "");
+        assertThat(ProductionSafetyCheck.violations(smtp, SECURE)).singleElement().asString()
+            .contains("spring.mail.password");
     }
 
     @Test
@@ -121,7 +156,8 @@ class ProductionSafetyCheckTest {
 
     private static MockEnvironment production() {
         MockEnvironment environment = new MockEnvironment()
-            .withProperty("app.security.staff-second-factor", "SENSITIVE_PERMISSIONS");
+            .withProperty("app.security.staff-second-factor", "SENSITIVE_PERMISSIONS")
+            .withProperty("app.media.storage", "s3").withProperty("app.notifications.email.transport", "disabled");
         environment.setActiveProfiles("production");
         return environment;
     }

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-FE-HANDOFF |
 | Title | Backend–Frontend Integration Handoff (Task 20A, backend acceptance) |
-| Version | 1.0 |
+| Version | 1.1 |
 | Date | 2026-12-08 |
 | Status | Draft — Pending Project Owner Review |
 | Audience | Storefront (`frontend/apps/storefront`) and dashboard (`frontend/apps/admin`) developers, `packages/api-client` maintainers |
@@ -283,7 +283,7 @@ Every error is `application/problem+json` (RFC 9457):
 | 428 | `PRECONDITION_REQUIRED` | Missing `If-Match` or `Idempotency-Key`: client bug |
 | 429 | `RATE_LIMITED` | Header `Retry-After` and member `retryAfterSeconds`; disable the button until then |
 | 503 | `TRY_AGAIN` | Lock timeout or deadlock (`Retry-After: 1`), order placement retry (1 s), **password hashing saturated (SR-04: `Retry-After: 5`, on registration, sign-in, password change, recovery and setup completion)**, no free SKU code. Retry after the delay with the same idempotency key |
-| 503 | `CHANNEL_NOT_CONFIGURED`, `STORAGE_NOT_CONFIGURED`, `REPORT_TIMEOUT` | Feature not available in this environment (email, image storage) or report too slow: no `Retry-After`; show an explanatory message |
+| 503 | `CHANNEL_NOT_CONFIGURED`, `STORAGE_NOT_CONFIGURED`, `STORAGE_UNAVAILABLE` (retry later, `Retry-After`; AWS-01), `REPORT_TIMEOUT` | Feature not available in this environment (email, image storage) or report too slow: no `Retry-After`; show an explanatory message |
 | 500 | `INTERNAL_ERROR` | Generic; show `correlationId` |
 
 ### 10.3 202 Accepted
@@ -341,8 +341,9 @@ Required on: `POST /store/orders` (S21), `/store/orders/{ref}/cancellation-reque
 - Public catalog responses carry image references, not URLs: `image{id, width, height, altText}` (cards) and `images[]` (product page). The storefront builds image URLs through its own image optimizer (`next/image`), which fetches the original from `GET /api/v1/internal/media/{id}/original` over the private network and serves re-encoded variants. Only images of published products are served there; other ids answer 404.
 - `/api/v1/internal/**` must never be routed from the internet (SR-06 open: the application does not protect it and originals keep EXIF metadata).
 - Dashboard previews use `GET /api/v1/admin/media/{id}/content` (`CATALOG_MANAGE`, no-store, `Content-Security-Policy: default-src 'none'; sandbox`).
-- Uploads (A53): multipart `file` plus optional `skuId`, `altTextKm`, `altTextEn`; JPEG, PNG or WebP verified by content; at most 10 MB, 10,000 px per side and 40 megapixels. Errors `UNSUPPORTED_IMAGE`, `IMAGE_TOO_LARGE`, 413, and 503 `STORAGE_NOT_CONFIGURED`.
-- **Deployed environments:** only the local file-system store exists. A production-profile deployment (staging included) answers 503 `STORAGE_NOT_CONFIGURED` to uploads until the S3 adapter is built (owner decision 2026-12-08), so products cannot be published there.
+- Uploads (A53): multipart `file` plus optional `skuId`, `altTextKm`, `altTextEn`; JPEG, PNG or WebP verified by content; at most 10 MB, 10,000 px per side and 40 megapixels. Errors `UNSUPPORTED_IMAGE`, `IMAGE_TOO_LARGE`, 413, and 503 `STORAGE_NOT_CONFIGURED` or `STORAGE_UNAVAILABLE`.
+- **Deployed environments (AWS-01):** the S3 adapter exists; deployed environments store images in a private S3 bucket. Image URLs and endpoints are unchanged; the storefront image optimizer still reads originals from the internal media endpoint over the private network.
+- **Order exceptions (AWS-01):** `source` can be `INVENTORY` with `stockAdjustmentId`: an approved stock reduction was blocked because this order holds reserved stock. Executing a blocked adjustment answers 409 `BLOCKED_BY_RESERVATIONS` with `affectedOrders` (a count); show that the orders were recorded as exceptions.
 
 ## 14. Localization
 
@@ -439,9 +440,9 @@ No refund or payment change follows a return.
 
 | # | Dependency | Frontend consequence |
 |---|---|---|
-| 1 | **UBD-25** production email provider and guest messages | Recovery answers 503 `CHANNEL_NOT_CONFIGURED`; registration has no contact verification (accounts active at once); guests receive no after-sales messages; guest pickup is off (`PICKUP_REQUIRES_SIGN_IN`). Design these screens with the "not available" state |
+| 1 | **UBD-25** guest messages and contact verification (Amazon SES approved for customer email, AWS-01) | Recovery answers 503 `CHANNEL_NOT_CONFIGURED` only where email is disabled; registration has no contact verification (accounts active at once); guests receive no after-sales messages; guest pickup is off (`PICKUP_REQUIRES_SIGN_IN`). Design these screens with the "not available" state |
 | 2 | **UBD-16 / EP-GST** guest order tracking | Not built: after guest checkout show the reference and contact options; no guest order page, guest cancellation or return |
-| 3 | **S3 media storage** in deployed environments | Uploads answer 503 `STORAGE_NOT_CONFIGURED` outside local development; product publication is blocked there until the adapter exists |
+| 3 | S3 media storage in deployed environments | Built in AWS-01; no frontend change. Handle 503 `STORAGE_UNAVAILABLE` as a retryable error |
 | 4 | **FR-ADM-004** staff customer administration (owner-deferred 2026-12-08) | No customer list, detail or edit screens for staff; `CUSTOMER_VIEW`/`CUSTOMER_EDIT` have no endpoints. FR-ACC-013 account closure is also deferred: no "close account" in the storefront |
 | 5 | **FR-NOT-007** in-app notifications (owner-deferred) | No notification centre; staff use `/admin/alerts` and work queues |
 | 6 | Product reviews (owner-deferred, Task 18A) | No review UI |
@@ -477,3 +478,4 @@ This document follows the code in each case.
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-08 | Initial backend–frontend integration handoff for Task 20A, derived from code and earlier task handoffs; includes SR-01 approval responses, SR-04 503, step-up behaviour and documentation differences. Draft — Pending Project Owner Review. |
+| 1.1 | 2026-12-08 | AWS-01: S3 storage built, `STORAGE_UNAVAILABLE`, INVENTORY order exceptions, SES approved for customer email. |

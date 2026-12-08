@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DB-003 |
 | Title | Data Dictionary |
-| Version | 1.4 |
+| Version | 1.7 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -1313,6 +1313,7 @@ Constraints and notes:
 | `raised_at` | `timestamptz` | No | `now()` | — | — | Raised | FR-ORD-011 | Internal |
 | `resolved_by` | `uuid` | Yes | — | FK → staff_account.id (restrict) | — | Resolver | FR-ORD-011 | Internal |
 | `resolved_at` | `timestamptz` | Yes | — | — | — | Resolved | FR-ORD-011 | Internal |
+| `stock_adjustment_id` | `uuid` | Yes | — | FK → stock_adjustment.id (restrict); unique with `order_id` where not null (`order_exception_adjustment_order_key`) | `order_exception_inventory_check`: set exactly when `source = 'INVENTORY'` | Approved stock reduction that was blocked by this order's reservation (AWS-01, migration V202612081510). `source` values: `STAFF`, `DELIVERY`, `PICKUP_CODE`, `INVENTORY` | FR-INV-011, AC-INV-008 | Internal |
 
 Relationships: `order_exception.order_id` → `customer_order.id`: many-to-one, required; on delete restrict; `order_exception.assigned_to` → `staff_account.id`: many-to-one, optional; on delete restrict; `order_exception.resolved_by` → `staff_account.id`: many-to-one, optional; on delete restrict.
 
@@ -1897,3 +1898,4 @@ No migration applied before Task 16A was changed.
 | 1.4 | 2026-12-08 | Task 17A: Section 6.4, fulfillment, delivery, pickup, offline payment record, pickup snapshot, and order exception migrations as implemented and differences from Section 5. Not approved. |
 | 1.5 | 2026-12-08 | Task 18A: Section 6.5, after-sales and support migrations as implemented and differences from Sections 5.12 and 5.13. Not approved. |
 | 1.6 | 2026-12-08 | Task 19A: Section 6.6, reporting views, notification attempts, low-stock signals, scheduled job status, return period setting, REPORT_EXPORT. Not approved. |
+| 1.7 | 2026-12-08 | AWS-01 (header previously showed 1.4; corrected): `order_exception.stock_adjustment_id` and source `INVENTORY` (migration V202612081510, additive). Not approved. |

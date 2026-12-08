@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | OPS-002 |
 | Title | First Owner Bootstrap Procedure |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Technical Review |
 | Date | 2026-12-07 |
 | Source | Task 14 brief Section 10 (First Owner Bootstrap); SECURITY_ARCHITECTURE.md Sections 6 and 7 |
@@ -60,6 +60,17 @@ SPRING_PROFILES_ACTIVE=production,bootstrap java -jar commerce-backend.jar \
     --step=administrator --email=<administrator address> --name="<administrator full name>"
 ```
 
+**With the container image (AWS-01).** The image starts through Spring Boot's `JarLauncher` from an extracted layout, so there is no `commerce-backend.jar` to call. On the AWS learning deployment the `bootstrap` service of `infrastructure/aws/docker-compose.aws.yml` (profile `ops`) runs the image with `SPRING_PROFILES_ACTIVE=production,bootstrap` and the same environment file as the backend; the arguments follow the service name:
+
+```bash
+docker compose -f docker-compose.aws.yml run --rm bootstrap \
+    --step=owner --email=<owner address> --name="<owner full name>"
+docker compose -f docker-compose.aws.yml run --rm bootstrap \
+    --step=administrator --email=<administrator address> --name="<administrator full name>"
+```
+
+`run` attaches a terminal, so the password prompt works. AWS-01 ran the owner step with the production image against a rehearsal database (audit `STAFF_BOOTSTRAPPED`) and confirmed that a second run is refused. Details: [AWS_MANUAL_DEPLOYMENT_GUIDE.md](AWS_MANUAL_DEPLOYMENT_GUIDE.md) Section 8.5.
+
 The production profile requires the same settings as the application (database, `APP_DATA_KEY`, `APP_LOOKUP_KEY`, origins, link bases, `APP_STAFF_SECOND_FACTOR`). Provide the password interactively or piped from a password manager; do not put it in a file, an environment variable, or the task definition.
 
 Who runs the command, and how the owner's identity is confirmed before it, is a business decision that is still open (Task 14 brief Section 33). Until it is decided, record who ran each step and when, outside the system.
@@ -78,3 +89,4 @@ The system prevents the last active holder of `ACCESS_APPROVE` or `STAFF_MANAGE`
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-07 | Created in Task 14. |
+| 1.1 | 2026-12-08 | AWS-01: container form of the command (Compose `bootstrap` service); resolves checklist caveat C-2. |

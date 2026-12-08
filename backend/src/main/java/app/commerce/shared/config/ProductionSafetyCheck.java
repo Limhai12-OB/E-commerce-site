@@ -47,10 +47,21 @@ class ProductionSafetyCheck implements InitializingBean {
         String storage = environment.getProperty("app.media.storage", "").trim();
         if ("filesystem".equalsIgnoreCase(storage)) {
             violations.add("app.media.storage=filesystem is a development adapter; production needs object storage");
+        } else if ("s3".equals(storage)) {
+            // AWS-01: the emulator conveniences never reach production.
+            if (environment.getProperty("app.media.s3.test-credentials", Boolean.class, false)) {
+                violations.add("app.media.s3.test-credentials is for a local emulator; production uses the AWS"
+                        + " default credentials chain (EC2 instance profile)");
+            }
+            String endpoint = environment.getProperty("app.media.s3.endpoint", "").trim();
+            if (!endpoint.isEmpty() && !endpoint.startsWith("https://")) {
+                violations.add("app.media.s3.endpoint must be empty (AWS) or an https address");
+            }
         } else if (!storage.isEmpty()) {
-            // Task 20A (G-02): no object-storage adapter exists yet, so any other value would silently mean "none".
-            violations.add("app.media.storage='" + storage + "' is not a known adapter; leave it empty until the object"
-                    + " storage adapter is available");
+            violations.add("app.media.storage='" + storage + "' is not a known adapter (use s3)");
+        } else if (!active.contains("migrate")) {
+            // AWS-01: no silent "no storage" in production; product images need the S3 adapter.
+            violations.add("app.media.storage must be s3 in production (APP_STORAGE_MODE=s3)");
         }
         // Task 20A (G-09): the two keys protect different things; one key for both removes that separation.
         String dataKey = environment.getProperty("app.crypto.data-key", "");
@@ -89,6 +100,7 @@ class ProductionSafetyCheck implements InitializingBean {
                     break;
                 }
             }
+            mailViolations(environment, violations);
             // NFR-SEC-008 is proposed, not approved: production must state the policy explicitly rather than inherit
             // a default nobody decided on.
             String policy = environment.getProperty("app.security.staff-second-factor");
@@ -97,5 +109,32 @@ class ProductionSafetyCheck implements InitializingBean {
             }
         }
         return violations;
+    }
+
+    /**
+     * AWS-01: the email transport is stated explicitly ({@code smtp} or {@code disabled}); SMTP needs a host, SMTP
+     * credentials, a sender, and TLS (STARTTLS required, or implicit TLS with protocol {@code smtps}).
+     */
+    private static void mailViolations(Environment environment, List<String> violations) {
+        String transport = environment.getProperty("app.notifications.email.transport", "").trim();
+        if ("disabled".equals(transport)) {
+            return;
+        }
+        if (!"smtp".equals(transport)) {
+            violations.add("app.notifications.email.transport (APP_MAIL_TRANSPORT) must be smtp or disabled");
+            return;
+        }
+        for (String required : List.of("spring.mail.host", "spring.mail.username", "spring.mail.password",
+                "app.notifications.from")) {
+            if (environment.getProperty(required, "").isBlank()) {
+                violations.add(required + " is required for the SMTP transport");
+            }
+        }
+        boolean implicitTls = "smtps".equals(environment.getProperty("spring.mail.protocol", "smtp"));
+        boolean startTls = environment.getProperty("spring.mail.properties.mail.smtp.starttls.required", Boolean.class,
+                false);
+        if (!implicitTls && !startTls) {
+            violations.add("SMTP must use TLS: STARTTLS required (port 587) or protocol smtps (port 465)");
+        }
     }
 }
