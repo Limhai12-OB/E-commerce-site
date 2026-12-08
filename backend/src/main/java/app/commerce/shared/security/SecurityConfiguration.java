@@ -4,7 +4,7 @@ import java.time.Clock;
 
 import app.commerce.shared.config.AppProperties;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -99,21 +99,43 @@ class SecurityConfiguration {
                 .requestMatchers(STORE + "/cart", STORE + "/cart/**", STORE + "/checkout/**").permitAll()
                 .requestMatchers(HttpMethod.POST, STORE + "/orders").permitAll()
                 .requestMatchers(HttpMethod.GET, STORE + "/orders", STORE + "/orders/**").hasAuthority(customer)
+                // Task 18A: cancellation and return requests by the signed-in owner (guests wait for UBD-25); the
+                // public contact form, throttled per network address.
+                .requestMatchers(HttpMethod.POST, STORE + "/orders/*/cancellation-requests",
+                    STORE + "/orders/*/return-requests").hasAuthority(customer)
+                .requestMatchers(HttpMethod.POST, STORE + "/inquiries").permitAll()
                 .anyRequest().denyAll())
             .addFilterAfter(new SessionPrincipalFilter(Realm.CUSTOMER, refresher, clock),
                 SecurityContextHolderFilter.class);
         return common.apply(http).build();
     }
 
+    /**
+     * API documentation, only where springdoc is enabled (the local profile; production refuses to start with it).
+     * Swagger UI is a page with its own scripts and styles, which the API-wide policy {@code default-src 'none'} blocks,
+     * leaving a blank page. This chain allows same-origin scripts, styles (Swagger UI sets some inline), images, and
+     * fetches for these paths only; everything else keeps the strict policy. Read-only: other methods are refused.
+     */
     @Bean
     @Order(3)
-    SecurityFilterChain applicationSecurity(HttpSecurity http, Common common,
-            @Value("${springdoc.api-docs.enabled:false}") boolean documentationEnabled) throws Exception {
+    @ConditionalOnProperty(name = "springdoc.api-docs.enabled", havingValue = "true")
+    SecurityFilterChain documentationSecurity(HttpSecurity http, Common common) throws Exception {
+        http.securityMatcher(DOCUMENTATION_ENDPOINTS)
+            .authorizeHttpRequests(requests -> {
+                requests.requestMatchers(HttpMethod.GET, DOCUMENTATION_ENDPOINTS).permitAll();
+                requests.anyRequest().denyAll();
+            });
+        return common.apply(http, DOCUMENTATION_POLICY).build();
+    }
+
+    static final String DOCUMENTATION_POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            + "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+    @Bean
+    @Order(4)
+    SecurityFilterChain applicationSecurity(HttpSecurity http, Common common) throws Exception {
         http.authorizeHttpRequests(requests -> {
             requests.requestMatchers(HttpMethod.GET, HEALTH_ENDPOINTS).permitAll();
-            if (documentationEnabled) {
-                requests.requestMatchers(HttpMethod.GET, DOCUMENTATION_ENDPOINTS).permitAll();
-            }
             // EP-MED-04: originals of published products' images for the storefront image optimizer. The load balancer
             // must not route /api/v1/internal from the internet (SECURITY_ARCHITECTURE.md Section 10).
             requests.requestMatchers(HttpMethod.GET, "/api/v1/internal/media/*/original").permitAll();
@@ -146,11 +168,18 @@ class SecurityConfiguration {
         return new AudienceSessionIdResolver(properties.security().cookieSecure());
     }
 
+    /** For JSON responses: nothing may be loaded or framed. */
+    static final String API_POLICY = "default-src 'none'; frame-ancestors 'none'";
+
     /** Settings shared by every chain. */
     record Common(ProblemSecurityHandlers problemHandlers, AudienceCsrfTokenRepository csrfTokens,
             SecurityContextRepository contexts, AppProperties properties) {
 
         HttpSecurity apply(HttpSecurity http) throws Exception {
+            return apply(http, API_POLICY);
+        }
+
+        HttpSecurity apply(HttpSecurity http, String contentSecurityPolicy) throws Exception {
             return http
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .csrf(csrf -> csrf
@@ -173,7 +202,7 @@ class SecurityConfiguration {
                     headers.frameOptions(frame -> frame.deny())
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
                         .addHeaderWriter(
-                            new ContentSecurityPolicyHeaderWriter("default-src 'none'; frame-ancestors 'none'"));
+                            new ContentSecurityPolicyHeaderWriter(contentSecurityPolicy));
                     if (properties.security().cookieSecure()) {
                         headers.httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true)
                             .maxAgeInSeconds(31_536_000));

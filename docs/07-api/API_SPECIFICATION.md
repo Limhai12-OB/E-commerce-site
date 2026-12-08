@@ -736,8 +736,50 @@ EP-FUL-01 to EP-FUL-03, EP-DLV-01 to EP-DLV-08, EP-PUP-01 to EP-PUP-05, and EP-O
 ### 7D.4 Not Implemented
 
 - EP-GST (guest access): blocked by UBD-25.
-- EP-CAN and EP-RET: cancellation and returns.
+- EP-CAN and EP-RET: cancellation and returns (implemented later in Task 18A, Section 7E).
 - Online payment endpoints: deferred by the owner.
+
+## 7E. Cancellation and Returns Backend Status (Task 18A)
+
+Task 18A implements 19 after-sales endpoints: 13 from the catalogue and 6 added. No frontend uses them yet. Shapes, validation, error codes and states are in [TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 5, 7 to 9 and 20.
+
+### 7E.1 From the Catalogue
+
+EP-ORD-03, EP-ORD-04, EP-CAN-01 to EP-CAN-04, EP-RET-01 to EP-RET-07. Paths and permissions are as catalogued.
+
+**Notes:**
+
+- **EP-ORD-03, EP-CAN-02:** a request changes nothing; approval re-checks the order and answers 409 `ORDER_HANDED_OVER` (with `returnRoute: true`) after dispatch or collection, and 409 `PAYMENT_RECORDED_REFUND_REQUIRED` when money was recorded (owner decision 2026-12-08: no paid cancellation until refunds exist). A decision needs a reason.
+- **EP-CAN-03:** `source` is STAFF_DECISION (before handover), UNCOLLECTED_PICKUP (UNCOLLECTED; replaces the cancellation branch of EP-PUP-05), or FAILED_DELIVERY (FAILED; goods awaited, nothing restored). Other combinations answer 409 `CANCELLATION_SOURCE_MISMATCH`.
+- **EP-ORD-04, EP-RET-03:** completed orders only; no return period (UBD-20 open); RETURN_DECIDE held by Order Manager (owner decision).
+- **EP-RET-04:** one receipt per return. **EP-RET-05:** may be repeated until every unit is back.
+- **EP-RET-07:** sellable plus damaged must equal the quantity; a condition note is required; only inspection makes units sellable.
+
+### 7E.2 Added in Task 18A
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/store/orders/{reference}/after-sales` | Customer (owner) | Own cancellation requests and returns |
+| GET | `/api/v1/admin/cancellation-requests/{id}` | `ORDER_VIEW` | One request with current eligibility |
+| GET | `/api/v1/admin/returns/{id}` | `ORDER_VIEW` | One return with lines (ETag) |
+| GET | `/api/v1/admin/returned-goods/expected` | `INVENTORY_VIEW` | Goods expected back |
+| GET | `/api/v1/admin/returned-goods/{id}` | `INVENTORY_VIEW` | One returned item |
+| GET | `/api/v1/admin/orders/{reference}/after-sales` | `ORDER_VIEW` | All after-sales records of an order, with recovery status |
+
+### 7E.3 Not Implemented
+
+- EP-GST-04, EP-GST-05 (guest requests): blocked by UBD-25.
+- Refunds: UBD-21, UBD-44.
+- Product reviews: deferred by the owner (UBD-38, UBD-62).
+
+## 7F. Customer Support Backend Status (Task 18A)
+
+EP-SPT-01 to EP-SPT-05 are implemented as catalogued (owner decision 2026-12-08: the approved contact form only, no customer thread, attachments, priorities or escalation).
+
+- **EP-SPT-01:** public; `Idempotency-Key` required; limited to 10 submissions per network address per hour (engineering value, 429 `RATE_LIMITED`); contact is an email address or a Cambodian phone number; the response is `{received, receivedAt}` without an identifier.
+- **EP-SPT-04:** `kind` NOTE or REPLY_RECORD; notes are append-only; the first note moves OPEN to IN_PROGRESS.
+- **EP-SPT-05:** `If-Match` required; closing requires `outcome`; no reopening; the assignee must hold SUPPORT_HANDLE; an empty `linkedOrderReference` unlinks.
+- FR-SPT-002 (contact channels) is served by `/api/v1/public/storefront-settings` (Task 15A).
 
 ## 8. Revision History
 
@@ -748,3 +790,4 @@ EP-FUL-01 to EP-FUL-03, EP-DLV-01 to EP-DLV-08, EP-PUP-01 to EP-PUP-05, and EP-O
 | 1.2 | 2026-12-08 | Task 15A: Section 7B, Milestone 2 backend implementation status, additions, differences, and the multi-location transfer conflict. Not approved. |
 | 1.3 | 2026-12-08 | Task 16A: Section 7C, cart, checkout, order, configuration, address, and reservation endpoints as implemented, with the owner decisions UBD-14, UBD-56, UBD-58. Not approved. |
 | 1.4 | 2026-12-08 | Task 17A: Section 7D, fulfillment, delivery, pickup, offline payment, and order exception endpoints as implemented; guest pickup restriction; snapshot source. Not approved. |
+| 1.5 | 2026-12-08 | Task 18A: Sections 7E and 7F, cancellation, returns, returned goods, and support endpoints as implemented, with owner decisions on reviews, support scope, paid cancellation, and return decisions. Not approved. |

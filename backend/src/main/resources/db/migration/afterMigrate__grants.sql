@@ -52,6 +52,21 @@ BEGIN
         REVOKE DELETE, TRUNCATE ON commerce.pickup_authorization FROM commerce_app;
         REVOKE UPDATE, DELETE, TRUNCATE ON commerce.pickup_follow_up FROM commerce_app;
     END IF;
+    -- Task 18A: cancellation requests, returns, and returned goods are kept in every state; return lines never
+    -- change after the request (FR-RET-012). Received goods change only by their single inspection.
+    IF to_regclass('commerce.cancellation_request') IS NOT NULL THEN
+        REVOKE DELETE, TRUNCATE ON commerce.cancellation_request FROM commerce_app;
+        REVOKE DELETE, TRUNCATE ON commerce.return_request FROM commerce_app;
+        REVOKE UPDATE, DELETE, TRUNCATE ON commerce.return_line FROM commerce_app;
+        REVOKE DELETE, TRUNCATE ON commerce.returned_goods_item FROM commerce_app;
+    END IF;
+    -- Task 18A: inquiry notes are append-only. Inquiries keep DELETE for a later retention purge (personal data,
+    -- NFR-PRV); notes then go with their inquiry through the cascade, which runs with the table owner's rights
+    -- (SupportIT.deletingAnInquiryRemovesItsNotesThroughTheForeignKey).
+    IF to_regclass('commerce.customer_inquiry') IS NOT NULL THEN
+        REVOKE TRUNCATE ON commerce.customer_inquiry FROM commerce_app;
+        REVOKE UPDATE, DELETE, TRUNCATE ON commerce.inquiry_note FROM commerce_app;
+    END IF;
     -- The permission catalogue is fixed in code and changed only by migrations (FR-STA-006).
     IF to_regclass('commerce.permission') IS NOT NULL THEN
         REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON commerce.permission FROM commerce_app;

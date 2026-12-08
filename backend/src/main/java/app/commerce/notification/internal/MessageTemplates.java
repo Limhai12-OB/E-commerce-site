@@ -106,6 +106,14 @@ final class MessageTemplates {
                                         + "Sign in, open the order, and show the pickup code to our staff."
                                         + " You pay when you collect.\n");
             }
+            // Task 18A (FR-NOT-003): cancellation with the reason staff gave. Khmer needs native review before launch.
+            case "ORDER_CANCELLED" -> km
+                    ? new Rendered("ការបញ្ជាទិញ " + payload.get("reference") + " ត្រូវបានលុបចោល",
+                            "ការបញ្ជាទិញរបស់អ្នក " + payload.get("reference") + " ត្រូវបានលុបចោល។\nមូលហេតុ៖ "
+                                    + payload.get("reason") + "\nប្រសិនបើអ្នកមានសំណួរ សូមទាក់ទងមកយើង។\n")
+                    : new Rendered("Order " + payload.get("reference") + " was cancelled",
+                            "Your order " + payload.get("reference") + " was cancelled.\nReason: "
+                                    + payload.get("reason") + "\nIf you have any questions, please contact us.\n");
             default -> throw new IllegalArgumentException("No template for " + eventType);
         };
     }

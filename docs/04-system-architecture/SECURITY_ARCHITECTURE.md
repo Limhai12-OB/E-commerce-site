@@ -508,6 +508,33 @@ Details: [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_
 
 **Object-level access:** another customer's pickup code gives 404.
 
+## 15D. After-Sales and Support Implementation Notes (Task 18A)
+
+Details: [TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 6 and 17.
+
+**Permissions (no broad grant):**
+
+| Operation | Permission | Holder |
+|---|---|---|
+| Decide cancellation, staff cancellation | CANCELLATION_DECIDE | Order Manager |
+| Decide return | RETURN_DECIDE (granted in Task 18A, owner decision) | Order Manager |
+| Receive and inspect returned goods | INVENTORY_INSPECT | Inventory Manager |
+| Expected and returned goods lists | INVENTORY_VIEW | Inventory Manager |
+| Requests on a customer's behalf; inquiries | SUPPORT_HANDLE | Customer Support |
+| Read after-sales records | ORDER_VIEW | Order Manager, Customer Support |
+
+Business Owner and Administrator received nothing (tests assert 403); F-16A-05 stays open.
+
+**Customer endpoints:** customer session, CSRF and origin checks; another customer's order answers 404; guests are refused until UBD-25 is decided.
+
+**Contact form:** public, but `Idempotency-Key` is required and the throttle INQUIRY_SOURCE allows 10 submissions per network address per hour (engineering value). The response reveals no identifier. A typed order reference is stored as text and never linked or disclosed automatically.
+
+**Personal data:**
+
+- Customer reasons, inquiry messages, sender name and contact, and notes are never copied into audit records, outbox payloads or logs (tested; smoke log checked).
+- ORDER_CANCELLED payloads hold the reference and the staff reason only.
+- Return lines, inquiry notes and decided records cannot be changed or deleted by the application role. Inquiries keep DELETE for a future retention purge (UBD-29).
+
 ## 16. Revision History
 
 | Version | Date | Description |
@@ -517,3 +544,4 @@ Details: [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_
 | 1.2 | 2026-12-08 | Task 15A: Section 15A, product image controls as implemented, catalog and inventory authorization, data integrity, public catalog exposure. Not approved. |
 | 1.3 | 2026-12-08 | Task 16A: Section 15B, store routes, guest cart token, object-level access, price integrity, abuse limits, personal data in orders. Not approved. |
 | 1.4 | 2026-12-08 | Task 17A: Section 15C, pickup code storage and limits, staff-bound verification token, Order Manager second factor, personal data in fulfillment. Not approved. |
+| 1.5 | 2026-12-08 | Task 18A: Section 15D, after-sales and support permissions, contact form throttle, personal data rules. Not approved. |

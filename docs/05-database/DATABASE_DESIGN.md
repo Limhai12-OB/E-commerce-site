@@ -277,6 +277,23 @@ Details: [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_
 
 **Immutable records.** `order_pickup_location` cannot be updated or deleted by the runtime role. Fulfillment tables cannot be deleted. `pickup_follow_up` is append-only.
 
+### 9.13 As Implemented in Task 18A (Cancellation, Returns, and Support)
+
+Details: [TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 3, 10 and 11.
+
+**Lock order.** After-sales operations extend the Section 9.12 order: `customer_order` → the after-sales record (`cancellation_request`, `return_request`, or `returned_goods_item`, `FOR UPDATE`) → `fulfillment` → pickup authorization or attempts → reservations → balances in ascending SKU.
+
+**Exactly once.**
+
+- One open and one approved cancellation per order (partial unique indexes).
+- Reservations are released through `InventoryReservations.release`, whose conditional update and movement key prevent a second release.
+- Receipt and inspection movements (RETURN_RECEIVED, INSPECTED_SELLABLE, INSPECTED_DAMAGED) are unique per returned item and SKU.
+- One returned item per return line; inspection is a conditional update of an uninspected item.
+
+**Order closure.** Cancellation sets the existing `customer_order.closed_at` and `close_reason`.
+
+**Immutability.** The application role cannot delete cancellation, return or returned-goods records, and cannot change or delete return lines or inquiry notes. Inquiries keep DELETE for a future retention purge; their notes follow through the cascade.
+
 ## 10. Idempotency
 
 | Mechanism | Used for |
@@ -329,3 +346,4 @@ The idempotency record is inserted in the same transaction as the business chang
 | 1.1 | 2026-12-08 | Task 15A: Section 9.10, inventory transaction design as implemented. Not approved. |
 | 1.2 | 2026-12-08 | Task 16A: Section 9.11, reservations and order placement as implemented. Not approved. |
 | 1.3 | 2026-12-08 | Task 17A: Section 9.12, fulfillment locking, deduction-once, partial unique indexes, catalog shared locks at placement, immutable records. Not approved. |
+| 1.4 | 2026-12-08 | Task 18A: Section 9.13, after-sales lock order, exactly-once rules, order closure, immutable records. Not approved. |

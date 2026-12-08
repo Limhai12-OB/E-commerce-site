@@ -186,6 +186,22 @@ The concurrency tests use real threads against the shared PostgreSQL container a
 
 **Not measured:** performance at production volume.
 
+## 9E. Cancellation, Returns, and Support Tests (Task 18A)
+
+| Suite | Kind | Covers |
+|---|---|---|
+| `AftersalesIT` (17) | PostgreSQL integration | Customer request changes nothing; approval releases once, cancels fulfillment and order, payment NOT_REQUIRED, history and audit; rejection; refusal after dispatch with return route; pickup code invalidation; staff sources and mismatch; uncollected pickup; paid order refused; failed delivery recovery in parts, over-receipt, inspection once; return lifecycle with limits, permissions and replay; ownership; concurrent approval vs dispatch, double approval, double inspection, competing return requests; permissions without Administrator; database immutability and checks; no customer reason in audit |
+| `SupportIT` (4) | PostgreSQL integration | Contact form validation, idempotency and contact normalisation; notes, assignment, linking, closing with outcome; closed is read-only; throttle per address; permissions; no message or contact in audit; immutable notes; note cascade on purge |
+| `FulfillmentMessagesIT.aCustomerIsToldOnce…` | PostgreSQL and Mailpit | Nothing on request; one ORDER_CANCELLED with the reason; no contact details in the payload |
+| `AftersalesRulesTest` (4), `InquiryRulesTest` (3), `CancellationTemplateTest` (1) | Unit | Return line rules, decisions, text limits, contact normalisation, template |
+| `DatabaseUpgradeIT.aTask17ADatabaseUpgradesInPlace` | Migration | Upgrade from the Task 17A baseline |
+
+**Ledger checks:** every after-sales test that moves stock ends with EP-INV-04.
+
+**Runtime smoke test:** described in the report, Section 16.3 (39 checks).
+
+**Not measured:** performance at production volume.
+
 ## 10. Revision History
 
 | Version | Date | Description |
@@ -195,3 +211,4 @@ The concurrency tests use real threads against the shared PostgreSQL container a
 | 1.2 | 2026-12-08 | Task 15A: Section 9B, Milestone 2 backend tests. Not approved. |
 | 1.3 | 2026-12-08 | Task 16A: Section 9C, cart, checkout, order, and reservation tests. Not approved. |
 | 1.4 | 2026-12-08 | Task 17A: Section 9D, fulfillment, delivery, pickup, catalog race, and message tests. Not approved. |
+| 1.5 | 2026-12-08 | Task 18A: Section 9E, cancellation, returns, returned goods, support, and message tests. Not approved. |

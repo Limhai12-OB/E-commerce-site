@@ -148,6 +148,7 @@ flowchart LR
 | Acceptance | AC-CAN-001 to AC-CAN-005, AC-RET-001 to AC-RET-005, AC-SPT-001 to AC-SPT-003, AC-NOT-002 to AC-NOT-005, AC-RPT-001, AC-RPT-002, AC-RPT-004, AC-RPT-005, AC-PRV-001 to AC-PRV-003, AC-SEC-013, AC-AVL-002, AC-AVL-003 |
 | Completion | Definition of Done |
 | Business blockers | UBD-20 (returns), UBD-25 (external notifications), UBD-27 (return decision role), UBD-29 (retention), BA-A02 (oversight) |
+| Status (2026-12-08, Task 18A) | Task 18A implemented and verified locally (backend only): `aftersales` (customer and staff cancellation, failed-delivery recovery, returns, receipt and inspection) and `support` (contact form, inquiry handling), and the ORDER_CANCELLED message. Owner decisions 2026-12-08: reviews deferred, contact form only, no paid cancellation until refunds exist, RETURN_DECIDE to Order Manager (UBD-27 settled for now). Not yet done: frontend screens, other after-sales messages (no approved texts), reporting, order expiry, guest requests (UBD-25), return period (UBD-20). |
 
 ### 4.7 Milestone 6 — Financial and Launch Readiness
 
@@ -262,3 +263,4 @@ A change is done only when every applicable item holds:
 | 1.1 | 2026-12-08 | Task 15A: Milestone 2 status and business decisions (Section 4.3). Not approved. |
 | 1.2 | 2026-12-08 | Task 16A: owner development sequence (Section 2.1); Milestone 3 and 4 backend status (Sections 4.4, 4.5). Not approved. |
 | 1.3 | 2026-12-08 | Task 17A: Milestone 4 backend status (Section 4.5). Not approved. |
+| 1.4 | 2026-12-08 | Task 18A: Milestone 5 backend status (Section 4.6). Not approved. |

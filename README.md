@@ -3,15 +3,16 @@
 Single-business e-commerce platform for a retailer in Phnom Penh: a Khmer-first customer storefront, an English
 administration dashboard, and a Spring Boot modular monolith on PostgreSQL.
 
-> **Status: backend in progress (Task 17A: order fulfillment, delivery, and pickup).** Customer accounts, staff
+> **Status: backend in progress (Task 18A: cancellation, returns, and customer support).** Customer accounts, staff
 > sign-in with a second factor, roles and permissions, approvals, the audit log, and business settings are built and
 > have screens. The catalog, inventory, cart, checkout (free delivery, or pickup for signed-in customers, paid in cash
 > on delivery or at pickup), order placement with stock reservation, staff confirmation, preparation, delivery and
-> pickup with stock deduction at handover, pickup codes, offline payment recording, and order completion exist as
-> backend APIs only. The project owner is completing the whole backend first, then deploying it to AWS manually, then
-> building the screens. There is no cancellation, return, guest order tracking, or online payment yet, and the system
-> is not production-ready. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
-> [Task 17A report](docs/08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md).
+> pickup with stock deduction at handover, pickup codes, offline payment recording, order completion, cancellation
+> requests and staff cancellation, failed-delivery recovery, returns with inspection, and the support contact form
+> exist as backend APIs only. The project owner is completing the whole backend first, then deploying it to AWS
+> manually, then building the screens. There are no refunds, product reviews, guest order tracking, or online payment
+> yet, and the system is not production-ready. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
+> [Task 18A report](docs/08-development/TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md).
 
 ## Repository Layout
 
@@ -166,7 +167,8 @@ Start with [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
 [Task 15A report](docs/08-development/TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md) (catalog and inventory API, frontend
 handoff), the [Task 16A report](docs/08-development/TASK_16A_BACKEND_IMPLEMENTATION_REPORT.md) (cart, checkout, orders,
 reservations), the [Task 17A report](docs/08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md) (fulfillment,
-delivery, pickup), then [ARCHITECTURE.md](docs/04-system-architecture/ARCHITECTURE.md),
+delivery, pickup), the [Task 18A report](docs/08-development/TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md) (cancellation,
+returns, support), then [ARCHITECTURE.md](docs/04-system-architecture/ARCHITECTURE.md),
 [MODULE_DESIGN.md](docs/04-system-architecture/MODULE_DESIGN.md),
 [DEVELOPMENT_PLAN.md](docs/08-development/DEVELOPMENT_PLAN.md), and
 [UI_DESIGN_SYSTEM.md](docs/03-product-design/UI_DESIGN_SYSTEM.md). Security controls as implemented:

@@ -6,15 +6,15 @@
 |---|---|
 | Document ID | PS-001 |
 | Title | Project Status |
-| Version | 1.5 |
+| Version | 1.6 |
 | Status | Draft — Pending Project Owner Review |
 | Date | 2026-12-08 |
-| Source baseline | Commit `9c36b4e` on `main` (Task 16A), plus the uncommitted Task 17A changes |
+| Source baseline | Commit `2be56bf` on `main` (Task 17A), plus the uncommitted Task 18A changes |
 | Approval | Not approved. No document in the repository has formal Business Owner approval. |
 
 ## 2. Summary
 
-The documentation baseline for the first commercial release is complete up to technical system design. Task 13 created the development foundation (Section 13). Task 14 implemented Milestone 1, the platform foundation, and Task 14.1 verified it (Section 14); the project owner accepted Milestone 1 for continued development. **Task 15A implemented the Milestone 2 backend**: categories, products and their lifecycle, variants and SKUs, prices with history, product images, and inventory with receiving, allocation transfers, approved adjustments, counts, sales holds, and the movement ledger (Section 16). Task 15A was accepted for continued development. **Task 16A implemented the cart, checkout, order, and inventory reservation backend** (Section 17): guest and customer carts, checkout with free delivery or pickup and offline payment methods, atomic order placement without overselling, order views, and staff confirmation. **Task 17A implemented the fulfillment, delivery, and pickup backend** (Section 18): preparation, delivery assignment, dispatch with stock deduction, delivery outcomes and rescheduling, pickup codes with verification and collection, uncollected order follow-up, the minimal offline payment record, order exceptions, and order completion. Cancellation, return, and online payment workflows do not exist yet. The project owner decided to finish the whole backend before more frontend work, then deploy the backend to AWS manually (Section 15). Twelve business decisions were made by the project owner on 2026-12-08 (UBD-06, UBD-41, UBD-61, BA-A05, UBD-14, UBD-56, UBD-58, checkout contact details, UBD-19 minimal payment record, interim guest pickup restriction under UBD-25, BA-A04, BA-A06); all other business policies remain unapproved.
+The documentation baseline for the first commercial release is complete up to technical system design. Task 13 created the development foundation (Section 13). Task 14 implemented Milestone 1, the platform foundation, and Task 14.1 verified it (Section 14); the project owner accepted Milestone 1 for continued development. **Task 15A implemented the Milestone 2 backend**: categories, products and their lifecycle, variants and SKUs, prices with history, product images, and inventory with receiving, allocation transfers, approved adjustments, counts, sales holds, and the movement ledger (Section 16). Task 15A was accepted for continued development. **Task 16A implemented the cart, checkout, order, and inventory reservation backend** (Section 17): guest and customer carts, checkout with free delivery or pickup and offline payment methods, atomic order placement without overselling, order views, and staff confirmation. **Task 17A implemented the fulfillment, delivery, and pickup backend** (Section 18): preparation, delivery assignment, dispatch with stock deduction, delivery outcomes and rescheduling, pickup codes with verification and collection, uncollected order follow-up, the minimal offline payment record, order exceptions, and order completion. **Task 18A implemented the cancellation, returns, and customer support backend** (Section 19): customer cancellation requests and staff decisions, staff cancellation, failed-delivery recovery, returns with receipt and inspection, and the contact form with inquiry handling; product reviews are deferred by the owner. Cancellation, return, and online payment workflows do not exist yet. The project owner decided to finish the whole backend before more frontend work, then deploy the backend to AWS manually (Section 15). Twelve business decisions were made by the project owner on 2026-12-08 (UBD-06, UBD-41, UBD-61, BA-A05, UBD-14, UBD-56, UBD-58, checkout contact details, UBD-19 minimal payment record, interim guest pickup restriction under UBD-25, BA-A04, BA-A06); all other business policies remain unapproved.
 
 ## 3. Phases
 
@@ -28,7 +28,8 @@ The documentation baseline for the first commercial release is complete up to te
 | Implementation | Milestone 1 (Tasks 14, 14.1) | Platform foundation (Section 14) | Accepted for continued development (`c3f2c9b`) |
 | Implementation | Milestone 2 backend (Task 15A) | Catalog and inventory backend (Section 16) | Committed (`14b57d0`); accepted for continued development; screens pending (Task 15B) |
 | Implementation | Cart, checkout, orders, reservations backend (Task 16A) | Parts of Milestones 3 and 4 (Section 17) | Committed (`9c36b4e`) |
-| Implementation | Fulfillment, delivery, and pickup backend (Task 17A) | Rest of the Milestone 4 backend except guest access (Section 18) | Implemented and verified locally; not committed |
+| Implementation | Fulfillment, delivery, and pickup backend (Task 17A) | Rest of the Milestone 4 backend except guest access (Section 18) | Committed (`2be56bf`) |
+| Implementation | Cancellation, returns, and support backend (Task 18A) | Most of the Milestone 5 backend (Section 19) | Implemented and verified locally; not committed |
 | Implementation | Rest of Milestones 3 to 6 | Application | Not started |
 
 ## 4. Baseline Figures (Verified on 2026-12-06)
@@ -126,8 +127,8 @@ The grouping is that of SRS-001 Section 29.3.
 | Milestone 1 | Platform foundation: identity, staff, roles, approval, audit, configuration, localization | Implemented (`28b7e00`), verified (Task 14.1, `c3f2c9b`), accepted for continued development |
 | Milestone 2 | Catalog and inventory, receiving, counts, adjustments, initial setup | Backend implemented (Task 15A, `14b57d0`); screens (Task 15B) and initial data import (FR-MIG) not started |
 | Milestone 3 | Storefront, search, accounts, cart, checkout up to review | Backend for cart, addresses, service areas, pickup location, checkout options and quote implemented (Task 16A, `9c36b4e`); screens not started |
-| Milestone 4 | Order placement, reservations, delivery, pickup, guest access | Placement, reservations, order views, and staff confirmation (Task 16A, `9c36b4e`); fulfillment, delivery, pickup, offline payment record, and order exceptions (Task 17A, uncommitted); guest access (UBD-25) and screens not started |
-| Milestone 5 | Cancellation requests, returns, support, notifications, reports | Not started |
+| Milestone 4 | Order placement, reservations, delivery, pickup, guest access | Placement, reservations, order views, and staff confirmation (Task 16A, `9c36b4e`); fulfillment, delivery, pickup, offline payment record, and order exceptions (Task 17A, `2be56bf`); guest access (UBD-25) and screens not started |
+| Milestone 5 | Cancellation requests, returns, support, notifications, reports | Backend for cancellation, failed-delivery recovery, returns and inspection, contact form and inquiries, and the cancellation message (Task 18A, uncommitted); reviews deferred; other messages, reports and screens not started |
 | Milestone 6 | Payment and currency, refunds, launch readiness | Not started; blocked by financial decisions |
 
 ## 10. Commercial Launch Blockers
@@ -319,7 +320,7 @@ Development sequence decided by the project owner on 2026-12-08 ([DEVELOPMENT_PL
 5. Build the storefront.
 6. Run full-stack verification.
 
-Payment and CI/CD remain deferred. The next backend task after Task 17A is cancellation, expiry, and returns (Section 18.7). Task 15B (screens) waits for step 4.
+Payment and CI/CD remain deferred. Task 18A delivered cancellation, returns, and support; the next backend task is in Section 19.8. Task 15B (screens) waits for step 4.
 
 ## 16. Task 15A — Milestone 2 Catalog and Inventory Backend
 
@@ -492,7 +493,63 @@ No cancellation or return; no delivery attempt limit; codes cannot be regenerate
 
 Task 18A — order cancellation and expiry (staff and customer requests, reservation release, SM-02 CANCELLED and EXPIRED, fulfillment CANCELLED, pickup code invalidation), followed by returns. `InventoryReservations.release` and the fulfillment state checks are in place.
 
-## 19. Revision History
+## 19. Task 18A — Cancellation, Returns, Product Reviews, and Customer Support Backend
+
+Status: **implemented and verified locally; not committed.** Backend only: no frontend page, payment gateway, refund, CI/CD change, or AWS work. Full evidence, findings closure matrix, and frontend handoff: [TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md](08-development/TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md).
+
+### 19.1 Delivered
+
+| Area | Delivered |
+|---|---|
+| Cancellation | Customer requests (no immediate effect); staff decision with reason and revalidation; staff cancellation from three sources; one transaction releasing reservations once, cancelling fulfillment and order, payment NOT_REQUIRED, history, audit, message |
+| Failed delivery | Cancellation without automatic restore; recovery in one or more receipts; restore only by inspection |
+| Returns | Request, decision (Order Manager), receipt, inspection into sellable and damaged; never more than supplied; no refund |
+| Support | Approved contact form (public, throttled) and inquiry handling with notes, reply records, assignment, order link, closing with outcome |
+| Reviews | Not implemented (deferred by the owner) |
+| Messages | ORDER_CANCELLED in km and en (Khmer draft) |
+| Database | Migrations `V202612081300` to `V202612081330`; earlier migrations unchanged |
+| API | 24 endpoints: 18 from the catalogue, 6 added (API_SPECIFICATION.md Sections 7E, 7F) |
+
+### 19.2 Verification (local, 2026-12-08)
+
+| Check | Result |
+|---|---|
+| `./mvnw -B -ntp verify` (backend) | Exit 0; 354 tests (103 unit, 251 PostgreSQL integration), 0 failures, 0 errors, 0 skipped; `ModularityTest` passed (previously 322 at Task 17A) |
+| Concurrency | Approval against dispatch exclusive; double approval releases once; double inspection restores once; competing return requests cannot exceed the supplied quantity |
+| Migrations | Clean install and upgrade from Task 17A (tests); local development database upgraded in place (4 migrations) |
+| Runtime | `scripts/dev.sh backend` started, health `UP`; HTTP smoke test against a disposable local database: 39/39 checks passed |
+| Remote CI | Not run (deferred by the project owner) |
+
+### 19.3 Business Decisions Made by the Project Owner (2026-12-08)
+
+| Decision | Outcome |
+|---|---|
+| Reviews | Deferred: no tables or endpoints (UBD-38, UBD-62 open) |
+| Support | Approved contact form only; no customer thread, attachments, priorities, escalation or SLA |
+| Paid cancellation | Refused (409 `PAYMENT_RECORDED_REFUND_REQUIRED`) until refunds exist |
+| Return decision | RETURN_DECIDE to Order Manager; receipt and inspection by Inventory Manager |
+
+### 19.4 Still Open (no value invented)
+
+UBD-20 (return period), UBD-21 and UBD-44 (refunds), UBD-25 (guest requests), UBD-29 (inquiry retention), UBD-38 and UBD-62 (reviews), approved texts for request, rejection, return and inquiry messages, order expiry rule. Technical values used: contact form 10 per address per hour; text and line limits listed in the report, Section 13.
+
+### 19.5 Consequence for Staff Accounts
+
+Order Manager now also holds RETURN_DECIDE. No role was added to Business Owner or Administrator.
+
+### 19.6 Known Limitations
+
+No refunds, so paid orders cannot be cancelled; only the cancellation message exists; customers see no support thread; no order expiry; one receipt per return; Khmer drafts need review (F-07); Business Owner and Administrator still have no order permission (F-16A-05); performance at production volume not measured; not production ready.
+
+### 19.7 Also in the Working Tree
+
+The Swagger UI blank-page fix (CSP for the documentation paths only, with `DocumentationSecurityIT`) made earlier in this session is uncommitted and goes with Task 18A.
+
+### 19.8 Recommended Next Backend Task
+
+Task 19A — remaining Milestone 5 backend: order expiry (SM-02 EXPIRED) once a rule is approved, after-sales messages once texts are approved, and the reporting module's first queries; or, if the owner prefers, the AWS deployment of the backend before the screens.
+
+## 20. Revision History
 
 | Version | Date | Description |
 |---|---|---|
@@ -502,3 +559,4 @@ Task 18A — order cancellation and expiry (staff and customer requests, reserva
 | 1.3 | 2026-12-08 | Task 15A: Milestone 1 accepted for continued development; Milestone 2 backend delivered, verification, owner decisions UBD-06, UBD-41, UBD-61, BA-A05, multi-location transfer conflict, deferrals, limitations (Section 16); next task (Section 15). |
 | 1.4 | 2026-12-08 | Task 16A: cart, checkout, orders, and reservations backend delivered, verification, owner decisions UBD-14, UBD-56, UBD-58 and contact details, owner development sequence, pre-existing local start defect, limitations, recommended next task (Sections 15, 17). |
 | 1.5 | 2026-12-08 | Task 17A: fulfillment, delivery, and pickup backend delivered, verification, owner decisions UBD-19 (minimal), UBD-25 (interim), BA-A04, BA-A06, local start fixed, limitations, recommended next task (Section 18); Task 16A committed. |
+| 1.6 | 2026-12-08 | Task 18A: cancellation, returns, and support backend delivered, verification, owner decisions on reviews, support scope, paid cancellation, and return decisions, limitations, recommended next task (Section 19); Task 17A committed. |

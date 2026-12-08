@@ -566,8 +566,8 @@ class FulfillmentService {
     /**
      * Delivery outcome (EP-DLV-03). DELIVERED (FR-DLV-007): staff confirm, and only once the collected cash is recorded
      * (EP-ORD-11); the order is then completed. Nothing is deducted again. FAILED (FR-DLV-008): a reason is required;
-     * the goods stay deducted (they left the store) until a return or recovery step of Task 18A; staff review the
-     * failure by rescheduling or, in Task 18A, cancelling.
+     * the goods stay deducted (they left the store) until they are recovered and inspected (after-sales, EP-RET-05 and
+     * EP-RET-07); staff review the failure by rescheduling or by cancelling the order (EP-CAN-03, FAILED_DELIVERY).
      */
     @PreAuthorize("hasAuthority('FULFILLMENT_MANAGE')")
     @Transactional
@@ -627,8 +627,8 @@ class FulfillmentService {
     /**
      * Review of a failed delivery by rescheduling (FR-DLV-008, EP-DLV-04): FAILED to OUT_FOR_DELIVERY with a new attempt,
      * optionally with another party. No further deduction: the stock was deducted at the first dispatch
-     * (FR-INV-021). Attempt limits and costs await UBD-19 (FR-DLV-009); none is applied. Cancellation after a failure
-     * is Task 18A.
+     * (FR-INV-021). Attempt limits and costs await UBD-19 (FR-DLV-009); none is applied. A failure reviewed as
+     * CANCELLED (EP-CAN-03) cannot be rescheduled.
      */
     @PreAuthorize("hasAuthority('FULFILLMENT_MANAGE')")
     @Transactional
@@ -776,7 +776,8 @@ class FulfillmentService {
 
     /**
      * Review of an uncollected order (FR-PUP-012, EP-PUP-05). Here staff can only record KEEP_WAITING; cancellation that
-     * releases the reservation is decided through after-sales (EP-CAN-03, Task 18A).
+     * releases the reservation is decided through after-sales (EP-CAN-03, UNCOLLECTED_PICKUP), which records the review
+     * as CANCEL_ORDER.
      */
     @PreAuthorize("hasAuthority('FULFILLMENT_MANAGE')")
     @Transactional

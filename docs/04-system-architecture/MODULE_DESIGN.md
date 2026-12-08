@@ -523,9 +523,24 @@ apps/admin/  (basePath /admin)
 
 **Verification:** `ModularityTest` checks these rules. See [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md) Section 4.
 
+## 6B. Implementation Note (Task 18A)
+
+**Dependencies (within the declared allowed dependencies):**
+
+- `aftersales` uses `shared`, `audit`, `ordering` (`OrderQuery`, `OrderLifecycle`), `fulfillment` (`FulfillmentStatus`, `FulfillmentCancellation`) and `inventory` (`InventoryReservations`, `ReturnedStock`).
+- `support` uses `shared`, `audit`, `access` (`StaffDirectory`), `identity` (`RequestLimits`) and `ordering` (`OrderQuery`).
+- `notification` listens to `ordering.OrderCancelled`.
+
+**New public interfaces:** `ordering.OrderCancelled`, `OrderLifecycle.cancel`; `fulfillment.FulfillmentCancellation`; `inventory.ReturnedStock`; `identity.RequestLimits.countInquiry`.
+
+**Ordering of a cancellation:** `aftersales` orchestrates in one transaction; no module calls back into `aftersales`.
+
+**Verification:** `ModularityTest`. See [TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md) Section 4.
+
 ## 7. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial module design for Task 12. Not approved. |
 | 1.1 | 2026-12-08 | Task 17A: Section 6A, fulfillment module dependencies, including the `identity` deviation. Not approved. |
+| 1.2 | 2026-12-08 | Task 18A: Section 6B, aftersales and support module dependencies and new public interfaces. Not approved. |

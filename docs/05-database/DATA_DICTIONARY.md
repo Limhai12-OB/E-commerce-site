@@ -1828,6 +1828,29 @@ No migration applied before Task 16A was changed.
 
 **Classification:** `delivery_party.name` and `contact_phone`, `fulfillment.collector_name` are personal data and are not copied into audit records. `pickup_authorization` stores the code only as AES-GCM ciphertext and an HMAC.
 
+### 6.5 Cancellation, Returns, Returned Goods, and Support as Implemented (Task 18A)
+
+**Migrations:** `V202612081300` to `V202612081330` ([TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md) Section 3). No earlier migration was changed.
+
+**Implemented as in Sections 5.12 and 5.13:** `cancellation_request`, `return_request`, `return_line`, `returned_goods_item`, `customer_inquiry`, `inquiry_note`.
+
+**Differences from Sections 5.12 and 5.13:**
+
+| Table | Difference | Reason |
+|---|---|---|
+| `cancellation_request` | Added `source` (CUSTOMER_REQUEST, STAFF_DECISION, FAILED_DELIVERY, UNCOLLECTED_PICKUP), `effect` (RESERVATIONS_RELEASED, AWAITING_GOODS_RETURN), `fulfillment_id`, `updated_at`, `version`. `requested_by_id` is required. `decision_reason` is required for every decision. States REQUESTED, APPROVED, REJECTED | One record for customer and staff cancellations; failed-delivery recovery is derived from `effect`; AC-CAN-005 |
+| `return_request` | Added `received_by`, `received_at`, `assessed_at`; states REQUESTED, APPROVED, REJECTED, GOODS_RECEIVED, ASSESSED; `requested_by_id` required | Receipt and assessment stages (FR-RET-009, FR-RET-010) |
+| `return_line` | Unique (`return_request_id`, `order_line_id`); quantity > 0 | One line per order line |
+| `returned_goods_item` | Added `order_id`, `order_line_id`; inspection columns set together and sellable + damaged = quantity; unique `return_line_id` | Recovery per order line; every unit classified once |
+| `customer_inquiry` | Added `outcome`, `closed_by`, `closed_at` (all set exactly when CLOSED); states OPEN, IN_PROGRESS, CLOSED; length limits (name 100, contact 254, reference 40, message 2000) | FR-SPT-003 closing with outcome |
+| `inquiry_note` | Added `kind` (NOTE, REPLY_RECORD); note at most 2000 | Distinguish internal notes from records of replies made outside the system |
+| `pickup_follow_up` | Review decision CANCEL_ORDER allowed | Uncollected pickup cancellation (FR-PUP-012) |
+| `request_throttle` | Scope INQUIRY_SOURCE | Contact form limit |
+| `role_permission` | RETURN_DECIDE granted to ORDER_MANAGER | Owner decision 2026-12-08 |
+| `customer_order` | `closed_at`, `close_reason` now written on cancellation | Existing columns |
+
+**Classification:** cancellation and return `reason`, inquiry `sender_name`, `sender_contact`, `order_reference_text`, `message`, and `inquiry_note.note` are personal data and are never copied into audit records or outbox payloads. Product review tables are not created (reviews deferred, UBD-38, UBD-62).
+
 ## 7. Revision History
 
 | Version | Date | Description |
@@ -1837,3 +1860,4 @@ No migration applied before Task 16A was changed.
 | 1.2 | 2026-12-08 | Task 15A: Section 6.2, Milestone 2 catalog and inventory migrations as implemented and differences from Section 5. Not approved. |
 | 1.3 | 2026-12-08 | Task 16A: Section 6.3, cart, order, reservation, service area, pickup location, and saved address migrations as implemented and differences from Section 5. Not approved. |
 | 1.4 | 2026-12-08 | Task 17A: Section 6.4, fulfillment, delivery, pickup, offline payment record, pickup snapshot, and order exception migrations as implemented and differences from Section 5. Not approved. |
+| 1.5 | 2026-12-08 | Task 18A: Section 6.5, after-sales and support migrations as implemented and differences from Sections 5.12 and 5.13. Not approved. |

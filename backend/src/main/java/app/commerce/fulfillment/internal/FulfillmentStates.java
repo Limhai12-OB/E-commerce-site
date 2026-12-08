@@ -5,8 +5,8 @@ import java.util.Set;
 
 /**
  * The delivery (SM-05) and pickup (SM-06) lifecycles of CORE_WORKFLOWS.md Sections 3.4 and 3.5. Only these transitions
- * exist. Task 17A performs every transition except those into CANCELLED, RETURNED_TO_BUSINESS, and RETURNED_TO_STOCK,
- * which belong to cancellation (Task 18A); they are listed here so that one table describes the lifecycle.
+ * exist. Transitions into CANCELLED, RETURNED_TO_BUSINESS, and RETURNED_TO_STOCK are performed by
+ * {@code FulfillmentCancellationService} for after-sales (Task 18A); the rest by {@code FulfillmentService}.
  */
 final class FulfillmentStates {
 

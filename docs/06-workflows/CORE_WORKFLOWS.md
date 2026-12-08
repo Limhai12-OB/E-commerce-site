@@ -686,6 +686,31 @@ Details: [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_
 - Uncollected orders wait without a deadline. Nothing is released automatically (FR-PUP-010).
 - Guests cannot choose pickup until UBD-25 is decided (owner decision 2026-12-08).
 
+## 6C. Cancellation, Returns, and Support Workflows as Implemented (Task 18A)
+
+Details: [TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 7 to 10.
+
+| Ref | Item | As implemented | Not implemented |
+|---|---|---|---|
+| SM-02 | Order | PLACED, CONFIRMED or IN_FULFILLMENT (before handover) → CANCELLED, with `closed_at` and reason; a cancelled failed delivery also ends CANCELLED | EXPIRED; cancellation of paid orders (owner decision until refunds exist) |
+| SM-05 | Delivery | Before dispatch → CANCELLED; FAILED stays FAILED when cancelled (review CANCELLED) → RETURNED_TO_BUSINESS at the first receipt | — |
+| SM-06 | Pickup | Before collection → CANCELLED (code invalidated); UNCOLLECTED → RETURNED_TO_STOCK (review CANCEL_ORDER) | — |
+| SM-04 | Reservation | ACTIVE → RELEASED (`CANCELLED`, `UNCOLLECTED_CANCELLED`) once, in the cancellation transaction | — |
+| Payment | AWAITING_PAYMENT → NOT_REQUIRED on cancellation | Refunds (UBD-21, UBD-44) |
+| Cancellation request | REQUESTED → APPROVED (executed) or REJECTED, with reason | Guest requests (UBD-25) |
+| Return | REQUESTED → APPROVED or REJECTED → GOODS_RECEIVED → ASSESSED | Return period (UBD-20), refunds, guest requests |
+| Returned goods | Received into `returned_pending` → inspected into sellable and damaged | — |
+| Inquiry | OPEN → IN_PROGRESS → CLOSED with outcome | Customer thread, escalation (owner decision) |
+
+**Workflow rules:**
+
+- A customer request changes nothing until a staff member with CANCELLATION_DECIDE approves it; the approval re-checks the order and is refused if it was handed over or paid in the meantime.
+- After dispatch or collection, only the return route remains.
+- A cancelled failed delivery restores nothing automatically: goods are received (possibly in parts) and only inspection makes units sellable.
+- Returns are for completed orders; the requested total per line never exceeds what was supplied minus what is already claimed; a rejected return frees its units.
+- No refund is recorded or simulated; a return leaves the payment unchanged.
+- The customer is told when an order is cancelled (ORDER_CANCELLED with the staff reason). No message is sent for requests, rejections, returns or inquiries (no approved text).
+
 ## 7. Revision History
 
 | Version | Date | Description |
@@ -693,3 +718,4 @@ Details: [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_
 | 1.0 | 2026-12-06 | Initial workflows for Task 12. Not approved. |
 | 1.1 | 2026-12-08 | Task 16A: Section 6A, order placement, reservation, and confirmation as implemented, with owner decisions UBD-14, UBD-56, UBD-58. Not approved. |
 | 1.2 | 2026-12-08 | Task 17A: Section 6B, SM-02, SM-05, SM-06, SM-04 consumption and offline payment as implemented, with owner decisions UBD-19 (minimal), UBD-25 (interim), BA-A04, BA-A06. Not approved. |
+| 1.3 | 2026-12-08 | Task 18A: Section 6C, cancellation, failed-delivery recovery, returns, returned goods, and inquiry workflows as implemented, with owner decisions of 2026-12-08. Not approved. |

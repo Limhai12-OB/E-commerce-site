@@ -7,6 +7,7 @@ import app.commerce.fulfillment.FulfillmentEvent;
 import app.commerce.identity.CustomerDirectory;
 import app.commerce.notification.Notifications;
 import app.commerce.notification.OutboundMessage;
+import app.commerce.ordering.OrderCancelled;
 import app.commerce.ordering.OrderConfirmed;
 import app.commerce.ordering.OrderPaymentRecorded;
 import app.commerce.ordering.OrderPlaced;
@@ -24,7 +25,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>Only registered customers are messaged, by email, the one channel that exists. Guests gave a phone number only
  * (owner decision of 2026-12-08) and the SMS or messaging channel is undecided (UBD-25), so a guest receives the
- * reference on the confirmation page only. Messages carry the reference and state, never contact details.
+ * reference on the confirmation page only. Messages carry the reference and state, never contact details. Task 18A
+ * adds the cancellation message (FR-NOT-003); no message is approved for cancellation requests, returns, or inquiries.
  */
 @Component
 class OrderMessages {
@@ -47,6 +49,15 @@ class OrderMessages {
         payload.put("currency", event.currency());
         payload.put("fulfillmentMethod", event.fulfillmentMethod());
         queue("ORDER_PLACED", event.orderId().toString(), event.customerId(), event.locale(), payload);
+    }
+
+    /** Task 18A (FR-NOT-003): one message per cancelled order, with the reason staff gave. */
+    @EventListener
+    void cancelled(OrderCancelled event) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("reference", event.reference());
+        payload.put("reason", event.reason());
+        queue("ORDER_CANCELLED", event.orderId().toString(), event.customerId(), event.locale(), payload);
     }
 
     @EventListener

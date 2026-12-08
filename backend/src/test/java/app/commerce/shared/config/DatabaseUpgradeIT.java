@@ -22,6 +22,7 @@ class DatabaseUpgradeIT {
     static final String MILESTONE_1_LAST_VERSION = "202612071070";
     static final String TASK_15A_LAST_VERSION = "202612081030";
     static final String TASK_16A_LAST_VERSION = "202612081140";
+    static final String TASK_17A_LAST_VERSION = "202612081220";
 
     @Test
     void aTask13DatabaseUpgradesInPlace() throws Exception {
@@ -47,7 +48,7 @@ class DatabaseUpgradeIT {
                 assertThat(history.getBoolean(2)).isTrue();
                 versions.add(history.getString(1));
             }
-            assertThat(versions).hasSize(23).startsWith("202612070900", TASK_13_LAST_VERSION);
+            assertThat(versions).hasSize(27).startsWith("202612070900", TASK_13_LAST_VERSION);
             ResultSet settings = s.executeQuery("select count(*) from commerce.business_setting where value is not null");
             settings.next();
             assertThat(settings.getInt(1)).isZero();
@@ -131,7 +132,7 @@ class DatabaseUpgradeIT {
             ResultSet history = s.executeQuery(
                 "select count(*) from commerce.flyway_schema_history where version is not null and success");
             history.next();
-            assertThat(history.getInt(1)).isEqualTo(23);
+            assertThat(history.getInt(1)).isEqualTo(27);
         }
         FreshDatabase.migrate(database, "latest");
     }
@@ -210,6 +211,55 @@ class DatabaseUpgradeIT {
             ResultSet payments = s.executeQuery("select count(*) from commerce.order_payment where paid_at is null");
             payments.next();
             assertThat(payments.getInt(1)).isEqualTo(2);
+        }
+        FreshDatabase.migrate(database, "latest");
+    }
+
+    /**
+     * A Task 17A database with a placed order gains after-sales and support (Task 18A): the new tables start empty, the
+     * order is untouched, the Order Manager gains RETURN_DECIDE (owner decision of 2026-12-08), the contact form scope
+     * exists, and an uncollected pickup review may now record CANCEL_ORDER.
+     */
+    @Test
+    void aTask17ADatabaseUpgradesInPlace() throws Exception {
+        String database = FreshDatabase.create();
+        FreshDatabase.migrate(database, TASK_17A_LAST_VERSION);
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            s.execute("""
+                    insert into commerce.customer_order (id, order_reference, state, fulfillment_method, locale,
+                        contact_name, contact_phone, currency, subtotal_amount, delivery_charge_amount, total_amount)
+                    values ('01900000-0000-7000-8000-000000000020', '0000000003', 'PLACED', 'DELIVERY', 'en', 'C',
+                            '+85512345678', 'USD', 10.00, 0.00, 10.00)""");
+        }
+
+        FreshDatabase.migrate(database, "latest");
+
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            for (String table : List.of("cancellation_request", "return_request", "return_line", "returned_goods_item",
+                    "customer_inquiry", "inquiry_note")) {
+                ResultSet rows = s.executeQuery("select count(*) from commerce." + table);
+                rows.next();
+                assertThat(rows.getInt(1)).as(table + " starts empty").isZero();
+            }
+            ResultSet order = s.executeQuery("select state from commerce.customer_order where order_reference = '0000000003'");
+            order.next();
+            assertThat(order.getString(1)).isEqualTo("PLACED");
+            ResultSet grant = s.executeQuery("""
+                    select r.code from commerce.role_permission rp join commerce.role r on r.id = rp.role_id
+                    where rp.permission_code = 'RETURN_DECIDE'""");
+            List<String> holders = new ArrayList<>();
+            while (grant.next()) {
+                holders.add(grant.getString(1));
+            }
+            assertThat(holders).as("granted to the Order Manager only").containsExactly("ORDER_MANAGER");
+            ResultSet scopes = s.executeQuery("""
+                    select pg_get_constraintdef(oid) from pg_constraint where conname = 'request_throttle_scope_check'""");
+            scopes.next();
+            assertThat(scopes.getString(1)).contains("INQUIRY_SOURCE", "PICKUP_CODE_STAFF");
+            ResultSet review = s.executeQuery("""
+                    select pg_get_constraintdef(oid) from pg_constraint where conname = 'pickup_follow_up_decision_check'""");
+            review.next();
+            assertThat(review.getString(1)).contains("KEEP_WAITING", "CANCEL_ORDER");
         }
         FreshDatabase.migrate(database, "latest");
     }

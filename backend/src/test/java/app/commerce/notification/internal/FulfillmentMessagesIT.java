@@ -186,4 +186,28 @@ class FulfillmentMessagesIT extends MailpitIntegrationTest {
         assertThat(mail).anySatisfy(text -> assertThat(text).contains(o.reference()).contains("on its way"));
         assertThat(mail).anySatisfy(text -> assertThat(text).contains(o.reference()).contains("was delivered"));
     }
+
+    /** Task 18A (FR-NOT-003): one cancellation message with the staff reason; nothing for a request or a rejection. */
+    @Test
+    void aCustomerIsToldOnceThatTheOrderWasCancelledAndWhy() throws Exception {
+        Placed o = confirmed("DELIVERY");
+        o.buyer().perform(MockMvcRequestBuilders.post("/api/v1/store/orders/" + o.reference() + "/cancellation-requests")
+            .header("Idempotency-Key", "c-" + UUID.randomUUID()).contentType("application/json")
+            .content("{\"reason\":\"Ordered twice\"}")).andExpect(status().isCreated());
+        String id = jdbc.sql("select id from cancellation_request where order_id = :o").param("o", o.orderId())
+            .query(UUID.class).single().toString();
+        assertThat(jdbc.sql("select count(*) from notification where customer_id = :c and event_type like 'ORDER_CANC%'")
+            .param("c", o.customer().id()).query(Long.class).single()).as("a request sends nothing").isZero();
+        manager.browser().post("/api/v1/admin/cancellation-requests/" + id + "/decision",
+            "{\"decision\":\"APPROVE\",\"reason\":\"Duplicate order, cancelled at your request\"}")
+            .andExpect(status().isOk());
+        assertThat(queued("ORDER_CANCELLED:" + o.orderId())).isEqualTo(1);
+        assertThat(jdbc.sql("select payload::text from notification where dedup_key = :k")
+            .param("k", "ORDER_CANCELLED:" + o.orderId()).query(String.class).single())
+            .contains("Duplicate order").doesNotContain("012345678").doesNotContain("Sok Dara");
+
+        worker.run();
+        assertThat(messagesTo(o.customer().email())).anySatisfy(text -> assertThat(text).contains(o.reference())
+            .contains("was cancelled").contains("Duplicate order, cancelled at your request"));
+    }
 }

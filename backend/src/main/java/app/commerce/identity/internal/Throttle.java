@@ -50,7 +50,9 @@ class Throttle {
         /** Cart changes per network address (Task 16A engineering value). */
         CART_CHANGE_SOURCE(Kind.WINDOW, 300, Duration.ofMinutes(10)),
         /** Wrong pickup codes per staff member (Task 17A engineering value, SECURITY_ARCHITECTURE.md Section 8). */
-        PICKUP_CODE_STAFF(Kind.WINDOW, 10, Duration.ofMinutes(10));
+        PICKUP_CODE_STAFF(Kind.WINDOW, 10, Duration.ofMinutes(10)),
+        /** Contact form inquiries per network address (Task 18A engineering value until the security owner sets one). */
+        INQUIRY_SOURCE(Kind.WINDOW, 10, Duration.ofHours(1));
 
         final Kind kind;
         final int limit;

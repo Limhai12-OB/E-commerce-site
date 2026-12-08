@@ -5,12 +5,21 @@ import java.util.UUID;
 /**
  * Order lifecycle steps taken by other modules (MODULE_DESIGN.md Section 4.11): fulfillment now, after-sales in
  * Task 18A. Every method joins the caller's transaction (MANDATORY), so the order changes together with the operation
- * that caused it, or not at all. Each transition is checked against SM-02 and recorded in the order history.
+ * that caused it, or not at all. After-sales (Task 18A) adds cancellation. Each transition is checked against SM-02 and recorded in the order history.
  */
 public interface OrderLifecycle {
 
     /** Problem code: the payment is not recorded yet (FR-DLV-007, FR-PUP-007). */
     String PAYMENT_NOT_RECORDED = "PAYMENT_NOT_RECORDED";
+
+    /**
+     * Problem code: a paid order is not cancelled while refunds do not exist (owner decision of 2026-12-08; FR-RET-006
+     * is deferred with UBD-21 and UBD-44).
+     */
+    String PAYMENT_RECORDED_REFUND_REQUIRED = "PAYMENT_RECORDED_REFUND_REQUIRED";
+
+    /** Payment states in which money may have been taken: cancellation is refused in them. */
+    java.util.Set<String> MONEY_TAKEN = java.util.Set.of("PAID", "PENDING_VERIFICATION", "PARTLY_REFUNDED", "REFUNDED");
 
     /**
      * Locks the order row (step 1 of the lock order, DATABASE_DESIGN.md Section 9.3) and returns its current state.
@@ -30,7 +39,17 @@ public interface OrderLifecycle {
     void complete(UUID orderId, UUID staffId);
 
     /**
-     * Records a fulfillment (SM-05, SM-06) or reservation (SM-04) transition in the order's append-only history.
+     * SM-02 PLACED, CONFIRMED, or IN_FULFILLMENT to CANCELLED (Task 18A, OP-03, OP-06), with the staff reason.
+     * Refused with 409 {@code INVALID_STATE} from any other state and with 409
+     * {@code PAYMENT_RECORDED_REFUND_REQUIRED} when money may have been taken ({@link #MONEY_TAKEN}). An unpaid payment
+     * becomes NOT_REQUIRED (OP-03 step 4). Publishes {@link OrderCancelled}. The caller has already ended the
+     * reservations and the fulfillment in the same transaction.
+     */
+    void cancel(UUID orderId, UUID staffId, String reason);
+
+    /**
+     * Records a fulfillment (SM-05, SM-06), reservation (SM-04), or return (SM-07) transition in the order's
+     * append-only history.
      *
      * @param staffId null for the system
      */

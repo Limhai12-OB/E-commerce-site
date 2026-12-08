@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import app.commerce.audit.AuditEntry;
 import app.commerce.audit.AuditLog;
+import app.commerce.ordering.OrderCancelled;
 import app.commerce.ordering.OrderCompleted;
 import app.commerce.ordering.OrderLifecycle;
 import app.commerce.ordering.OrderQuery;
@@ -28,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class OrderLifecycleService implements OrderLifecycle {
 
-    static final Set<String> HISTORY_LIFECYCLES = Set.of("FULFILLMENT", "RESERVATION");
+    static final Set<String> HISTORY_LIFECYCLES = Set.of("FULFILLMENT", "RESERVATION", "RETURN");
     static final Set<String> EXCEPTION_SOURCES = Set.of("DELIVERY", "PICKUP_CODE");
 
     private final JdbcClient jdbc;
@@ -76,6 +77,48 @@ class OrderLifecycleService implements OrderLifecycle {
                 "ORDER_COMPLETED");
         events.publishEvent(new OrderCompleted(o.id(), OrderReferences.display(o.reference()), o.customerId(),
                 o.locale(), o.fulfillmentMethod()));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancel(UUID orderId, UUID staffId, String reason) {
+        if (staffId == null || reason == null || reason.isBlank() || reason.length() > 500) {
+            throw new IllegalArgumentException("A cancellation needs the deciding staff member and a reason");
+        }
+        OrderReader.Row o = reader.byId(orderId).orElseThrow(OrderService::notFound);
+        if (!OrderStates.allowed(o.state(), OrderStates.CANCELLED)) {
+            throw invalid(o.state());
+        }
+        if (MONEY_TAKEN.contains(o.paymentState())) {
+            throw new ProblemException(HttpStatus.CONFLICT, PAYMENT_RECORDED_REFUND_REQUIRED,
+                    "A payment is recorded for this order. It cannot be cancelled until refunds are available.",
+                    Map.of("paymentState", o.paymentState()));
+        }
+        Timestamp now = Timestamp.from(clock.instant());
+        if (!"NOT_REQUIRED".equals(o.paymentState())) {
+            int updated = jdbc.sql("""
+                    update order_payment set state = 'NOT_REQUIRED', updated_at = :now, version = version + 1
+                    where order_id = :id and state = :from""")
+                .param("now", now).param("id", orderId).param("from", o.paymentState()).update();
+            if (updated != 1) {
+                throw invalid(o.state());
+            }
+            insertHistory(orderId, "PAYMENT", o.paymentState(), "NOT_REQUIRED", staffId, "Order cancelled", now);
+        }
+        int updated = jdbc.sql("""
+                update customer_order set state = 'CANCELLED', closed_at = :now, close_reason = :reason,
+                    updated_at = :now, version = version + 1
+                where id = :id and state = :from""")
+            .param("now", now).param("reason", reason).param("id", orderId).param("from", o.state()).update();
+        if (updated != 1) {
+            throw invalid(reader.byId(orderId).map(OrderReader.Row::state).orElse(null));
+        }
+        insertHistory(orderId, "ORDER", o.state(), OrderStates.CANCELLED, staffId, reason, now);
+        audit.record(AuditEntry.staff(staffId, "ORDER_CANCELLED").resource("ORDER", orderId)
+            .previous(Map.of("state", o.state(), "paymentState", o.paymentState()))
+            .next(Map.of("state", OrderStates.CANCELLED, "paymentState", "NOT_REQUIRED")).reason(reason).build());
+        events.publishEvent(new OrderCancelled(o.id(), OrderReferences.display(o.reference()), o.customerId(),
+                o.locale(), reason));
     }
 
     private void transition(UUID orderId, String from, String to, UUID staffId, String extraSet, String action) {
