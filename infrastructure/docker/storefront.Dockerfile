@@ -4,7 +4,7 @@
 # BACKEND_INTERNAL_URL is read at build time for the development proxy rewrite and at run time for server-side
 # requests. In deployed environments the load balancer routes /api to the backend (ARCHITECTURE.md Section 7).
 
-FROM node:24.23.0-alpine3.24 AS base
+FROM node:26.14.0-alpine3.24 AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm install --global --no-fund --no-audit pnpm@12.16.1
 
@@ -18,7 +18,7 @@ ENV BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL} \
     NEXT_OUTPUT=standalone
 RUN pnpm --filter @commerce/storefront build
 
-FROM node:24.23.0-alpine3.24
+FROM node:26.14.0-alpine3.24
 RUN addgroup -S -g 10001 commerce && adduser -S -D -H -u 10001 -G commerce commerce
 WORKDIR /app
 ENV NODE_ENV=production \

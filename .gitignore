@@ -1,6 +1,4 @@
 # Local configuration and secrets
-.env
-.env.*
 !.env.example
 *.pem
 *.key
@@ -9,7 +7,6 @@
 .DS_Store
 .idea/
 *.iml
-.vscode/*
 !.vscode/extensions.json
 
 # Backend (Maven)
@@ -35,3 +32,4 @@ frontend/e2e/.cache/
 *.log
 npm-debug.log*
 pnpm-debug.log*
+config.bat
