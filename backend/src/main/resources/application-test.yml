@@ -7,3 +7,6 @@ spring:
 app:
   security:
     cookie-secure: true
+  media:
+    storage: filesystem
+    filesystem-root: ${java.io.tmpdir}/commerce-test-media

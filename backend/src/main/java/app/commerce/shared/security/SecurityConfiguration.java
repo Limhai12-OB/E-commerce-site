@@ -109,6 +109,9 @@ class SecurityConfiguration {
             if (documentationEnabled) {
                 requests.requestMatchers(HttpMethod.GET, DOCUMENTATION_ENDPOINTS).permitAll();
             }
+            // EP-MED-04: originals of published products' images for the storefront image optimizer. The load balancer
+            // must not route /api/v1/internal from the internet (SECURITY_ARCHITECTURE.md Section 10).
+            requests.requestMatchers(HttpMethod.GET, "/api/v1/internal/media/*/original").permitAll();
             // Error rendering for requests that were already authorized or refused.
             requests.requestMatchers("/error").permitAll();
             requests.anyRequest().denyAll();

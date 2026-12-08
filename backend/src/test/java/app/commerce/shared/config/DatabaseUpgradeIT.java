@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 class DatabaseUpgradeIT {
 
     static final String TASK_13_LAST_VERSION = "202612070910";
+    static final String MILESTONE_1_LAST_VERSION = "202612071070";
 
     @Test
     void aTask13DatabaseUpgradesInPlace() throws Exception {
@@ -44,7 +45,7 @@ class DatabaseUpgradeIT {
                 assertThat(history.getBoolean(2)).isTrue();
                 versions.add(history.getString(1));
             }
-            assertThat(versions).hasSize(10).startsWith("202612070900", TASK_13_LAST_VERSION);
+            assertThat(versions).hasSize(14).startsWith("202612070900", TASK_13_LAST_VERSION);
             ResultSet settings = s.executeQuery("select count(*) from commerce.business_setting where value is not null");
             settings.next();
             assertThat(settings.getInt(1)).isZero();
@@ -53,6 +54,44 @@ class DatabaseUpgradeIT {
             assertThat(staff.getInt(1)).as("no account is created by a migration").isZero();
         }
         // A second run has nothing to do.
+        FreshDatabase.migrate(database, "latest");
+    }
+
+    /** A Milestone 1 database gains the catalog and inventory schema, and keeps its roles and approval policies. */
+    @Test
+    void aMilestone1DatabaseUpgradesInPlace() throws Exception {
+        String database = FreshDatabase.create();
+        FreshDatabase.migrate(database, MILESTONE_1_LAST_VERSION);
+        int policiesBefore;
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            ResultSet policies = s.executeQuery("select count(*) from commerce.approval_policy");
+            policies.next();
+            policiesBefore = policies.getInt(1);
+        }
+
+        FreshDatabase.migrate(database, "latest");
+
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            ResultSet grant = s.executeQuery("""
+                    select count(*) from commerce.role_permission rp join commerce.role r on r.id = rp.role_id
+                    where r.code = 'INVENTORY_MANAGER' and rp.permission_code = 'SALES_HOLD_MANAGE'""");
+            grant.next();
+            assertThat(grant.getInt(1)).as("BA-A05 grant").isEqualTo(1);
+            ResultSet policies = s.executeQuery("""
+                    select operation_type, requires_approval from commerce.approval_policy
+                    where operation_type in ('STOCK_ADJUSTMENT', 'ALLOCATION_TRANSFER') order by 1""");
+            List<String> rows = new ArrayList<>();
+            while (policies.next()) {
+                rows.add(policies.getString(1) + "=" + policies.getBoolean(2));
+            }
+            assertThat(rows).containsExactly("ALLOCATION_TRANSFER=false", "STOCK_ADJUSTMENT=true");
+            ResultSet count = s.executeQuery("select count(*) from commerce.approval_policy");
+            count.next();
+            assertThat(count.getInt(1)).isGreaterThanOrEqualTo(policiesBefore);
+            ResultSet products = s.executeQuery("select count(*) from commerce.product");
+            products.next();
+            assertThat(products.getInt(1)).as("no catalog data is created by a migration").isZero();
+        }
         FreshDatabase.migrate(database, "latest");
     }
 }

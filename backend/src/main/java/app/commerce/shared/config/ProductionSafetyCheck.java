@@ -44,6 +44,9 @@ class ProductionSafetyCheck implements InitializingBean {
                 violations.add("profile '" + profile + "' must not be active together with 'production'");
             }
         }
+        if ("filesystem".equalsIgnoreCase(environment.getProperty("app.media.storage", ""))) {
+            violations.add("app.media.storage=filesystem is a development adapter; production needs object storage");
+        }
         if (!properties.security().cookieSecure()) {
             violations.add("app.security.cookie-secure must be true");
         }

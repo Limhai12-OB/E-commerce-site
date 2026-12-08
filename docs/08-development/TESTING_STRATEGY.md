@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-002 |
 | Title | Testing Strategy |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -138,9 +138,25 @@ Journeys covered: customer registration, sign-in, profile update, password chang
 - Load and concurrency at volume: Task 14 measured password hashing time and query plans only (PROJECT_STATUS.md Section 14).
 - OWASP ZAP and the manual accessibility assessment.
 
+## 9B. Milestone 2 Backend Tests (Task 15A)
+
+| Test | Level | Covers |
+|---|---|---|
+| `CatalogRulesTest`, `MoneyTest` | Unit | UBD-06 SKU format and generated codes, UBD-41 publication conditions, slugs, bilingual labels, decimal money parsing |
+| `ImageInspectorTest`, `FileSystemMediaStorageTest` | Unit | Content-based type detection, SVG/HTML/polyglot/truncated files refused, dimension limits, path traversal and key validation |
+| `RequestSizeLimitFilterTest`, `ProductionSafetyCheckTest` | Unit | Upload-only body limit; production refuses the file system media adapter |
+| `CatalogAdminIT` | PostgreSQL | Category tree and cycles, deletion and retirement guards, product lifecycle SM-01, publication conditions, options and variant uniqueness, global SKU uniqueness, code corrections, price history and `PRICE_CHANGE`, permissions, pagination bounds |
+| `MediaIT` | PostgreSQL | Upload, server keys, unsafe content refused with nothing stored, oversize, permissions, ordering, internal originals for published products only, orphan clean-up |
+| `PublicCatalogIT` | PostgreSQL | Only published data, no staff-only fields, localization and `translationMissing`, search, category subtree, price and attribute filters, read-only |
+| `InventoryIT` | PostgreSQL | One location, receipt idempotency and single confirmation, availability without quantities, archived SKUs, transfers, five concurrent transfers (no overselling), adjustments with independent approval, self-approval refused, rejection, `BLOCKED_BY_RESERVATIONS` with the request still approved, archival blocked by reservations, counts, sales holds, append-only ledger, permissions, movement cursor |
+| `FlywayMigrationIT`, `DatabaseUpgradeIT` | PostgreSQL | New migrations and tables, append-only grants, upgrade of a Milestone 1 database in place |
+
+Every inventory test ends with the ledger agreeing with the balances where it checks it; `InventoryIT` calls EP-INV-04 after the concurrency and reservation tests. Reservations are recorded directly in those tests (a balance change with its `RESERVE` movement) because ordering arrives in Milestone 4. Performance with production-like volume is not measured in Task 15A.
+
 ## 10. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial testing strategy for Task 12. Not approved. |
 | 1.1 | 2026-12-07 | Task 14: Section 9A, full-stack end-to-end set-up and current gaps. Not approved. |
+| 1.2 | 2026-12-08 | Task 15A: Section 9B, Milestone 2 backend tests. Not approved. |

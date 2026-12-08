@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DB-003 |
 | Title | Data Dictionary |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -1749,9 +1749,38 @@ Differences from the plan above:
 - `event_publication` is not created: Milestone 1 publishes no module events. Messages are written to the `notification` outbox in the same transaction instead. The table will be added with the first event listener.
 - No migration applied before Task 14 was changed.
 
+### 6.2 Milestone 2 Catalog and Inventory as Implemented (Task 15A)
+
+| Migration | Module | Tables and data |
+|---|---|---|
+| `V202612081000__catalog_create_catalog_tables` | catalog | `category`, `category_translation`, `product`, `product_translation` (generated `search_text` with the `simple` configuration; GIN indexes on `search_text`, trigram on `name`, `jsonb_path_ops` on `attributes`), `product_category`, `product_option`, `product_option_value`, `sku` (code format check of UBD-06, unique `sku_code`, unique `(product_id, option_signature)`), `sku_option_value`, `sku_price_change`, `product_media` (key format check, verified content type) |
+| `V202612081010__inventory_create_inventory_tables` | inventory | `inventory_location` (unique index allowing one active location), `inventory_balance` (non-negative quantities, `reserved <= sellable`), `inventory_movement` (unique source key, append-only triggers), `goods_receipt_number`, `goods_receipt`, `goods_receipt_line`, `allocation_transfer`, `stock_count`, `stock_adjustment`, `sales_hold` (one open hold per SKU and location) |
+| `V202612081020__approval_insert_inventory_operation_policies` | approval | Policies `STOCK_ADJUSTMENT` (requires approval; approve `ADJUSTMENT_APPROVE`, execute `ADJUSTMENT_EXECUTE`; UBD-45 design default) and `ALLOCATION_TRANSFER` (no approval; UBD-61 owner decision 2026-12-08) |
+| `V202612081030__access_grant_sales_hold_to_inventory_manager` | access | `SALES_HOLD_MANAGE` granted to the Inventory Manager reference role (BA-A05, owner decision 2026-12-08) |
+| `afterMigrate__grants.sql` (repeatable callback, changed) | shared | Revokes `UPDATE`, `DELETE`, `TRUNCATE` on `inventory_movement` and `sku_price_change` from the runtime role |
+
+Differences from Section 5:
+
+| # | Table | Difference | Reason |
+|---|---|---|---|
+| 1 | `category` | Added `is_active` | FR-CAT-002 retires a category without deleting it; retired categories take no new products and are hidden from the storefront |
+| 2 | `allocation_transfer`, `stock_count`, `stock_adjustment`, `sales_hold` | Added `location_id` (FK to `inventory_location`) | Every stock record names the location whose balance it concerns (NFR-SCL-005); one active location in Release 1 |
+| 3 | `allocation_transfer` | `state` accepts only `COMPLETED`; completion facts required | UBD-61: transfers need no approval and complete when recorded. `approval_request_id` stays for a future policy change |
+| 4 | `goods_receipt` | Added `confirmed_by`; confirmation facts required together | Who confirmed is needed for FR-SUP-005 and is not always the receiver |
+| 5 | `goods_receipt_number` | New counter table (year, last value) | Human-readable numbers `GR-<year>-<6 digits>` without gaps from rolled-back sequences being a concern; one row lock per year |
+| 6 | `goods_receipt_line` | `damaged_quantity <= counted_quantity` | `counted_quantity` is every unit counted; damaged units are part of it |
+| 7 | `stock_count` | Added `resolved_by`, `resolution_reason`; resolution facts required together | NFR-INT-009 requires the resolution to be attributable and explained |
+| 8 | `stock_adjustment` | `approval_request_id` unique | One approval request per adjustment |
+| 9 | `inventory_movement` | Append-only also by trigger (as `audit_record`) | NFR-INT-016: the ledger cannot be rewritten even by a coding error |
+| 10 | `import_batch`, `import_row` | Not created | The initial data import (FR-MIG, `setup` module) is deferred from Task 15A |
+| 11 | `event_publication` | Still not created | The only event, `ApprovalStateChanged`, is handled synchronously in the same transaction |
+
+No migration applied before Task 15A was changed.
+
 ## 7. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial data dictionary for Task 12. Not approved. |
 | 1.1 | 2026-12-07 | Task 14: Section 6.1, Milestone 1 migrations as implemented and differences from the plan. Not approved. |
+| 1.2 | 2026-12-08 | Task 15A: Section 6.2, Milestone 2 catalog and inventory migrations as implemented and differences from Section 5. Not approved. |

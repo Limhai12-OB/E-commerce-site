@@ -6,15 +6,15 @@
 |---|---|
 | Document ID | PS-001 |
 | Title | Project Status |
-| Version | 1.2 |
+| Version | 1.3 |
 | Status | Draft — Pending Project Owner Review |
-| Date | 2026-12-07 |
-| Source baseline | Commit `28b7e00` on `main` (Task 14), plus the uncommitted Task 14.1 verification and remediation changes |
+| Date | 2026-12-08 |
+| Source baseline | Commit `c3f2c9b` on `main` (Task 14.1), plus the uncommitted Task 15A changes |
 | Approval | Not approved. No document in the repository has formal Business Owner approval. |
 
 ## 2. Summary
 
-The documentation baseline for the first commercial release is complete up to technical system design. Task 13 created the development foundation (Section 13). Task 14 implemented Milestone 1, the platform foundation: customer and staff accounts, sessions, the staff second factor, roles and permissions, independent approval of access changes, the audit log, business settings, the notification outbox, and their storefront and dashboard screens (Section 14). Task 14.1 verified it and fixed what the verification found. **Milestone 1 awaits human acceptance.** There is no catalog, inventory, cart, checkout, order, payment, or delivery logic yet, and no business policy has been approved.
+The documentation baseline for the first commercial release is complete up to technical system design. Task 13 created the development foundation (Section 13). Task 14 implemented Milestone 1, the platform foundation, and Task 14.1 verified it (Section 14); the project owner accepted Milestone 1 for continued development. **Task 15A implemented the Milestone 2 backend**: categories, products and their lifecycle, variants and SKUs, prices with history, product images, and inventory with receiving, allocation transfers, approved adjustments, counts, sales holds, and the movement ledger (Section 16). Its dashboard and storefront screens are Task 15B. There is no cart, checkout, order, payment, or delivery logic yet. Four business decisions were made by the project owner on 2026-12-08 (UBD-06, UBD-41, UBD-61, BA-A05); all other business policies remain unapproved.
 
 ## 3. Phases
 
@@ -25,8 +25,9 @@ The documentation baseline for the first commercial release is complete up to te
 | Product and UX/UI design | Task 11 | PD-001 to PD-006 v1.0 | Draft; conditionally accepted for technical design |
 | Technical system design | Task 12 | SA-001 to SA-005, ADR-001 to ADR-013, DB-001 to DB-004, WF-001, API-001, DEV-001, DEV-002, OPS-001, PS-001 | Draft; pending technical design review |
 | Project initialization | Task 13 | Code repository structure, CI (Section 13) | Complete; committed as `b1222d7` |
-| Implementation | Milestone 1 (Tasks 14, 14.1) | Platform foundation (Section 14) | Implemented and verified; awaiting human acceptance |
-| Implementation | Milestones 2 to 6 | Application | Not started |
+| Implementation | Milestone 1 (Tasks 14, 14.1) | Platform foundation (Section 14) | Accepted for continued development (`c3f2c9b`) |
+| Implementation | Milestone 2 backend (Task 15A) | Catalog and inventory backend (Section 16) | Implemented and verified locally; not committed; screens pending (Task 15B) |
+| Implementation | Milestones 3 to 6 | Application | Not started |
 
 ## 4. Baseline Figures (Verified on 2026-12-06)
 
@@ -109,8 +110,8 @@ Counted from the documents at commit `5794d0e` by the Task 12 build script.
 |---|---|---|
 | Payment, currency, refunds, tax, invoicing, reconciliation (deferred) | UBD-07, UBD-08, UBD-09, UBD-10, UBD-11, UBD-21, UBD-22, UBD-23, UBD-46, UBD-57, UBD-59 | Milestone 6; checkout payment methods |
 | Decisions blocking requirements or implementation | UBD-14, UBD-15, UBD-25, UBD-34, UBD-35, UBD-53, UBD-54, UBD-56, UBD-58 | Delivery charge, unpaid reservation period, notification channel and guest verification, sizing, budget, price display, confirmation rule, cart retention |
-| Decisions blocking commercial launch | UBD-03, UBD-06, UBD-12, UBD-13, UBD-19, UBD-20, UBD-27, UBD-28, UBD-29, UBD-31, UBD-32, UBD-33, UBD-36, UBD-37, UBD-41, UBD-43, UBD-44, UBD-45, UBD-47, UBD-48, UBD-50, UBD-52, UBD-61, UBD-63 | Configuration values and operations before launch |
-| Proposed amendments to business documents | BA-A01 to BA-A07 | Approval priority, oversight scope, closed-account email reuse, uncollected trigger, sales hold, collection by another person, stakeholder list |
+| Decisions blocking commercial launch | UBD-03, UBD-12, UBD-13, UBD-19, UBD-20, UBD-27, UBD-28, UBD-29, UBD-31, UBD-32, UBD-33, UBD-36, UBD-37, UBD-43, UBD-44, UBD-45, UBD-47, UBD-48, UBD-50, UBD-52, UBD-63 | Configuration values and operations before launch. UBD-06, UBD-41, and UBD-61 were decided on 2026-12-08 (Section 16.3) |
+| Proposed amendments to business documents | BA-A01 to BA-A04, BA-A06, BA-A07 (BA-A05 approved 2026-12-08) | Approval priority, oversight scope, closed-account email reuse, uncollected trigger, sales hold, collection by another person, stakeholder list |
 | Formal approval | Business Owner approval of BA-001 to BA-005 and later documents | Launch (AC-LCH-001) |
 
 The grouping is that of SRS-001 Section 29.3.
@@ -120,8 +121,8 @@ The grouping is that of SRS-001 Section 29.3.
 | Milestone | Scope | Status |
 |---|---|---|
 | Task 13 | Project initialization and development foundation | Complete (`b1222d7`) |
-| Milestone 1 | Platform foundation: identity, staff, roles, approval, audit, configuration, localization | Implemented (`28b7e00`) and verified (Task 14.1); awaiting human acceptance |
-| Milestone 2 | Catalog and inventory, receiving, counts, adjustments, initial setup | Not started |
+| Milestone 1 | Platform foundation: identity, staff, roles, approval, audit, configuration, localization | Implemented (`28b7e00`), verified (Task 14.1, `c3f2c9b`), accepted for continued development |
+| Milestone 2 | Catalog and inventory, receiving, counts, adjustments, initial setup | Backend implemented (Task 15A, uncommitted); screens (Task 15B) and initial data import (FR-MIG) not started |
 | Milestone 3 | Storefront, search, accounts, cart, checkout up to review | Not started |
 | Milestone 4 | Order placement, reservations, delivery, pickup, guest access | Not started |
 | Milestone 5 | Cancellation requests, returns, support, notifications, reports | Not started |
@@ -240,7 +241,7 @@ None of these changes a business policy. Each is open for confirmation in the re
 
 ## 14. Task 14 — Milestone 1, Platform Foundation
 
-Status: **implemented and verified; awaiting human milestone acceptance.** Task 14 was committed as `28b7e00` and pushed; the GitHub Actions workflows Backend, Frontend, Security, and End-to-end passed on it. The Task 14.1 changes (verification and remediation) are not yet committed. The full evidence is in [MILESTONE_01_ACCEPTANCE_REPORT.md](08-development/MILESTONE_01_ACCEPTANCE_REPORT.md).
+Status: **accepted for continued development** (stated by the project owner in the Task 15A brief). Task 14 was committed as `28b7e00` and Task 14.1 as `c3f2c9b`; the GitHub Actions workflows Backend, Frontend, Security, and End-to-end passed on `28b7e00`. The full evidence is in [MILESTONE_01_ACCEPTANCE_REPORT.md](08-development/MILESTONE_01_ACCEPTANCE_REPORT.md).
 
 ### 14.1 Delivered
 
@@ -303,16 +304,70 @@ Staff second-factor scope (NFR-SEC-008); notification channel and provider (UBD-
 
 ### 14.8 Acceptance Status
 
-Recommended for acceptance as the platform foundation for development, on the conditions in the acceptance report Section 13. Not accepted yet. Not production-ready.
+Accepted for continued development by the project owner (Task 15A brief, 2026-12-08), on the conditions in the acceptance report Section 13. Not production-ready.
 
 ## 15. Next Milestone
 
-**Milestone 2 — Catalog and Inventory** (DEVELOPMENT_PLAN.md Section 4.3). It depends on the human acceptance of Milestone 1, and on the decisions UBD-06 (SKU standard), UBD-41 (minimum product information), UBD-45 (adjustment approver), UBD-61 (allocation and transfer policy), and BA-A05 (sales hold). It has not started.
+Task 15B — the Milestone 2 dashboard screens (SCR-A-003 to SCR-A-011) and the storefront catalog pages on the Task 15A API; then the initial data import (FR-MIG, the `setup` module) to complete Milestone 2. Task 15B has not started.
 
-## 16. Revision History
+## 16. Task 15A — Milestone 2 Catalog and Inventory Backend
+
+Status: **implemented and verified locally; not committed.** Backend only: no frontend page, CI/CD change, payment work, or deployment infrastructure. Full evidence and the frontend handoff: [TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md](08-development/TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md).
+
+### 16.1 Delivered
+
+| Area | Delivered |
+|---|---|
+| Catalog | Category tree (bilingual, ordered, visible, active, no cycles), products with lifecycle SM-01 and publication conditions, characteristics, variant options, SKUs with unique codes, USD prices with history, code corrections, images with content checks, public catalog with search and filters |
+| Inventory | One location, balances and append-only movement ledger, goods receipts confirmed once, allocation transfers, adjustments through the approval engine, counts and discrepancies, sales holds, ledger check (on request and daily), customer availability without quantities |
+| Database | Migrations `V202612081000` to `V202612081030` (DATA_DICTIONARY.md Section 6.2); earlier migrations unchanged |
+| API | 51 endpoints: 45 from the catalogue and 6 additions (API_SPECIFICATION.md Section 7B) |
+| Dependency | TwelveMonkeys `imageio-webp` 3.12.0 (BSD-3; WebP decoding; no known advisories in OSV) |
+
+### 16.2 Verification (local, 2026-12-08)
+
+| Check | Result |
+|---|---|
+| `./mvnw -B -ntp verify` (backend) | Exit 0; 247 tests (77 unit, 170 PostgreSQL integration), 0 failures, 0 skipped; module verification (`ModularityTest`) passed |
+| Remote CI | Not run (not required for Task 15A acceptance) |
+
+### 16.3 Business Decisions Made by the Project Owner (2026-12-08)
+
+| Decision | Outcome |
+|---|---|
+| UBD-06 SKU standard | Approved as proposed: `^[A-Z0-9]+(-[A-Z0-9]+)*$`, unique across all products including archived ones, entered or generated |
+| UBD-41 minimum product information | Approved as proposed: name and description in Khmer and English, plus an active category, an image, an active SKU, and a USD price on every active SKU |
+| UBD-61 allocation and transfer policy | Transfers need no approval; staff with `TRANSFER_REQUEST` or `TRANSFER_RECORD` record them directly |
+| BA-A05 sales hold | Approved: `SALES_HOLD_MANAGE` for the Inventory Manager role |
+| UBD-45 adjustment approver | Not asked; the design default applies (independent approval with `ADJUSTMENT_APPROVE`, Business Owner role) and remains open for confirmation |
+
+### 16.4 Conflict Reported
+
+The Task 15A brief asked for transfers between inventory locations. The approved design has one active location (FR-INV-001) and transfers between the store, which the platform does not track (SEL-04), and the online allocation (FR-INV-007). Task 15A implements the approved design and does not add multi-location transfers; changing this needs a requirements decision.
+
+### 16.5 Deferred
+
+- CI/CD changes and payment work: deferred by the project owner; existing CI/CD and payment documentation and configuration are unchanged.
+- Initial data import and setup (FR-MIG-001 to FR-MIG-008, EP-MIG, `import_batch`, `import_row`).
+- S3 media adapter and production storage (deployment).
+- Reservations (Milestone 4); archival already checks them.
+- Deletion of a draft product without history (allowed by SM-01; no endpoint).
+- Dashboard and storefront screens (Task 15B).
+
+### 16.6 Known Limitations
+
+- Proposed technical values used without approval: 10 MB per image (TGT-29), 10,000 pixels a side and 40 megapixels, 24-hour orphan grace, at most 5 options with 100 values, 20 categories and 50 characteristics per product, 200 lines per receipt, 50 SKUs per availability request.
+- EP-MED-04 relies on the load balancer not routing `/api/v1/internal` from the internet.
+- The local file system adapter is for development only; production cannot store images until the S3 adapter exists.
+- Receipt numbers use the Cambodia calendar year (Asia/Phnom_Penh) set in code, not a business setting.
+- Search uses PostgreSQL full text (`simple`) and trigram matching; Khmer has no word segmentation, so Khmer search matches whole space-separated words or substrings.
+- Query performance with production-like volume was not measured in Task 15A.
+
+## 17. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Created in Task 12. |
 | 1.1 | 2026-12-07 | Task 13: status, selected versions, deviations, verification results, and limitations (Section 13); next task is Task 14. |
 | 1.2 | 2026-12-07 | Tasks 14 and 14.1: Milestone 1 delivered, security controls, deviations, verification results, limitations, open decisions, acceptance status (Section 14); next milestone (Section 15). |
+| 1.3 | 2026-12-08 | Task 15A: Milestone 1 accepted for continued development; Milestone 2 backend delivered, verification, owner decisions UBD-06, UBD-41, UBD-61, BA-A05, multi-location transfer conflict, deferrals, limitations (Section 16); next task (Section 15). |

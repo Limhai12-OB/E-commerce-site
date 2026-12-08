@@ -37,6 +37,7 @@ import app.commerce.shared.text.Texts;
 import app.commerce.shared.web.PageResponse;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -62,9 +63,11 @@ class ApprovalService implements Approvals {
     private final AuditLog audit;
     private final Map<String, ApprovedOperationExecutor> executors;
     private final ObjectProvider<StaffNameDirectory> names;
+    private final ApplicationEventPublisher events;
 
     ApprovalService(JdbcClient jdbc, JsonMapper json, Clock clock, AuditLog audit,
-            List<ApprovedOperationExecutor> executors, ObjectProvider<StaffNameDirectory> names) {
+            List<ApprovedOperationExecutor> executors, ObjectProvider<StaffNameDirectory> names,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.json = json;
         this.clock = clock;
@@ -72,6 +75,12 @@ class ApprovalService implements Approvals {
         this.executors = executors.stream()
             .collect(Collectors.toUnmodifiableMap(ApprovedOperationExecutor::operationType, Function.identity()));
         this.names = names;
+        this.events = events;
+    }
+
+    private void announce(Row row, ApprovalState state) {
+        events.publishEvent(new app.commerce.approval.ApprovalStateChanged(row.id(), row.operationType(),
+                row.subjectType(), row.subjectId(), state));
     }
 
     record Policy(String operationType, Boolean requiresApproval, Permission approve, Permission execute,
@@ -130,6 +139,12 @@ class ApprovalService implements Approvals {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<Boolean> requiresApproval(String operationType) {
+        return policy(operationType).map(Policy::requiresApproval);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean openRequestExists(String operationType, String subjectType, UUID subjectId) {
         return jdbc.sql("""
                 select exists (select 1 from approval_request where operation_type = :type
@@ -177,6 +192,7 @@ class ApprovalService implements Approvals {
         audit.record(AuditEntry.staff(approver, action).resource("APPROVAL_REQUEST", id)
             .previous(Map.of("state", "PENDING")).next(Map.of("state", approve ? "APPROVED" : "REJECTED"))
             .reason(reason).approval(id).build());
+        announce(row, approve ? ApprovalState.APPROVED : ApprovalState.REJECTED);
         return view(load(id, false).orElseThrow(), approver);
     }
 
@@ -228,6 +244,7 @@ class ApprovalService implements Approvals {
         audit.record(AuditEntry.staff(executor, "APPROVAL_EXECUTED").resource("APPROVAL_REQUEST", id)
             .previous(Map.of("state", "APPROVED")).next(Map.of("state", "EXECUTED", "result", result))
             .approval(id).build());
+        announce(row, ApprovalState.EXECUTED);
         return new ExecutionResult(view(load(id, false).orElseThrow(), executor), result);
     }
 
@@ -252,6 +269,7 @@ class ApprovalService implements Approvals {
             .param("id", id).update();
         audit.record(AuditEntry.staff(actor, "APPROVAL_WITHDRAWN").resource("APPROVAL_REQUEST", id)
             .previous(Map.of("state", row.state().name())).next(Map.of("state", "WITHDRAWN")).approval(id).build());
+        announce(row, ApprovalState.WITHDRAWN);
         return view(load(id, false).orElseThrow(), actor);
     }
 

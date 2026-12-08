@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-001 |
 | Title | Development Plan, Coding Standards, and Definition of Done |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -82,7 +82,8 @@ flowchart LR
 | Tests | PostgreSQL concurrency tests for adjustments and transfers; ledger agreement tests; receipt once-only; import approval and re-import |
 | Acceptance | AC-CAT-001, AC-CAT-003 to AC-CAT-005, AC-INV-005 to AC-INV-009, AC-INV-011, AC-INV-013 to AC-INV-015, AC-RCV-001 to AC-RCV-003, AC-MIG-001 to AC-MIG-005, AC-SEC-020; AC-INV-010 and AC-CAT-002 when the decisions exist |
 | Completion | Definition of Done; ledger check reports zero differences after the full test suite (AC-INV-011) |
-| Business blockers | UBD-06 (SKU standard), UBD-41 (minimum information), UBD-45 (adjustment approver), UBD-61 (allocation and transfer policy), BA-A05 (sales hold) |
+| Business blockers | UBD-06 (SKU standard), UBD-41 (minimum information), UBD-45 (adjustment approver), UBD-61 (allocation and transfer policy), BA-A05 (sales hold). UBD-06, UBD-41, UBD-61 (no approval for transfers), and BA-A05 decided by the project owner on 2026-12-08; UBD-45 open (design default applied) |
+| Status (2026-12-08) | Split into Task 15A (backend: `catalog` and `inventory` modules, migrations, media with a development file system adapter, tests; implemented and verified locally, see TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md) and Task 15B (screens; not started). Not yet done: `setup` module and import (FR-MIG), S3 storage adapter, SCR-A-003 to SCR-A-011 and SCR-A-029 |
 
 ### 4.4 Milestone 3 — Customer Commerce
 
@@ -242,3 +243,4 @@ A change is done only when every applicable item holds:
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial development plan for Task 12. Not approved. |
+| 1.1 | 2026-12-08 | Task 15A: Milestone 2 status and business decisions (Section 4.3). Not approved. |

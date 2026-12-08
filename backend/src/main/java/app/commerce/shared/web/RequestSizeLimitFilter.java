@@ -20,26 +20,43 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Request body size limit (Task 14 brief Section 19): JSON bodies of this API are small, so anything over the limit
  * (1 MiB by default) is refused with 413 before it is read. A declared length over the limit is refused at once; a body
  * without a declared length is cut off when it passes the limit. File uploads, which arrive with the catalog, will
- * have their own limit.
+ * have their own limit: a multipart POST to the product image upload (EP-MED-01) may carry up to
+ * {@code app.web.max-upload-request-bytes} (an image of at most 10 MB, TGT-29, plus multipart overhead); the servlet
+ * multipart limits and the media service check the image itself.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 class RequestSizeLimitFilter extends OncePerRequestFilter {
 
-    private final long maxBytes;
+    private static final java.util.regex.Pattern UPLOAD_PATH = java.util.regex.Pattern.compile(
+            "/api/v1/admin/products/[0-9a-fA-F-]{36}/media");
 
-    RequestSizeLimitFilter(@Value("${app.web.max-request-bytes:1048576}") long maxBytes) {
+    private final long maxBytes;
+    private final long maxUploadBytes;
+
+    RequestSizeLimitFilter(@Value("${app.web.max-request-bytes:1048576}") long maxBytes,
+            @Value("${app.web.max-upload-request-bytes:11534336}") long maxUploadBytes) {
         this.maxBytes = maxBytes;
+        this.maxUploadBytes = maxUploadBytes;
+    }
+
+    long limitFor(HttpServletRequest request) {
+        String type = request.getContentType();
+        boolean upload = "POST".equals(request.getMethod()) && type != null
+                && type.toLowerCase(java.util.Locale.ROOT).startsWith("multipart/form-data")
+                && UPLOAD_PATH.matcher(request.getRequestURI()).matches();
+        return upload ? maxUploadBytes : maxBytes;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (request.getContentLengthLong() > maxBytes) {
+        long limit = limitFor(request);
+        if (request.getContentLengthLong() > limit) {
             response.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
             return;
         }
-        chain.doFilter(new LimitedRequest(request, maxBytes), response);
+        chain.doFilter(new LimitedRequest(request, limit), response);
     }
 
     private static final class LimitedRequest extends HttpServletRequestWrapper {

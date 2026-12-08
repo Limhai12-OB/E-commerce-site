@@ -106,11 +106,22 @@ class SecurityBoundaryIT extends PostgresIntegrationTest {
 
     @Test
     void securityHeadersAreSet() throws Exception {
-        mvc.perform(get("/api/v1/public/products"))
+        mvc.perform(get("/api/v1/public/products/no-such-product"))
             .andExpect(header().string("X-Content-Type-Options", "nosniff"))
             .andExpect(header().string("X-Frame-Options", "DENY"))
             .andExpect(header().string("Referrer-Policy", "no-referrer"))
             .andExpect(header().string("Cache-Control", containsString("no-store")))
+            .andExpect(header().string("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"));
+    }
+
+    /** The catalog listing is cacheable briefly (EP-PRD-01), but only by the visitor's own browser. */
+    @Test
+    void publicCatalogIsCachedOnlyPrivately() throws Exception {
+        mvc.perform(get("/api/v1/public/products"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", containsString("private")))
+            .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.not(containsString("public"))))
+            .andExpect(header().string("X-Content-Type-Options", "nosniff"))
             .andExpect(header().string("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"));
     }
 

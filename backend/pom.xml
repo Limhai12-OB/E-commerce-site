@@ -27,6 +27,7 @@
         <bouncycastle.version>1.87</bouncycastle.version>
         <!-- Not managed by Spring Boot. RFC 6238 TOTP (MIT licence) for the staff second factor. -->
         <java-otp.version>1.0.0</java-otp.version>
+        <twelvemonkeys.version>3.12.0</twelvemonkeys.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Reproducible build output -->
         <project.build.outputTimestamp>2026-12-07T00:00:00Z</project.build.outputTimestamp>
@@ -77,6 +78,13 @@
             <groupId>com.eatthepath</groupId>
             <artifactId>java-otp</artifactId>
             <version>${java-otp.version}</version>
+        </dependency>
+        <!-- WebP decoding for product image uploads (SECURITY_ARCHITECTURE.md Section 10: every upload is fully decoded).
+             The JDK decodes JPEG and PNG itself. BSD-3-Clause. -->
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>${twelvemonkeys.version}</version>
         </dependency>
         <!-- SMTP for the local development message adapter only (Mailpit); no production provider is
              selected (UBD-25). -->

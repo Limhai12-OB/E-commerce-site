@@ -59,7 +59,7 @@ Running applications on the host avoids rebuilding images during development and
 | `APP_DB_POOL_SIZE` | Backend | No | Connection pool size (default 10) |
 | `APP_LOOKUP_KEY` | Backend | Yes | 32 random bytes, Base64: HMAC key for one-time tokens and throttle keys (Task 14 implements one key, not a versioned set) |
 | `APP_DATA_KEY` | Backend | Yes | 32 random bytes, Base64: AES-256-GCM key for second-factor secrets (one key; rotation is an open item) |
-| `APP_STORAGE_MODE`, `APP_S3_BUCKET`, `APP_S3_REGION` | Backend | No | Media storage (later milestones) |
+| `APP_STORAGE_MODE`, `APP_S3_BUCKET`, `APP_S3_REGION` | Backend | No | Media storage. Task 15A implements only `APP_STORAGE_MODE=filesystem` with `APP_MEDIA_ROOT` (default `../var/media` in the local profile); production refuses `filesystem`, and with no mode set uploads answer 503 `STORAGE_NOT_CONFIGURED`. The S3 adapter and bucket variables come with deployment |
 | `APP_ALLOWED_ORIGINS` | Backend | No | Comma-separated browser origins accepted on state-changing requests; https only in production |
 | `APP_STORE_BASE_URL`, `APP_ADMIN_BASE_URL` | Backend | No | Bases for links in messages (recovery, staff setup) |
 | `APP_COOKIE_SECURE` | Backend | No | `false` only for local HTTP; refused in production |

@@ -3,12 +3,14 @@
 Single-business e-commerce platform for a retailer in Phnom Penh: a Khmer-first customer storefront, an English
 administration dashboard, and a Spring Boot modular monolith on PostgreSQL.
 
-> **Status: Milestone 1 platform foundation implemented and verified (Tasks 14 and 14.1), awaiting human
-> acceptance.** Customer accounts, staff sign-in with a second factor, roles and permissions, approval of access
-> changes, the audit log, and business settings are built. There is no catalog, cart, checkout, order, payment, or
-> delivery yet, no business policy has been approved, and the system is not production-ready. See
+> **Status: Milestone 1 accepted for continued development; Milestone 2 catalog and inventory backend implemented
+> (Task 15A), without its screens.** Customer accounts, staff sign-in with a second factor, roles and permissions,
+> approvals, the audit log, and business settings are built and have screens. The catalog (categories, products,
+> variants, prices, images) and inventory (receiving, transfers, approved adjustments, counts, sales holds, movement
+> ledger) exist as backend APIs only; their dashboard and storefront screens are Task 15B. There is no cart, checkout,
+> order, payment, or delivery yet, and the system is not production-ready. See
 > [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
-> [Milestone 1 acceptance report](docs/08-development/MILESTONE_01_ACCEPTANCE_REPORT.md).
+> [Task 15A report](docs/08-development/TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md).
 
 ## Repository Layout
 
@@ -97,6 +99,8 @@ scripts/dev.sh verify          # all of the above
 ```
 
 Backend integration tests start their own PostgreSQL 18 container with Testcontainers; Docker must be running.
+Uploaded product images go to `var/media` in local development (ignored by Git; `APP_MEDIA_ROOT` changes it) and to
+a temporary directory in tests.
 
 `scripts/dev.sh e2e` (or `scripts/e2e-stack.sh`) creates a fresh `commerce_e2e` database in the local PostgreSQL
 container (the development database is not touched), starts the backend on port 18080 with Mailpit, creates the
@@ -151,12 +155,13 @@ is a draft awaiting native-speaker review: see `frontend/apps/storefront/message
 ## Documentation
 
 Start with [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
-[Milestone 1 acceptance report](docs/08-development/MILESTONE_01_ACCEPTANCE_REPORT.md), then
-[ARCHITECTURE.md](docs/04-system-architecture/ARCHITECTURE.md),
+[Milestone 1 acceptance report](docs/08-development/MILESTONE_01_ACCEPTANCE_REPORT.md), the
+[Task 15A report](docs/08-development/TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md) (catalog and inventory API, frontend
+handoff), then [ARCHITECTURE.md](docs/04-system-architecture/ARCHITECTURE.md),
 [MODULE_DESIGN.md](docs/04-system-architecture/MODULE_DESIGN.md),
 [DEVELOPMENT_PLAN.md](docs/08-development/DEVELOPMENT_PLAN.md), and
 [UI_DESIGN_SYSTEM.md](docs/03-product-design/UI_DESIGN_SYSTEM.md). Security controls as implemented:
-[SECURITY_ARCHITECTURE.md](docs/04-system-architecture/SECURITY_ARCHITECTURE.md) Section 15; first-owner set-up:
+[SECURITY_ARCHITECTURE.md](docs/04-system-architecture/SECURITY_ARCHITECTURE.md) Sections 15 and 15A; first-owner set-up:
 [BOOTSTRAP.md](docs/09-deployment/BOOTSTRAP.md).
 
 ## Troubleshooting

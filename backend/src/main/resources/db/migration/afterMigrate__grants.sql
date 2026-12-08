@@ -16,6 +16,13 @@ BEGIN
     IF to_regclass('commerce.audit_record') IS NOT NULL THEN
         REVOKE UPDATE, DELETE, TRUNCATE ON commerce.audit_record FROM commerce_app;
     END IF;
+    -- The stock ledger and the price history are append-only (DATABASE_DESIGN.md Sections 9.2 and 13, FR-CAT-011).
+    IF to_regclass('commerce.inventory_movement') IS NOT NULL THEN
+        REVOKE UPDATE, DELETE, TRUNCATE ON commerce.inventory_movement FROM commerce_app;
+    END IF;
+    IF to_regclass('commerce.sku_price_change') IS NOT NULL THEN
+        REVOKE UPDATE, DELETE, TRUNCATE ON commerce.sku_price_change FROM commerce_app;
+    END IF;
     -- The permission catalogue is fixed in code and changed only by migrations (FR-STA-006).
     IF to_regclass('commerce.permission') IS NOT NULL THEN
         REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON commerce.permission FROM commerce_app;

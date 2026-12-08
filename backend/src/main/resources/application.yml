@@ -1,6 +1,12 @@
 # Settings shared by every profile. Environment-specific values come from environment variables;
 # there are deliberately no defaults for credentials. Profiles: local, test, production, migrate.
 spring:
+  servlet:
+    multipart:
+      # Parts are parsed only when an upload endpoint asks for them; limits match app.media.max-upload-size.
+      resolve-lazily: true
+      max-file-size: 10MB
+      max-request-size: 11MB
   application:
     name: commerce-backend
   datasource:
@@ -96,6 +102,15 @@ app:
   security:
     cookie-secure: true
     allowed-origins: ${APP_ALLOWED_ORIGINS:}
+  web:
+    # Product image uploads (EP-MED-01) only: 10 MB image (TGT-29, proposed) plus multipart overhead.
+    max-upload-request-bytes: 11534336
+  media:
+    # filesystem (development only) or empty (uploads answer 503 STORAGE_NOT_CONFIGURED). The S3 adapter of
+    # INTEGRATION_DESIGN.md Section 5 is built with deployment, which is deferred.
+    storage: ${APP_STORAGE_MODE:}
+    filesystem-root: ${APP_MEDIA_ROOT:}
+    max-upload-size: 10MB
   crypto:
     data-key: ${APP_DATA_KEY:}
     lookup-key: ${APP_LOOKUP_KEY:}

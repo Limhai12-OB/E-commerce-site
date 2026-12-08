@@ -27,6 +27,10 @@ app:
     allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:3001}
     # NFR-SEC-008 (proposed): staff holding a sensitive permission must use the second factor.
     staff-second-factor: ${APP_STAFF_SECOND_FACTOR:SENSITIVE_PERMISSIONS}
+  media:
+    # Local file system adapter; var/ is ignored by Git. Refused in production.
+    storage: ${APP_STORAGE_MODE:filesystem}
+    filesystem-root: ${APP_MEDIA_ROOT:../var/media}
   links:
     store-base-url: ${APP_STORE_BASE_URL:http://localhost:3000}
     admin-base-url: ${APP_ADMIN_BASE_URL:http://localhost:3001/admin}

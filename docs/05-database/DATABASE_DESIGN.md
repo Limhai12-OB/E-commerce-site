@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DB-001 |
 | Title | Database Design |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -215,6 +215,17 @@ An adjustment execution locks the balance row; placements on the same SKU wait f
 - **Sales hold (proposed, FR-INV-024, BA-A05):** an authorized person may place the SKU on hold so that no new reservation is created; existing reservations are unchanged. The flag and the `sales_hold` history are built in Milestone 2 but the permission `SALES_HOLD_MANAGE` is granted to no role until the Business Owner approves BA-A05. Customer reservations are never cancelled automatically.
 - Resolution happens through an approved adjustment, staff decisions on affected orders (cancellation with a reason, or waiting for replenishment), and a recorded resolution of the count (`discrepancy_state = 'RESOLVED'`).
 
+### 9.10 As Implemented in Task 15A
+
+- `StockLedger` (inventory module) is the only code that changes quantities. For each change it creates the balance row if missing, locks it with `SELECT … FOR UPDATE`, checks the invariants of Section 9.1, updates the balance and its version, and inserts one movement, all in the caller's transaction. Changes to several SKUs are applied in ascending SKU order (Section 9.3).
+- Requests lock their own row first (receipt, adjustment, count, hold), then balances.
+- An adjustment that would leave sellable stock below reserved stock is refused with 409 `BLOCKED_BY_RESERVATIONS`; any other negative result with 409 `INSUFFICIENT_STOCK`. The approval request stays approved (Section 9.8).
+- A goods receipt is confirmed with a conditional `DRAFT → CONFIRMED` update under its row lock; each line writes one `RECEIPT` movement referencing the line, so the unique source key also prevents a second confirmation (NFR-INT-004).
+- Allocation transfers, receipt creation, adjustment requests, and count creation use the idempotency record (Section 10) with the actor in the scope.
+- The ledger check (EP-INV-04, and daily at 02:30 Cambodia time) compares every balance with the sum of its movements; a difference is written to the audit log.
+- Concurrency is verified with five simultaneous transfers against ten units: exactly three succeed and the balance ends at one (`InventoryIT`).
+- Reservations (Section 9.5) are Milestone 4; until then `reserved` changes only through tests.
+
 ## 10. Idempotency
 
 | Mechanism | Used for |
@@ -264,3 +275,4 @@ The idempotency record is inserted in the same transaction as the business chang
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial database design for Task 12. Not approved. |
+| 1.1 | 2026-12-08 | Task 15A: Section 9.10, inventory transaction design as implemented. Not approved. |

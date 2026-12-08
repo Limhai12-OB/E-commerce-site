@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | API-001 |
 | Title | REST API Specification |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -612,9 +612,51 @@ EP-AUT-06 (contact verification is not required in Release 1 unless the business
 - `packages/api-client` types for these endpoints are written by hand (`src/contracts.ts`), not generated from the OpenAPI document. Generation remains the plan; until then a contract change must update both sides in the same change.
 - Problem `type` values use `urn:commerce:problem:<code>` (Task 13 deviation 8).
 
+## 7B. Milestone 2 Backend Implementation Status (Task 15A)
+
+Task 15A implements the catalog and inventory backend: 51 endpoints, 45 from the catalogue (Section 7B.1) and 6 added (Section 7B.2). No frontend uses them yet (Task 15B). The catalogue in Section 6 is unchanged. Request and response shapes, validation codes, and examples are in [TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md) Section 12 (frontend handoff); the generated OpenAPI document (local profile) is the detailed contract.
+
+### 7B.1 Implemented from the Catalogue
+
+| Area | Endpoints | Notes |
+|---|---|---|
+| Public catalog | EP-CAT-01, EP-PRD-01, EP-PRD-02, EP-PRD-03 | `locale` query parameter (`km`, `en`); without it, an `Accept-Language` of exactly `km` or `en`; otherwise `km`. Listing: `q`, `category` (slug, includes subcategories), `minPrice`, `maxPrice`, repeated `attribute=name:value` (at most 5, exact match in the requested language), `sort` = `relevance`, `newest`, `price,asc`, `price,desc`, `name,asc`, `page`, `size`. Only published products with at least one active priced SKU; no SKU codes or quantities; availability is `IN_STOCK` or `OUT_OF_STOCK`. EP-PRD-03 takes `skuIds` (comma-separated, at most 50) and answers only offered SKUs, with `Cache-Control: no-store` |
+| Categories | EP-CAT-02 to EP-CAT-05 | PUT requires `If-Match`; omitted `slug`, `position`, `visible`, `active` keep their values, `parentId` is always taken (null is the top level). Cycles are refused (409 `CATEGORY_CYCLE`); deletion only without children and products (409 `CATEGORY_IN_USE`); retiring is refused while a published product would keep no active category |
+| Products | EP-PRD-04 to EP-PRD-10 | Lifecycle SM-01: Draft, Published, Withdrawn, Archived (final). Publication checks UBD-41 (owner decision 2026-12-08) and answers 422 `PUBLICATION_REQUIREMENTS_NOT_MET` with `missing`. Lifecycle actions require `If-Match`. Archival is refused (409 `ARCHIVAL_BLOCKED`) while SKUs hold reservations |
+| Variants and prices | EP-SKU-01 to EP-SKU-05 | SKU codes per UBD-06 (owner decision 2026-12-08): `^[A-Z0-9]+(-[A-Z0-9]+)*$`, at most 64, unique across all products including archived ones; given or generated (`generateCode: true`). One SKU per combination of one value per option. Prices are decimal strings in USD; setting a price needs `PRICE_CHANGE` |
+| Media | EP-MED-01 to EP-MED-04 | Multipart field `file`, optional `skuId`, `altTextKm`, `altTextEn`. JPEG, PNG, WebP only, detected from the content and fully decoded; 10 MB (TGT-29, proposed); 10,000 pixels a side and 40 megapixels (proposed). EP-MED-04 serves only images of published products and must not be routed publicly |
+| Stock | EP-INV-01 to EP-INV-07 | EP-INV-03 is a cursor page (`cursor`, `size`). EP-INV-05 creates the one active location (409 `LOCATION_ALREADY_CONFIGURED` afterwards). EP-INV-07 requires `Idempotency-Key`; transfers complete when recorded (UBD-61, owner decision 2026-12-08) |
+| Receiving | EP-RCV-01 to EP-RCV-05 | Create requires `Idempotency-Key`; edit and confirmation require `If-Match`. Receipt numbers `GR-<year>-<6 digits>` |
+| Adjustments | EP-ADJ-01 to EP-ADJ-03 | Request requires `Idempotency-Key`; decision and execution use EP-APR-03 and EP-APR-04 with operation type `STOCK_ADJUSTMENT` |
+| Counts and holds | EP-REC-01 to EP-REC-06 | Count creation requires `Idempotency-Key`; resolution requires `If-Match` and a reason. EP-REC-03 has no affected orders until Milestone 4 |
+
+### 7B.2 Added in Task 15A
+
+| Method | Path | Purpose | Access |
+|---|---|---|---|
+| GET | `/api/v1/admin/categories/search` | Paginated category list: `q`, `active`, `parentId`, `roots`, `page`, `size` | `CATALOG_MANAGE` |
+| GET | `/api/v1/admin/categories/{id}` | One category with its version | `CATALOG_MANAGE` |
+| GET | `/api/v1/admin/skus/{id}/price-changes` | Price history, newest first | `CATALOG_MANAGE` or `PRICE_CHANGE` |
+| GET | `/api/v1/admin/media/{id}/content` | Staff preview of any product image (`no-store`) | `CATALOG_MANAGE` |
+| GET | `/api/v1/admin/inventory-locations` | The configured location | `INVENTORY_VIEW` or `SETTINGS_MANAGE` |
+| GET | `/api/v1/admin/sales-holds` | Holds: `open`, `skuId`, `page`, `size` | `INVENTORY_VIEW` |
+
+Filters were also added to catalogue endpoints: `skuId` on EP-INV-06; `discrepancyState` and `skuId` on EP-REC-02; `state` and `skuId` on EP-ADJ-01; `state`, `skuId`, and `q` on EP-RCV-01; `q`, `lowStock`, `onHold`, and `includeArchived` on EP-INV-01; `state`, `categoryId`, `q`, and `sort` on EP-PRD-04.
+
+### 7B.3 Not Implemented in Task 15A
+
+EP-MIG-01 to EP-MIG-06 (initial data import and setup, FR-MIG; the `setup` module); deletion of a draft product without history (SM-01 allows it; no endpoint); an approval path for transfers (UBD-61 decided that none is needed); transfers between several locations (see Section 7B.4); reservation lists in EP-INV-02 (reservations arrive with Milestone 4).
+
+### 7B.4 Differences from Section 7 and Conflicts
+
+- "Cacheable" public catalog responses are sent with `Cache-Control: private, max-age=…` (categories 5 minutes, listing 60 seconds; product page `no-cache`), not `public`: a response to an anonymous request can carry the CSRF cookie, which a shared cache must not store.
+- Allocation transfers move stock between the store (outside the platform, SEL-04) and the online allocation at the one active location (FR-INV-001, FR-INV-007). The Task 15A brief mentioned transfers between locations; that conflicts with the approved one-location design and was not implemented (reported in PROJECT_STATUS.md Section 16).
+- Transfers read the `ALLOCATION_TRANSFER` approval policy: an undecided policy answers 422 `POLICY_NOT_CONFIGURED`, a policy requiring approval answers 409 `OPERATION_NOT_AVAILABLE`.
+
 ## 8. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial API specification for Task 12. Not approved. |
 | 1.1 | 2026-12-07 | Task 14: Section 7A, Milestone 1 implementation status, additions, and differences. Not approved. |
+| 1.2 | 2026-12-08 | Task 15A: Section 7B, Milestone 2 backend implementation status, additions, differences, and the multi-location transfer conflict. Not approved. |

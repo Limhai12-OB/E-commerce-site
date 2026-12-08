@@ -39,7 +39,8 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
             .map(info -> info.getVersion().getVersion())
             .toList();
         assertThat(applied).containsExactly("202612070900", "202612070910", "202612071000", "202612071010",
-            "202612071020", "202612071030", "202612071040", "202612071050", "202612071060", "202612071070");
+            "202612071020", "202612071030", "202612071040", "202612071050", "202612071060", "202612071070",
+            "202612081000", "202612081010", "202612081020", "202612081030");
         assertThat(Arrays.stream(flyway.info().all()).map(MigrationInfo::getState))
             .allMatch(state -> state == MigrationState.SUCCESS);
         assertThat(flyway.info().pending()).isEmpty();
@@ -59,10 +60,15 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
         assertThat(jdbc.queryForList("select distinct tableowner from pg_tables where schemaname = 'commerce'",
             String.class)).containsExactly(OWNER_ROLE);
         assertThat(jdbc.queryForList("select tablename from pg_tables where schemaname = 'commerce' order by 1",
-            String.class)).containsExactly("approval_policy", "approval_request", "audit_record", "business_setting",
-                "customer_account", "flyway_schema_history", "idempotency_record", "notification", "permission",
-                "request_throttle", "role", "role_permission", "spring_session", "spring_session_attributes",
-                "staff_account", "staff_recovery_code", "staff_role_assignment", "verification_challenge");
+            String.class)).containsExactly("allocation_transfer", "approval_policy", "approval_request", "audit_record",
+                "business_setting", "category", "category_translation", "customer_account", "flyway_schema_history",
+                "goods_receipt", "goods_receipt_line", "goods_receipt_number", "idempotency_record",
+                "inventory_balance", "inventory_location", "inventory_movement", "notification", "permission",
+                "product", "product_category", "product_media", "product_option", "product_option_value",
+                "product_translation", "request_throttle", "role", "role_permission", "sales_hold", "sku",
+                "sku_option_value", "sku_price_change", "spring_session", "spring_session_attributes",
+                "staff_account", "staff_recovery_code", "staff_role_assignment", "stock_adjustment", "stock_count",
+                "verification_challenge");
     }
 
     @Test
@@ -108,6 +114,17 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
         assertThat(jdbc.queryForObject(
             "select has_table_privilege('commerce.audit_record', 'UPDATE') or has_table_privilege('commerce.audit_record', 'DELETE')"
                 + " or has_table_privilege('commerce.audit_record', 'TRUNCATE')", Boolean.class)).isFalse();
+    }
+
+    @Test
+    void inventoryLedgerAndPriceHistoryAreAppendOnlyForTheRuntimeRole() {
+        for (String table : List.of("inventory_movement", "sku_price_change")) {
+            assertThat(jdbc.queryForObject("select has_table_privilege('commerce." + table + "', 'SELECT, INSERT')",
+                Boolean.class)).as(table).isTrue();
+            assertThat(jdbc.queryForObject("select has_table_privilege('commerce." + table + "', 'UPDATE')"
+                + " or has_table_privilege('commerce." + table + "', 'DELETE')"
+                + " or has_table_privilege('commerce." + table + "', 'TRUNCATE')", Boolean.class)).as(table).isFalse();
+        }
     }
 
     @Test

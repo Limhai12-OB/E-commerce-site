@@ -14,6 +14,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
@@ -125,7 +126,7 @@ public final class Browser {
     }
 
     /** Sends a request as this browser and stores the cookies of the response. */
-    public ResultActions perform(MockHttpServletRequestBuilder builder) throws Exception {
+    public ResultActions perform(AbstractMockHttpServletRequestBuilder<?> builder) throws Exception {
         var probe = builder.buildRequest(new org.springframework.mock.web.MockServletContext());
         String method = probe.getMethod();
         String path = probe.getRequestURI();

@@ -41,6 +41,13 @@ class ProductionSafetyCheckTest {
     }
 
     @Test
+    void refusesTheDevelopmentMediaStorage() {
+        MockEnvironment environment = production().withProperty("app.media.storage", "filesystem");
+        assertThat(ProductionSafetyCheck.violations(environment, SECURE)).singleElement().asString()
+            .contains("app.media.storage");
+    }
+
+    @Test
     void migrationRunsOnlyInTheMigrationTask() {
         MockEnvironment running = production().withProperty("spring.flyway.enabled", "true");
         assertThat(ProductionSafetyCheck.violations(running, SECURE)).singleElement().asString().contains("migrate");
