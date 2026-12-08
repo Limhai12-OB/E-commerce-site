@@ -10,7 +10,7 @@
 # The Maven stage always runs on the build machine's own architecture (bytecode is portable), so a cross-build
 # emulates only the small runtime stage. See docs/09-deployment/AWS_MANUAL_DEPLOYMENT_GUIDE.md (AWS-06).
 
-FROM --platform=$BUILDPLATFORM eclipse-temurin:21.0.13_9-jdk-alpine-3.24 AS build
+FROM --platform=$BUILDPLATFORM eclipse-temurin:24-jdk-alpine-3.22 AS build
 WORKDIR /workspace
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
@@ -19,7 +19,7 @@ COPY src/ src/
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -q package -DskipTests \
  && java -Djarmode=tools -jar target/commerce-backend.jar extract --layers --launcher --destination target/extracted
 
-FROM eclipse-temurin:21.0.13_9-jre-alpine-3.24
+FROM eclipse-temurin:24-jre-alpine-3.22
 # Task 20A: the pinned base image lags behind Alpine security releases (OpenSSL, GnuTLS, zlib, BusyBox advisories
 # found by an OSV scan); take the fixed package versions of the same Alpine branch at build time.
 RUN apk upgrade --no-cache \
