@@ -5,9 +5,9 @@
   "description": "Administration Dashboard (English; served under /admin)",
   "type": "module",
   "scripts": {
-    "dev": "next dev --port ${ADMIN_PORT:-3001}",
-    "build": "next build",
-    "start": "next start --port ${ADMIN_PORT:-3001}",
+    "dev": "node init && next dev --port ${ADMIN_PORT:-3001}",
+    "build": "node init && next build",
+    "start": "node init && next start --port ${ADMIN_PORT:-3001}",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run"
