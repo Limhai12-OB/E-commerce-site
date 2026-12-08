@@ -6,6 +6,7 @@
 #   /opt/commerce/docker-compose.aws.yml      this file
 #   /opt/commerce/backend.env                 from backend.env.example, chmod 600, never committed
 #   /opt/commerce/nginx/commerce.conf         from nginx/commerce.conf.template, server names filled in
+#   /opt/commerce/nginx/snippets/api-docs.conf copy of snippets/api-docs-disabled.conf (default; AWS-07.1)
 #   /opt/commerce/rds-ca/global-bundle.pem    Amazon RDS CA bundle
 #   /etc/letsencrypt/                         certificates (certbot, AWS-07)
 #
@@ -59,6 +60,9 @@ services:
     # (SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES in backend.env, checklist PRX-2).
     volumes:
       - ./nginx/commerce.conf:/etc/nginx/conf.d/default.conf:ro
+      # AWS-07.1: api-docs.conf (copy of api-docs-disabled.conf or api-docs-restricted.conf) and, for the restricted
+      # mode, api-docs-allowlist.conf. A directory mount, so a copied file is seen after "nginx -s reload".
+      - ./nginx/snippets:/etc/nginx/commerce-snippets:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - ./certbot-webroot:/var/www/certbot:ro
     networks:

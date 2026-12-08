@@ -13,7 +13,21 @@ import org.springframework.mock.env.MockEnvironment;
 
 class ProductionSafetyCheckTest {
 
+    private static final AppProperties.ApiDocs DOCS_DISABLED = new AppProperties.ApiDocs(
+            AppProperties.ApiDocsMode.DISABLED, List.of(), null, null, null);
     private static final AppProperties SECURE = properties(true);
+    /** Test value only, generated for nothing real. */
+    private static final String DOCS_PASSWORD = "test-only-documentation-password-0123456789";
+
+    private static AppProperties.ApiDocs restricted(List<String> cidrs) {
+        return new AppProperties.ApiDocs(AppProperties.ApiDocsMode.RESTRICTED, cidrs, "api-docs", DOCS_PASSWORD,
+                URI.create("https://api.example.test"));
+    }
+
+    private static MockEnvironment documentationOn() {
+        return production().withProperty("springdoc.api-docs.enabled", "true")
+            .withProperty("springdoc.swagger-ui.enabled", "true");
+    }
 
     @Test
     void acceptsSafeProductionConfiguration() {
@@ -154,6 +168,84 @@ class ProductionSafetyCheckTest {
         assertThat(ProductionSafetyCheck.violations(task, properties(true, List.of(), null))).isEmpty();
     }
 
+    /** AWS-07.1 (tests 1, 2, 14): documentation stays off unless restricted mode is configured explicitly. */
+    @Test
+    void openDocumentationIsRefusedAndRestrictedModeIsTheOnlyWayToPublishIt() {
+        assertThat(ProductionSafetyCheck.violations(production(), SECURE)).isEmpty();
+        assertThat(ProductionSafetyCheck.violations(documentationOn(), SECURE)).singleElement().asString()
+            .contains("API documentation endpoints must be disabled");
+        assertThat(ProductionSafetyCheck.violations(documentationOn(),
+                properties(restricted(List.of("203.0.113.10/32", "2001:db8:1234::/48"))))).isEmpty();
+        // Restricted settings left behind while the mode is disabled change nothing.
+        AppProperties.ApiDocs leftBehind = new AppProperties.ApiDocs(AppProperties.ApiDocsMode.DISABLED,
+                List.of("0.0.0.0/0"), null, null, null);
+        assertThat(ProductionSafetyCheck.violations(production(), properties(leftBehind))).isEmpty();
+        assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(leftBehind))).singleElement()
+            .asString().contains("API documentation endpoints must be disabled");
+    }
+
+    /** AWS-07.1 (test 3): restricted mode needs an allowlist and the dedicated credentials. */
+    @Test
+    void restrictedModeRequiresAnAllowlistAndDedicatedCredentials() {
+        AppProperties.ApiDocs nothing = new AppProperties.ApiDocs(AppProperties.ApiDocsMode.RESTRICTED, List.of(),
+                null, null, null);
+        assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(nothing)))
+            .anySatisfy(v -> assertThat(v).contains("APP_API_DOCS_ALLOWED_CIDRS"))
+            .anySatisfy(v -> assertThat(v).contains("APP_API_DOCS_USERNAME"))
+            .anySatisfy(v -> assertThat(v).contains("APP_API_DOCS_PASSWORD"))
+            .hasSize(3);
+        AppProperties.ApiDocs weak = new AppProperties.ApiDocs(AppProperties.ApiDocsMode.RESTRICTED,
+                List.of("203.0.113.10/32"), "api:docs", "short", URI.create("http://api.example.test"));
+        assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(weak)))
+            .anySatisfy(v -> assertThat(v).contains("without ':'"))
+            .anySatisfy(v -> assertThat(v).contains("at least 32 characters"))
+            .anySatisfy(v -> assertThat(v).contains("APP_API_DOCS_ORIGIN"))
+            .hasSize(3);
+    }
+
+    /** AWS-07.1 (test 4): unrestricted, too broad, malformed, and (in production) internal networks are refused. */
+    @Test
+    void restrictedModeRefusesUnrestrictedMalformedAndInternalNetworks() {
+        for (String cidr : List.of("0.0.0.0/0", "::/0", "203.0.0.0/8", "2001:db8::/32")) {
+            assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(restricted(List.of(cidr)))))
+                .as(cidr).singleElement().asString().contains("too broad");
+        }
+        for (String cidr : List.of("203.0.113.10", "api.example.test/32", "300.1.1.1/32", "203.0.113.10/33",
+                "2001:db8::/129", "203.0.113.10/32/1", "203.0.113.10/x", "*")) {
+            assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(restricted(List.of(cidr)))))
+                .as(cidr).singleElement().asString().contains("app.api-docs.allowed-cidrs entry");
+        }
+        for (String cidr : List.of("10.1.2.0/24", "172.30.0.10/32", "192.168.1.0/24", "127.0.0.1/32",
+                "169.254.169.254/32", "fd00:1:2::/48", "::1/128", "100.64.1.0/24")) {
+            assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(restricted(List.of(cidr)))))
+                .as(cidr).singleElement().asString().contains("private, loopback or link-local");
+        }
+        // One bad entry spoils the list.
+        assertThat(ProductionSafetyCheck.violations(documentationOn(),
+                properties(restricted(List.of("203.0.113.10/32", "0.0.0.0/0"))))).singleElement().asString()
+            .contains("0.0.0.0/0");
+    }
+
+    /** AWS-07.1 (test 12): restricted documentation does not relax any other production rule. */
+    @Test
+    void restrictedModeKeepsEveryOtherProductionRule() {
+        AppProperties.ApiDocs docs = restricted(List.of("203.0.113.10/32"));
+        MockEnvironment local = documentationOn();
+        local.setActiveProfiles("production", "local");
+        assertThat(ProductionSafetyCheck.violations(local, properties(docs))).singleElement().asString()
+            .contains("local");
+        assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(false,
+                List.of(URI.create("https://shop.example.test")), URI.create("https://shop.example.test"), docs)))
+            .singleElement().asString().contains("cookie-secure");
+        assertThat(ProductionSafetyCheck.violations(documentationOn().withProperty("app.media.storage", "filesystem"),
+                properties(docs))).singleElement().asString().contains("app.media.storage");
+        assertThat(ProductionSafetyCheck.violations(documentationOn().withProperty("app.crypto.data-key", "same")
+                .withProperty("app.crypto.lookup-key", "same"), properties(docs))).singleElement().asString()
+            .contains("different keys");
+        assertThat(ProductionSafetyCheck.violations(documentationOn().withProperty("app.security.staff-second-factor",
+                ""), properties(docs))).singleElement().asString().contains("staff-second-factor");
+    }
+
     private static MockEnvironment production() {
         MockEnvironment environment = new MockEnvironment()
             .withProperty("app.security.staff-second-factor", "SENSITIVE_PERMISSIONS")
@@ -168,6 +260,16 @@ class ProductionSafetyCheckTest {
     }
 
     private static AppProperties properties(boolean cookieSecure, List<URI> origins, URI links) {
+        return properties(cookieSecure, origins, links, DOCS_DISABLED);
+    }
+
+    private static AppProperties properties(AppProperties.ApiDocs docs) {
+        return properties(true, List.of(URI.create("https://shop.example.test")), URI.create("https://shop.example.test"),
+                docs);
+    }
+
+    private static AppProperties properties(boolean cookieSecure, List<URI> origins, URI links,
+            AppProperties.ApiDocs docs) {
         return new AppProperties(
             new AppProperties.Security(cookieSecure, origins,
                 new AppProperties.Sessions(Duration.ofMinutes(60), Duration.ofHours(24), Duration.ofMinutes(15),
@@ -176,6 +278,6 @@ class ProductionSafetyCheckTest {
             new AppProperties.Problem(URI.create("urn:commerce:problem:")),
             new AppProperties.Crypto(null, 1, Map.of(), null),
             new AppProperties.Credentials(15, 256, Duration.ofMinutes(30), Duration.ofHours(24)),
-            new AppProperties.Links(links, links));
+            new AppProperties.Links(links, links), docs);
     }
 }

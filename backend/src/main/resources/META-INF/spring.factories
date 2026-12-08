@@ -1,2 +1,3 @@
 org.springframework.context.ApplicationListener=\
-app.commerce.shared.config.RequiredProductionSettings
+app.commerce.shared.config.RequiredProductionSettings,\
+app.commerce.shared.config.RestrictedApiDocumentation

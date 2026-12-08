@@ -93,15 +93,31 @@ management:
       enabled: false
 
 springdoc:
+  # Off everywhere except the local profile, and the restricted mode below (AWS-07.1), which switches it on.
   api-docs:
     enabled: false
   swagger-ui:
     enabled: false
+    # Swagger UI sends the CSRF token of the API it calls (OpenApiConfiguration picks the store or admin cookie).
+    csrf:
+      enabled: true
+  # Internal endpoints (EP-MED-04) are never documented.
+  paths-to-exclude: /api/v1/internal/**
 
 app:
   security:
     cookie-secure: true
     allowed-origins: ${APP_ALLOWED_ORIGINS:}
+  # AWS-07.1: optional API documentation on a deployed server for authorized developers. disabled (default) or
+  # restricted: Swagger UI and OpenAPI only from the listed networks and with the dedicated documentation credentials
+  # (supplied at run time, never committed). ProductionSafetyCheck refuses unsafe restricted settings.
+  api-docs:
+    mode: ${APP_API_DOCS_MODE:disabled}
+    allowed-cidrs: ${APP_API_DOCS_ALLOWED_CIDRS:}
+    username: ${APP_API_DOCS_USERNAME:}
+    password: ${APP_API_DOCS_PASSWORD:}
+    # Optional: the https origin serving Swagger UI, accepted by the origin check while restricted mode is on.
+    origin: ${APP_API_DOCS_ORIGIN:}
   web:
     # Product image uploads (EP-MED-01) only: 10 MB image (TGT-29, proposed) plus multipart overhead.
     max-upload-request-bytes: 11534336

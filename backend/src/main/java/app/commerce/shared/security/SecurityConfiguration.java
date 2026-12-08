@@ -1,7 +1,11 @@
 package app.commerce.shared.security;
 
+import java.net.URI;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 
+import app.commerce.shared.config.ApiDocsAccess;
 import app.commerce.shared.config.AppProperties;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -13,7 +17,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -37,10 +43,13 @@ import org.springframework.session.web.http.HttpSessionIdResolver;
  * enrollment, its profile, and sign-out. Everything else requires a full staff session, and each operation checks its
  * permission on the service method.</li>
  * <li>{@code /api/v1/store/**} and {@code /api/v1/public/**}: customers and visitors.</li>
- * <li>Everything else: health probes, API documentation where enabled, and the error page; the rest is refused.</li>
+ * <li>Everything else: health probes, API documentation where enabled (openly in local development, or behind a
+ * network allowlist and dedicated credentials in the restricted mode of AWS-07.1), and the error page; the rest is
+ * refused.</li>
  * </ul>
  *
- * No HTTP Basic, form login, default user, or CORS. CSRF protection stays on everywhere: the token comes in a cookie
+ * No HTTP Basic (except the restricted documentation chain's own documentation user), form login, default user, or
+ * CORS. CSRF protection stays on everywhere: the token comes in a cookie
  * and returns in the {@code X-XSRF-TOKEN} header; state-changing requests from foreign origins are refused as well.
  */
 @Configuration(proxyBeanMethods = false)
@@ -51,8 +60,9 @@ class SecurityConfiguration {
 
     static final String[] HEALTH_ENDPOINTS = {"/actuator/health", "/actuator/health/liveness",
         "/actuator/health/readiness"};
-    static final String[] DOCUMENTATION_ENDPOINTS = {"/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html",
-        "/swagger-ui/**"};
+    /** Every springdoc path: the documents (all groups, the YAML form, the Swagger UI configuration) and the UI. */
+    static final String[] DOCUMENTATION_ENDPOINTS = {"/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
+        "/swagger-ui.html", "/swagger-ui/**"};
 
     static final String ADMIN = "/api/v1/admin";
     static final String STORE = "/api/v1/store";
@@ -111,21 +121,48 @@ class SecurityConfiguration {
     }
 
     /**
-     * API documentation, only where springdoc is enabled (the local profile; production refuses to start with it).
-     * Swagger UI is a page with its own scripts and styles, which the API-wide policy {@code default-src 'none'} blocks,
-     * leaving a blank page. This chain allows same-origin scripts, styles (Swagger UI sets some inline), images, and
-     * fetches for these paths only; everything else keeps the strict policy. Read-only: other methods are refused.
+     * API documentation, only where springdoc is enabled: openly in the local profile (production refuses that), or
+     * in the restricted mode of AWS-07.1 ({@code app.api-docs.mode=restricted}), where a request must come from an
+     * allowed network ({@link DocumentationAccess.NetworkFilter}, 403 otherwise) and carry the dedicated documentation
+     * credentials (HTTP Basic, this chain only; 401 with a challenge otherwise). That authentication lives for the
+     * request only, is never kept in a session, and grants nothing outside these paths.
+     *
+     * <p>Swagger UI is a page with its own scripts and styles, which the API-wide policy {@code default-src 'none'}
+     * blocks, leaving a blank page. This chain allows same-origin scripts, styles (Swagger UI sets some inline), images,
+     * and fetches for these paths only; everything else keeps the strict policy. Read-only: other methods are refused.
      */
     @Bean
     @Order(3)
     @ConditionalOnProperty(name = "springdoc.api-docs.enabled", havingValue = "true")
-    SecurityFilterChain documentationSecurity(HttpSecurity http, Common common) throws Exception {
+    SecurityFilterChain documentationSecurity(HttpSecurity http, Common common, ProblemSecurityHandlers problems)
+            throws Exception {
+        AppProperties.ApiDocs settings = common.properties().apiDocs();
+        boolean restricted = settings.restricted();
         http.securityMatcher(DOCUMENTATION_ENDPOINTS)
             .authorizeHttpRequests(requests -> {
-                requests.requestMatchers(HttpMethod.GET, DOCUMENTATION_ENDPOINTS).permitAll();
+                if (restricted) {
+                    requests.requestMatchers(HttpMethod.GET, DOCUMENTATION_ENDPOINTS)
+                        .hasAuthority(DocumentationAccess.AUTHORITY);
+                } else {
+                    requests.requestMatchers(HttpMethod.GET, DOCUMENTATION_ENDPOINTS).permitAll();
+                }
                 requests.anyRequest().denyAll();
             });
-        return common.apply(http, DOCUMENTATION_POLICY).build();
+        common.apply(http, DOCUMENTATION_POLICY);
+        if (restricted) {
+            ApiDocsAccess access = ApiDocsAccess.of(settings);
+            http.httpBasic(basic -> basic.realmName(DocumentationAccess.REALM)
+                    .authenticationEntryPoint(DocumentationAccess.challenge(problems)))
+                .authenticationManager(new ProviderManager(new DocumentationAccess.CredentialsProvider(settings)))
+                .securityContext(context -> context.securityContextRepository(
+                    new RequestAttributeSecurityContextRepository()))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(exceptions -> exceptions
+                    .authenticationEntryPoint(DocumentationAccess.challenge(problems)))
+                .addFilterBefore(new DocumentationAccess.NetworkFilter(access, problems),
+                    SecurityContextHolderFilter.class);
+        }
+        return http.build();
     }
 
     static final String DOCUMENTATION_POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -179,14 +216,26 @@ class SecurityConfiguration {
             return apply(http, API_POLICY);
         }
 
+        /**
+         * The storefront and dashboard origins, plus, while restricted documentation is on (AWS-07.1), the origin
+         * serving Swagger UI, so that its "Try it out" requests carry a session and CSRF token like any client.
+         */
+        List<URI> allowedOrigins() {
+            List<URI> origins = new ArrayList<>(properties.security().allowedOrigins());
+            AppProperties.ApiDocs docs = properties.apiDocs();
+            if (docs.restricted() && docs.origin() != null) {
+                origins.add(docs.origin());
+            }
+            return List.copyOf(origins);
+        }
+
         HttpSecurity apply(HttpSecurity http, String contentSecurityPolicy) throws Exception {
             return http
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .csrf(csrf -> csrf
                     .csrfTokenRepository(csrfTokens)
                     .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
-                .addFilterBefore(new OriginCheckFilter(properties.security().allowedOrigins(), problemHandlers),
-                    CsrfFilter.class)
+                .addFilterBefore(new OriginCheckFilter(allowedOrigins(), problemHandlers), CsrfFilter.class)
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 .sessionManagement(session -> session.sessionFixation(fixation -> fixation.none()))
                 .cors(AbstractHttpConfigurer::disable)
