@@ -77,9 +77,12 @@ server {
         return 404;
     }
 
-    # API documentation is disabled in production; refuse the paths at the edge as well.
-    location ^~ /v3/api-docs { return 404; }
-    location ^~ /swagger-ui  { return 404; }
+    # API documentation (AWS-07.1). snippets/api-docs.conf is a copy of either
+    #   snippets/api-docs-disabled.conf    the default: 404 at the edge, as in AWS-01; or
+    #   snippets/api-docs-restricted.conf  only while developers test: allowed networks only, then the backend's own
+    #                                      allowlist and documentation credentials.
+    # Switch by copying the file, then: nginx -t && nginx -s reload (guide Section 9A).
+    include /etc/nginx/commerce-snippets/api-docs.conf;
 
     location /api/ {
         proxy_pass http://commerce_backend;

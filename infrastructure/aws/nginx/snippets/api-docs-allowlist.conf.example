@@ -1,0 +1,9 @@
+# AWS-07.1 — developer networks allowed to reach the API documentation (Nginx edge check).
+# Copy to snippets/api-docs-allowlist.conf ON THE SERVER ONLY and replace the example addresses; never commit real ones.
+# List the SAME networks as APP_API_DOCS_ALLOWED_CIDRS in backend.env (the backend checks them again).
+# Your current public address: curl -s https://checkip.amazonaws.com
+# Use the narrowest network: /32 for one IPv4 address, /128 or /64 for IPv6. Never 0.0.0.0/0, ::/0, or the Docker
+# network (172.30.0.0/24): requests the Docker proxy forwards appear to come from there.
+# The values below are documentation addresses (RFC 5737 / RFC 3849) and match nobody.
+allow 203.0.113.10/32;
+# allow 2001:db8:1234::/48;

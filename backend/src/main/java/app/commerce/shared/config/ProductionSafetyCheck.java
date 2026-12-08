@@ -81,10 +81,15 @@ class ProductionSafetyCheck implements InitializingBean {
         if (!properties.security().cookieSecure()) {
             violations.add("app.security.cookie-secure must be true");
         }
-        if (environment.getProperty("springdoc.api-docs.enabled", Boolean.class, false)
-                || environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class, false)) {
-            violations.add("API documentation endpoints must be disabled");
+        // AWS-07.1: documentation is published only in the explicitly configured restricted mode (network allowlist and
+        // dedicated credentials); never openly, as the local profile does.
+        boolean documentation = environment.getProperty("springdoc.api-docs.enabled", Boolean.class, false)
+                || environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class, false);
+        if (documentation && !properties.apiDocs().restricted()) {
+            violations.add("API documentation endpoints must be disabled (or published only with"
+                    + " APP_API_DOCS_MODE=restricted)");
         }
+        ApiDocsAccess.problems(properties.apiDocs(), true).forEach(violations::add);
         if (environment.getProperty("spring.flyway.enabled", Boolean.class, false) && !active.contains("migrate")) {
             violations.add("schema migration runs only in the separate 'migrate' task, not in the running application");
         }
@@ -93,8 +98,7 @@ class ProductionSafetyCheck implements InitializingBean {
                 violations.add("app.security.allowed-origins must list the storefront and dashboard origins");
             }
             properties.security().allowedOrigins().stream().filter(origin -> !"https".equals(origin.getScheme()))
-                .forEach(origin -> violations.add("allowed origin " + origin + " must use https"));
-            for (var link : java.util.Arrays.asList(properties.links().storeBaseUrl(), properties.links().adminBaseUrl())) {
+                .forEach(origin -> violations.add("allowed origin " + origin + " must use https"));            for (var link : java.util.Arrays.asList(properties.links().storeBaseUrl(), properties.links().adminBaseUrl())) {
                 if (link == null || !"https".equals(link.getScheme())) {
                     violations.add("app.links.store-base-url and app.links.admin-base-url must be https addresses");
                     break;

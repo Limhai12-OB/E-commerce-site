@@ -5,9 +5,9 @@
   "description": "Customer Storefront (Khmer default, English)",
   "type": "module",
   "scripts": {
-    "dev": "next dev --port ${STOREFRONT_PORT:-3000}",
-    "build": "next build",
-    "start": "next start --port ${STOREFRONT_PORT:-3000}",
+    "dev": "node init && next dev --port ${STOREFRONT_PORT:-3000}",
+    "build": "node init && next build",
+    "start": "node init && next start --port ${STOREFRONT_PORT:-3000}",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run"

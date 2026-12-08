@@ -7,12 +7,12 @@
     "node": ">=24.11.0 <25"
   },
   "scripts": {
-    "dev:storefront": "pnpm --filter @commerce/storefront dev",
-    "dev:admin": "pnpm --filter @commerce/admin dev",
+    "dev:storefront": "node init && pnpm --filter @commerce/storefront dev",
+    "dev:admin": "node init && pnpm --filter @commerce/admin dev",
     "lint": "pnpm -r --no-bail lint",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "build": "pnpm --filter @commerce/storefront --filter @commerce/admin build",
+    "build": "node init && pnpm --filter @commerce/storefront --filter @commerce/admin build",
     "e2e": "pnpm --filter @commerce/e2e e2e",
     "tokens:generate": "pnpm --filter @commerce/tokens generate",
     "format": "prettier --write .",

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | SA-003 |
 | Title | Security Architecture |
-| Version | 1.8 |
+| Version | 1.9 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12); implementation notes to Task 20A (Sections 15 to 15F) |
 | Date | 2026-12-08 |
@@ -721,6 +721,24 @@ CSRF, the credentialed CORS allow-list (no wildcard), session and cookie setting
 
 OSV: 167 runtime Maven packages (30 AWS SDK modules), 0 advisories; Alpine 3.24 runtime packages, 0 advisories. gitleaks: no finding in files that would be committed (findings only in ignored files: local `.env`, frontend `node_modules`).
 
+## 15H. Restricted API Documentation (AWS-07.1)
+
+Optional Swagger UI and OpenAPI on a deployed server for named developers, for a limited testing period. **Off by default**; the only opt-in is `APP_API_DOCS_MODE=restricted` (`app.api-docs.mode`), which switches springdoc on (`RestrictedApiDocumentation`; never in the `migrate` or `bootstrap` tasks). Open documentation (the local profile's mode) remains refused in production.
+
+| Control | Implementation |
+|---|---|
+| Network allowlist, edge | Nginx `snippets/api-docs-restricted.conf`: `allow` lines from a server-only file, then `deny all` (403). Address = TCP peer; client `X-Forwarded-For` replaced. Default snippet `api-docs-disabled.conf` answers 404 |
+| Network allowlist, backend | `DocumentationAccess.NetworkFilter` (first filter of the documentation chain, 403 `FORBIDDEN` before any credential prompt) against `APP_API_DOCS_ALLOWED_CIDRS`, on `getRemoteAddr()`; Tomcat replaces that with the forwarded address only for requests from the pinned Nginx address (Section 15G, PRX-2). Literal parsing only, never DNS |
+| Allowlist validation | `ApiDocsAccess`: explicit prefix length required; `/0`, IPv4 broader than `/16`, IPv6 broader than `/48`, malformed entries refused; in production also private, loopback, link-local, unique-local and shared (100.64/10) networks, which would match the Docker network or other infrastructure rather than a developer |
+| Dedicated authentication | HTTP Basic **on the documentation chain only**, against one documentation user (`APP_API_DOCS_USERNAME`, `APP_API_DOCS_PASSWORD` ≥ 32 characters, run-time only, never committed). Constant-time comparison of SHA-256 digests. 401 problem with a `Basic` challenge. Failures logged (WARN, no address, no credentials) |
+| Isolation from business APIs | The documentation authentication holds only the authority `API_DOCUMENTATION`, lives in a request attribute (stateless, no session), and the store, admin and application chains have no HTTP Basic: an `Authorization: Basic` header there is ignored (401 `UNAUTHENTICATED`) |
+| Read-only, scope | `GET` only on `/v3/api-docs`, `/v3/api-docs/**` (groups, `swagger-config`), `/v3/api-docs.yaml`, `/swagger-ui.html`, `/swagger-ui/**`; other methods 403. Internal endpoints excluded from every document (`springdoc.paths-to-exclude`) |
+| Content Security Policy | Unchanged documentation policy for these paths; the API keeps `default-src 'none'` |
+| "Try it out" | Same-origin (`servers: [/]`). Uses the application's own session cookies and CSRF tokens: the Swagger UI interceptor sends `ADM-XSRF-TOKEN` for `/api/v1/admin/**` and `XSRF-TOKEN` otherwise. `APP_API_DOCS_ORIGIN` (https in production) is added to the origin check only while restricted mode is on. Staff second factor, approvals, throttles, permissions and audit apply unchanged |
+| Start-up refusal | `ProductionSafetyCheck`: restricted mode with any invalid setting, or documentation enabled without restricted mode. Every other production rule unchanged |
+
+Residual risks: the documentation reveals the full API surface to allowed developers (accepted for the testing period); HTTP Basic has no lockout (mitigated by the two allowlists and a 32+ character random password); allowed developers' actions are real (use test accounts). Tests: `RestrictedDocumentationIT`, `ProductionSafetyCheckTest`, `ApiDocsAccessTest`, `DocumentationSecurityIT`, `SecurityBoundaryIT`. Operation: [AWS Manual Deployment Guide](../09-deployment/AWS_MANUAL_DEPLOYMENT_GUIDE.md) Section 9A. Not verified on AWS.
+
 ## 16. Revision History
 
 | Version | Date | Description |
@@ -734,3 +752,4 @@ OSV: 167 runtime Maven packages (30 AWS SDK modules), 0 advisories; Alpine 3.24 
 | 1.6 | 2026-12-08 | Task 19A: Section 15E, report and export permissions, Accountant second factor, data exposure in reports and the notification log, injection and abuse limits. Not approved. |
 | 1.7 | 2026-12-08 | Task 20A: Section 15F (status of SR-01 to SR-10; account changes through approval; approver check; throttle reservation; bounded hashing; ACCESS_DENIED audit cap; permission assignability; production fail-safe additions; single-run integrity jobs; container patching and scans; runtime verification; differences between earlier sections and the code). Section 15E corrected: only the REPORT_SALES grant, REPORT_EXPORT and the report code placement were owner decisions (F-20A-08 (d)). Section 6.2 points to BACKEND_ROLE_PERMISSION_MATRIX.md. Document Control version field corrected (it read 1.4 after v1.6). Not approved. |
 | 1.8 | 2026-12-08 | AWS-01: Section 15G (S3 credentials and least privilege, SES SMTP with required TLS, Nginx edge and proxy trust, database TLS, scans). Not approved. |
+| 1.9 | 2026-12-08 | AWS-07.1: Section 15H (restricted Swagger UI and OpenAPI: two allowlists, dedicated documentation login on the documentation chain only, isolation from business APIs, CSRF in Swagger UI, start-up refusals). Not approved. |

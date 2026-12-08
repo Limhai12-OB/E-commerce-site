@@ -23,7 +23,42 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("app")
 public record AppProperties(@Valid @NotNull @DefaultValue Security security, @Valid @NotNull @DefaultValue Problem problem,
         @Valid @NotNull @DefaultValue Crypto crypto, @Valid @NotNull @DefaultValue Credentials credentials,
-        @Valid @NotNull @DefaultValue Links links) {
+        @Valid @NotNull @DefaultValue Links links, @Valid @NotNull @DefaultValue ApiDocs apiDocs) {
+
+    /**
+     * AWS-07.1: optional restricted API documentation (Swagger UI and OpenAPI) for authorized developers on a deployed
+     * server. Off unless {@code mode} is {@code restricted}; the local profile publishes documentation without
+     * restriction instead (springdoc properties), which production refuses.
+     *
+     * @param mode         {@code disabled} (default) or {@code restricted}
+     * @param allowedCidrs client networks allowed to reach the documentation, with an explicit prefix length
+     *                     ({@code 203.0.113.10/32}); the client address is the connection's address, or the trusted
+     *                     proxy's forwarded address where the server trusts that proxy
+     * @param username     dedicated documentation user (never a customer or staff account)
+     * @param password     dedicated documentation password, at least {@value ApiDocsAccess#MIN_PASSWORD_LENGTH}
+     *                     characters, supplied at run time only
+     * @param origin       optional origin serving Swagger UI ({@code https://api.example.test}); while restricted mode
+     *                     is on, state-changing requests from it pass the origin check so that "Try it out" works
+     */
+    public record ApiDocs(@NotNull @DefaultValue("DISABLED") ApiDocsMode mode, @DefaultValue List<String> allowedCidrs,
+            String username, String password, URI origin) {
+
+        public boolean restricted() {
+            return mode == ApiDocsMode.RESTRICTED;
+        }
+
+        /** Never prints the password. */
+        @Override
+        public String toString() {
+            return "ApiDocs[mode=" + mode + ", allowedCidrs=" + allowedCidrs + ", username=" + username
+                    + ", password=" + (password == null || password.isEmpty() ? "<none>" : "<set>") + ", origin="
+                    + origin + "]";
+        }
+    }
+
+    public enum ApiDocsMode {
+        DISABLED, RESTRICTED
+    }
 
     /**
      * Password and single-use link rules (NFR-SEC-002, TGT-19, TGT-21; all proposed, not approved).

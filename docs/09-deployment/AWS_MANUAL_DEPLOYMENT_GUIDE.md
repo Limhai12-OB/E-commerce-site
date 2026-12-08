@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | OPS-004 |
 | Title | Manual AWS Deployment Guide — Backend |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Project Owner Review |
 | Phase | AWS-01 — Deployment preparation (the guide is executed by the owner in AWS-02 to AWS-08) |
 | Date | 2026-12-08 |
@@ -342,6 +342,8 @@ docker run --rm -v /etc/letsencrypt:/etc/letsencrypt -v /opt/commerce/certbot-we
   certbot/certbot certonly --webroot -w /var/www/certbot -d <api-host> \
   --email <your-email> --agree-tos --no-eff-email
 cp nginx/commerce.conf.template nginx/commerce.conf && sed -i 's/api.example.invalid/<api-host>/g' nginx/commerce.conf
+cp nginx/snippets/api-docs-disabled.conf nginx/snippets/api-docs.conf     # documentation closed (AWS-07.1 default)
+docker compose -f docker-compose.aws.yml up -d nginx      # picks up the snippets mount if the Compose file changed
 docker compose -f docker-compose.aws.yml exec nginx nginx -t && docker compose -f docker-compose.aws.yml exec nginx nginx -s reload
 # Renewal (twice daily is the usual cadence; certbot renews only when due):
 ( crontab -l 2>/dev/null; echo '17 3,15 * * * docker run --rm -v /etc/letsencrypt:/etc/letsencrypt -v /opt/commerce/certbot-webroot:/var/www/certbot certbot/certbot renew --quiet && docker compose -f /opt/commerce/docker-compose.aws.yml exec nginx nginx -s reload' ) | crontab -
@@ -356,7 +358,8 @@ Try the first issuance against the Let's Encrypt staging environment (`--test-ce
 | `https://<api-host>/api/...` | Proxied to the backend; `Host`, `X-Forwarded-Proto/Host/Port` set; `X-Forwarded-For` **replaced** by the client address |
 | `/api/v1/internal/...` | 404 at the edge |
 | `/actuator/health/liveness`, `/actuator/health/readiness` | Proxied (status only, no details) |
-| any other `/actuator/...`, `/v3/api-docs`, `/swagger-ui` | 404 |
+| any other `/actuator/...` | 404 |
+| `/v3/api-docs...`, `/swagger-ui...` | 404 with `snippets/api-docs-disabled.conf` (default); with the restricted snippet, 403 outside the allowlist and proxied inside it (Section 9A) |
 | anything else | 404 |
 | Upload body over 12 MB | 413 at the edge (the application limits images to 10 MB) |
 
@@ -379,6 +382,160 @@ An external TLS test (for example SSL Labs) should show TLS 1.2/1.3 only.
 **Costs.** Domain registration (registrar) and, if used, Route 53 hosted zone and queries; Elastic IP hours. Let's Encrypt certificates have no charge. (ACM certificates are free but cannot be installed on an EC2 instance's Nginx — they need a load balancer or CloudFront, Profile B.)
 
 **Cleanup.** Delete the DNS record (and the hosted zone if created for this); release the Elastic IP; remove the crontab line.
+
+## 9A. AWS-07.1 — Restricted Swagger UI and OpenAPI (optional, for a testing period)
+
+**Purpose.** Let named developers explore and call the deployed API through Swagger UI before the frontends exist, without publishing the documentation. It is **off by default** and stays off unless you switch it on as below. Switch it off again when the testing period ends.
+
+**How it is protected (three independent layers).**
+
+| Layer | Where | Refuses |
+|---|---|---|
+| Edge allowlist | Nginx, `snippets/api-docs-restricted.conf` + server-only `snippets/api-docs-allowlist.conf` | Every client address not listed → **403**. The address is the TCP peer; a client's `X-Forwarded-For` is ignored and replaced |
+| Backend allowlist | `APP_API_DOCS_ALLOWED_CIDRS` | Same networks checked again on the address Tomcat accepts **only** from Nginx's pinned address `172.30.0.10` → **403** |
+| Documentation login | `APP_API_DOCS_USERNAME` / `APP_API_DOCS_PASSWORD` | Missing or wrong credentials → **401** with a browser login prompt (HTTP Basic, documentation paths only) |
+
+The documentation login is **not** a customer or staff account. It works only on `/swagger-ui*` and `/v3/api-docs*`, is never stored in a session, and the business APIs ignore it completely (they have no HTTP Basic). Documentation is read-only: only `GET` is served. Internal endpoints (`/api/v1/internal/**`) are in no document and stay 404 at the edge. Start-up refuses (exit 1, `Unsafe production configuration: ...`): restricted mode without an allowlist or credentials; `0.0.0.0/0`, `::/0` or networks broader than `/16` (IPv4) or `/48` (IPv6); private, loopback, link-local or Docker networks (for example `172.30.0.0/24`); malformed entries or entries without a prefix length; a password shorter than 32 characters; a non-https `APP_API_DOCS_ORIGIN`; and, as before, open documentation without restricted mode. No other production rule is relaxed. The `migrate` and `bootstrap` tasks never serve documentation.
+
+### 9A.1 One-time upgrade of an AWS-01 installation (documentation stays closed)
+
+Installations made with version 1.0 of this guide have the documentation 404 rules written into `nginx/commerce.conf` and no snippets mount. Do this once, with the new release:
+
+```bash
+# On the Mac, from the repository root, at the commit you deploy (the instance is ARM64, t4g)
+VERSION=$(git rev-parse --short HEAD)
+docker buildx build --platform linux/arm64 -f infrastructure/docker/backend.Dockerfile \
+  -t commerce-backend:$VERSION --load backend
+docker image inspect -f '{{.Architecture}}' commerce-backend:$VERSION        # arm64
+docker save commerce-backend:$VERSION | gzip > commerce-backend-$VERSION.tar.gz
+scp commerce-backend-$VERSION.tar.gz ec2-user@<public-ip>:/opt/commerce/releases/
+ssh ec2-user@<public-ip> 'rm -rf /opt/commerce/staging && mkdir -p /opt/commerce/staging'
+scp infrastructure/aws/docker-compose.aws.yml infrastructure/aws/backend.env.example ec2-user@<public-ip>:/opt/commerce/staging/
+scp -r infrastructure/aws/nginx ec2-user@<public-ip>:/opt/commerce/staging/
+
+# On the instance
+cd /opt/commerce
+gunzip -c releases/commerce-backend-$VERSION.tar.gz | docker load
+STAMP=$(date +%Y%m%d%H%M)
+cp docker-compose.aws.yml docker-compose.aws.yml.$STAMP      # backups for rollback (9A.6)
+cp nginx/commerce.conf nginx/commerce.conf.$STAMP
+cp backend.env backend.env.$STAMP && chmod 600 backend.env.$STAMP
+cp .env .env.$STAMP
+cp staging/docker-compose.aws.yml docker-compose.aws.yml
+mkdir -p nginx/snippets && cp staging/nginx/snippets/api-docs-disabled.conf staging/nginx/snippets/api-docs-restricted.conf \
+  staging/nginx/snippets/api-docs-allowlist.conf.example nginx/snippets/
+cp nginx/snippets/api-docs-disabled.conf nginx/snippets/api-docs.conf
+# Regenerate the HTTPS configuration from the new template with your host name:
+cp staging/nginx/commerce.conf.template nginx/commerce.conf && sed -i 's/api.example.invalid/api.trylimhai.site/g' nginx/commerce.conf
+diff nginx/commerce.conf.$STAMP nginx/commerce.conf     # expect only the documentation lines → include line
+docker compose -f docker-compose.aws.yml config -q && echo valid
+
+# New backend image (documentation still disabled), then Nginx with the snippets mount
+sed -i "s/^BACKEND_IMAGE=.*/BACKEND_IMAGE=commerce-backend:$VERSION/" .env
+docker compose -f docker-compose.aws.yml up -d backend
+docker compose -f docker-compose.aws.yml ps backend                          # wait for "healthy"
+docker compose -f docker-compose.aws.yml up -d nginx                         # recreated: new mount
+docker compose -f docker-compose.aws.yml exec nginx nginx -t
+docker compose -f docker-compose.aws.yml exec nginx nginx -s reload          # re-resolve the new backend container
+```
+
+Run the migration task first if the release contains new migrations (Section 8.3); AWS-07.1 adds none. **Regression check (documentation closed):** `curl -s -o /dev/null -w "%{http_code}\n" https://api.trylimhai.site/v3/api-docs` → `404`; `/swagger-ui/index.html` → `404`; `/api/v1/public/categories` → `200`; `/actuator/health/readiness` → `200`.
+
+> Nginx resolves the `backend` name when it loads its configuration. After any recreation of the backend container, run `nginx -s reload` (as above) or Nginx may keep the old container's address and answer 502.
+
+### 9A.2 Credentials and allowlist
+
+```bash
+# On your own computer: your public address (the one the server will see)
+curl -s https://checkip.amazonaws.com
+# On the instance: a documentation password (44 characters); store it in your password manager
+openssl rand -base64 33
+```
+
+Share the documentation password with the developers through the password manager or another private channel, never in chat history, tickets or Git. Use one `/32` per developer address (or the narrowest IPv6 network). If a developer's address changes, update both allowlists.
+
+### 9A.3 Switch restricted mode on
+
+```bash
+cd /opt/commerce
+cp backend.env backend.env.before-docs && chmod 600 backend.env.before-docs
+vi backend.env
+#   APP_API_DOCS_MODE=restricted
+#   APP_API_DOCS_ALLOWED_CIDRS=<developer-ip>/32[,<second-ip>/32]
+#   APP_API_DOCS_USERNAME=api-docs
+#   APP_API_DOCS_PASSWORD=<generated password>
+#   APP_API_DOCS_ORIGIN=https://api.trylimhai.site
+cp nginx/snippets/api-docs-allowlist.conf.example nginx/snippets/api-docs-allowlist.conf
+vi nginx/snippets/api-docs-allowlist.conf      # one "allow <developer-ip>/32;" per network; delete the example lines
+cp nginx/snippets/api-docs-restricted.conf nginx/snippets/api-docs.conf
+docker compose -f docker-compose.aws.yml up -d --force-recreate backend
+docker compose -f docker-compose.aws.yml ps backend                          # "healthy"; if it restarts: logs (below)
+docker compose -f docker-compose.aws.yml exec nginx nginx -t && \
+  docker compose -f docker-compose.aws.yml exec nginx nginx -s reload
+docker compose -f docker-compose.aws.yml logs --tail 30 backend | grep -i "unsafe\|started"
+```
+
+`APP_API_DOCS_ORIGIN` lets "Try it out" pass the origin check for state-changing requests (POST, PUT, PATCH, DELETE); without it only GET requests work from Swagger UI. It is honoured only while restricted mode is on.
+
+### 9A.4 Verification
+
+```bash
+API=https://api.trylimhai.site
+# From an ALLOWED address:
+curl -s -o /dev/null -w "%{http_code}\n" $API/v3/api-docs                       # 401 (credentials missing)
+curl -s -o /dev/null -w "%{http_code}\n" -u api-docs:wrong $API/v3/api-docs     # 401
+read -rs DOCS_PW                                                               # paste the documentation password
+curl -s -o /dev/null -w "%{http_code}\n" -u "api-docs:$DOCS_PW" $API/v3/api-docs             # 200
+curl -s -u "api-docs:$DOCS_PW" $API/v3/api-docs/swagger-config                 # lists public, store, admin
+curl -s -o /dev/null -w "%{http_code}\n" -u "api-docs:$DOCS_PW" $API/v3/api-docs/admin       # 200
+curl -s -u "api-docs:$DOCS_PW" $API/v3/api-docs | grep -c /api/v1/internal     # 0
+curl -s -o /dev/null -w "%{http_code}\n" -u "api-docs:$DOCS_PW" $API/api/v1/admin/me         # 401: docs login grants nothing
+curl -s -o /dev/null -w "%{http_code}\n" -u "api-docs:$DOCS_PW" -X POST $API/v3/api-docs     # 403: read-only
+unset DOCS_PW
+# From a NOT allowed address (for example a phone on mobile data):
+curl -s -o /dev/null -w "%{http_code}\n" $API/v3/api-docs                       # 403 (Nginx)
+curl -s -o /dev/null -w "%{http_code}\n" -H "X-Forwarded-For: <developer-ip>" $API/v3/api-docs   # 403
+# Unchanged:
+curl -s -o /dev/null -w "%{http_code}\n" $API/api/v1/internal/media/00000000-0000-0000-0000-000000000000/original  # 404
+curl -s -o /dev/null -w "%{http_code}\n" $API/actuator/env                      # 404
+```
+
+If an allowed developer gets **403**, compare the address in the Nginx log (`docker compose -f docker-compose.aws.yml logs --tail 20 nginx`) with the allowlists. The Nginx log shows the address the server sees; a `172.30.0.x` address means the request came through Docker's userland proxy (typically IPv6 when Docker has no IPv6 network): use IPv4 (`curl -4`) rather than allowing the Docker network.
+
+### 9A.5 Using Swagger UI (sessions, CSRF, staff MFA)
+
+1. Open `https://api.trylimhai.site/swagger-ui/index.html` from an allowed address and enter the documentation user and password in the browser prompt. Choose the group (`public`, `store` or `admin`) at the top right.
+2. **Public** endpoints: "Try it out" works directly.
+3. **Customer** endpoints (`store`): first run `GET /api/v1/store/session` (sets the `XSRF-TOKEN` cookie), then `POST /api/v1/store/auth/sessions` with a customer's email and password. The session cookie (`__Host-sf_session`) is set by the browser and sent automatically; Swagger UI copies the CSRF token from the `XSRF-TOKEN` cookie into `X-XSRF-TOKEN` for state-changing requests.
+4. **Staff** endpoints (`admin`): first run `GET /api/v1/admin/auth/session` (sets `ADM-XSRF-TOKEN`), then `POST /api/v1/admin/auth/sessions`. If the answer is `"stage": "SECOND_FACTOR"`, run `POST /api/v1/admin/auth/sessions/current/second-factor` with the current code from the authenticator app; a staff member who has not enrolled must complete enrolment first (`/api/v1/admin/me/second-factor-enrollment`), which needs the authenticator app as well. For `/api/v1/admin/**` requests Swagger UI sends the `ADM-XSRF-TOKEN` token; for everything else `XSRF-TOKEN`.
+5. Sign out with `DELETE .../auth/sessions/current` when done.
+
+**Limitations.** Swagger UI has no "Authorize" button for sessions: sign in through the endpoints as above. After sign-in and sign-out the CSRF token is replaced; Swagger UI reads the cookie on every request, so this needs no action, but if a request answers `CSRF_TOKEN_INVALID`, run the session `GET` again. Staff with sensitive permissions always need the second factor (no bypass exists). Sign-in throttling, approvals, audit records and every permission check apply exactly as for the real frontends, and actions are **real**: they change the deployed database, send emails (if SES is on) and write audit records. Use test accounts and test data. The browser remembers the documentation login until it is closed; it may also send it to `/api/...` requests, where it is ignored. Image uploads from Swagger UI are subject to the same 10 MB limit.
+
+### 9A.6 Switch it off again (end of testing) and rollback
+
+```bash
+cd /opt/commerce
+cp nginx/snippets/api-docs-disabled.conf nginx/snippets/api-docs.conf
+docker compose -f docker-compose.aws.yml exec nginx nginx -t && \
+  docker compose -f docker-compose.aws.yml exec nginx nginx -s reload       # edge closed immediately (404)
+vi backend.env        # APP_API_DOCS_MODE=disabled; delete APP_API_DOCS_PASSWORD (and the other APP_API_DOCS_* lines)
+docker compose -f docker-compose.aws.yml up -d --force-recreate backend
+docker compose -f docker-compose.aws.yml exec nginx nginx -s reload       # after the backend is healthy
+rm nginx/snippets/api-docs-allowlist.conf
+curl -s -o /dev/null -w "%{http_code}\n" https://api.trylimhai.site/v3/api-docs   # 404
+```
+
+Then remove the documentation password from the password manager entry or mark it retired; a new testing period gets a new password.
+
+| Rollback situation | Action |
+|---|---|
+| Backend does not start after enabling (`Unsafe production configuration: ... app.api-docs ...`) | Fix the listed setting, or `cp backend.env.before-docs backend.env`, then `up -d --force-recreate backend` and `nginx -s reload` |
+| Nginx `-t` fails after switching the snippet (for example a missing allowlist file) | `cp nginx/snippets/api-docs-disabled.conf nginx/snippets/api-docs.conf`, `nginx -t`, reload. The running Nginx keeps its previous configuration until a reload succeeds |
+| The new image misbehaves | `cp .env.$STAMP .env` (previous `BACKEND_IMAGE`), `up -d --force-recreate backend`, `nginx -s reload`. AWS-07.1 has no migration, so the previous image runs unchanged |
+| Return to the AWS-01 layout entirely | Restore `docker-compose.aws.yml.$STAMP`, `nginx/commerce.conf.$STAMP`, `backend.env.$STAMP` and `.env.$STAMP`, then `docker compose -f docker-compose.aws.yml up -d` and `nginx -s reload` |
+
+**Costs.** None beyond the existing instance. **Not verified on AWS by AWS-07.1:** all of 9A was verified locally only (Section 18); run 9A.4 on the instance and record the results before relying on it.
 
 ---
 
@@ -523,7 +680,10 @@ Free-tier offers change and depend on the account; do not assume them. Confirm w
 | Bootstrap in the image | `--step=owner` with the password on stdin created the owner and a `STAFF_BOOTSTRAPPED` record; a second run was refused |
 | Nginx template | `nginx -t` OK (nginx 1.30); routing table of Section 9 observed; security headers once each; HTTP → 301 |
 | Trusted proxy pinning | With `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` matching Nginx's address the request is treated as HTTPS (HSTS sent); with any other value it is not |
-| Compose file | `docker compose config` valid with and without the `ops` profile |
+| Compose file | `docker compose config` valid with and without the `ops` profile (again in AWS-07.1 with the snippets mount) |
+| Restricted documentation, backend (AWS-07.1) | `RestrictedDocumentationIT` (7), `ProductionSafetyCheckTest` (+4), `ApiDocsAccessTest` (6), `DocumentationSecurityIT` (local mode) — allowlist, credentials, groups, CSRF and origin, isolation from business APIs |
+| Restricted documentation, production image (AWS-07.1) | ARM64 image, `production` profile, local PostgreSQL: `0.0.0.0/0` plus a private network → exit 1 naming both entries; valid settings → ready; allowed address via trusted proxy: no credentials 401, wrong 401, correct 200 on every documentation path (126 admin paths, 163 schemas, `servers: /`), other address 403, documentation login on `/api/v1/admin/me` 401, `POST` 403, no internal path documented, HSTS and documentation CSP sent; with trust pinned to `172.30.0.10` a client-sent `X-Forwarded-For` → 403; mode `disabled` → 401 on every documentation path |
+| Restricted documentation, Nginx (AWS-07.1) | nginx 1.30, self-signed certificate, stub backend: `nginx -t` OK; disabled snippet → 404 on every documentation path; restricted snippet → 403 outside the allowlist (also with a spoofed `X-Forwarded-For`), proxied inside it with `X-Forwarded-For` replaced; internal and actuator paths still 404; missing allowlist file → `nginx -t` fails |
 | S3 adapter | 10 integration tests against S3Mock (emulator — not Amazon S3) |
 | SMTP transport | 2 integration tests against a STARTTLS + AUTH SMTP server (not Amazon SES) |
 
@@ -534,3 +694,4 @@ Not verifiable without AWS (to be checked in AWS-02 to AWS-08): IAM role credent
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-08 | Created in AWS-01. |
+| 1.1 | 2026-12-08 | AWS-07.1: Section 9A (restricted Swagger UI and OpenAPI: upgrade, credentials, allowlist, enable, verify, Swagger sessions and CSRF, disable, rollback); documentation snippets in Sections 8.2 and 9; Nginx reload after backend recreation; evidence in Section 18. |
