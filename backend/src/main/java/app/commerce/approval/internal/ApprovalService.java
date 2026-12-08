@@ -174,6 +174,20 @@ class ApprovalService implements Approvals {
         }
         requireState(row, ApprovalState.PENDING);
         checkVersion(row, expectedVersion);
+        if (approve) {
+            ApprovedOperationExecutor handler = executors.get(row.operationType());
+            if (handler != null) {
+                try {
+                    handler.checkApprover(approver, row.subjectType(), row.subjectId(), new ApprovedOperation(row.id(),
+                            row.operationType(), row.subjectType(), row.subjectId(), row.proposal(), row.requestedBy(),
+                            null, null));
+                } catch (ProblemException refused) {
+                    audit.recordIndependently(AuditEntry.staff(approver, action).outcome(AuditOutcome.FAILURE)
+                        .resource("APPROVAL_REQUEST", id).approval(id).build());
+                    throw refused;
+                }
+            }
+        }
         String reason = Texts.cleanOrNull(reasonText);
         if (!approve && reason == null) {
             throw new ProblemException(HttpStatus.BAD_REQUEST, ProblemCodes.VALIDATION_FAILED,

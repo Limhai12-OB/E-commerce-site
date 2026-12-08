@@ -212,6 +212,11 @@ class StaffAdministrationIT extends PostgresIntegrationTest {
     void permissionsAwaitingABusinessDecisionAreShownAsNotAssignable() throws Exception {
         admin.browser().get("/api/v1/admin/permissions").andExpect(status().isOk())
             .andExpect(jsonPath("$[?(@.code == 'REFUND_APPROVE')].assignable").value(org.hamcrest.Matchers.contains(false)))
-            .andExpect(jsonPath("$[?(@.code == 'ORDER_VIEW')].assignable").value(org.hamcrest.Matchers.contains(true)));
+            .andExpect(jsonPath("$[?(@.code == 'ORDER_VIEW')].assignable").value(org.hamcrest.Matchers.contains(true)))
+            // Task 20A (owner decision of 2026-12-08): decided permissions are assignable; TRANSFER_APPROVE is reserved.
+            .andExpect(jsonPath("$[?(@.code == 'RETURN_DECIDE')].assignable").value(org.hamcrest.Matchers.contains(true)))
+            .andExpect(jsonPath("$[?(@.code == 'SALES_HOLD_MANAGE')].assignable").value(org.hamcrest.Matchers.contains(true)))
+            .andExpect(jsonPath("$[?(@.code == 'PAYMENT_RECORD')].assignable").value(org.hamcrest.Matchers.contains(true)))
+            .andExpect(jsonPath("$[?(@.code == 'TRANSFER_APPROVE')].assignable").value(org.hamcrest.Matchers.contains(false)));
     }
 }

@@ -41,14 +41,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class RoleService {
 
-    /** Permissions that may not be granted yet, with the open decision. */
+    /**
+     * Permissions that may not be granted, with the open decision. Task 20A (owner decision of 2026-12-08): the
+     * permissions whose decisions were made (SALES_HOLD_MANAGE BA-A05, RETURN_DECIDE 18A, PAYMENT_RECORD UBD-19 minimal)
+     * are assignable through the approved role workflow; TRANSFER_APPROVE stays locked as reserved, because UBD-61
+     * decided that transfers need no second approval and nothing checks it.
+     */
     static final Map<Permission, String> NOT_YET_ASSIGNABLE = Map.ofEntries(
-            Map.entry(Permission.SALES_HOLD_MANAGE, "BA-A05"),
-            Map.entry(Permission.TRANSFER_APPROVE, "UBD-61"),
-            Map.entry(Permission.RETURN_DECIDE, "UBD-27"),
+            Map.entry(Permission.TRANSFER_APPROVE, "reserved: UBD-61 decided no transfer approval"),
             Map.entry(Permission.OVERSIGHT_CONFIGURE, "BA-A02"),
             Map.entry(Permission.PAYMENT_VIEW, "payment decisions"),
-            Map.entry(Permission.PAYMENT_RECORD, "UBD-19"),
             Map.entry(Permission.REFUND_REQUEST, "UBD-44"),
             Map.entry(Permission.REFUND_APPROVE, "UBD-44"),
             Map.entry(Permission.REFUND_EXECUTE, "UBD-44"),
@@ -161,7 +163,7 @@ class RoleService {
         for (Permission p : additions) {
             if (NOT_YET_ASSIGNABLE.containsKey(p)) {
                 throw new ProblemException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCodes.POLICY_NOT_CONFIGURED,
-                        p.name() + " cannot be granted until decision " + NOT_YET_ASSIGNABLE.get(p) + " is made.",
+                        p.name() + " cannot be granted (" + NOT_YET_ASSIGNABLE.get(p) + ").",
                         Map.of("permission", p.name()));
             }
         }

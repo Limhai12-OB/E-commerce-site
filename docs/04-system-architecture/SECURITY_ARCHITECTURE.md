@@ -6,10 +6,10 @@
 |---|---|
 | Document ID | SA-003 |
 | Title | Security Architecture |
-| Version | 1.4 |
+| Version | 1.7 |
 | Status | Draft — Pending Technical Design Review |
-| Phase | Technical System Design (Task 12) |
-| Date | 2026-12-06 |
+| Phase | Technical System Design (Task 12); implementation notes to Task 20A (Sections 15 to 15F) |
+| Date | 2026-12-08 |
 | Source baseline | Commit `5794d0e`; NFR-001 v1.1 Sections on security and privacy (NFR-SEC-001 to NFR-SEC-035, NFR-PRV-001 to NFR-PRV-009); FR-001 v1.1 Section 5.2 permission groups; OP-09, OP-10 |
 | Related documents | [Architecture](ARCHITECTURE.md), [API Specification](../07-api/API_SPECIFICATION.md), [Testing Strategy](../08-development/TESTING_STRATEGY.md), [ADR-004](ADR/ADR-004-server-sessions.md), [ADR-009](ADR/ADR-009-pickup-code-storage.md), [ADR-012](ADR/ADR-012-approval-enforcement.md) |
 | Approval | Not approved. All numerical security values below are the proposed engineering targets of NFR-001 Section 6 (TGT-15 to TGT-21, TGT-29, TGT-30) and keep the status "Proposed — not approved". No security testing has been carried out. |
@@ -90,7 +90,7 @@ Recovery and verification depend on an external channel that is not selected (UB
 ### 3.6 Staff Authentication and Second Factor
 
 - Individual accounts only (FR-STA-001). The first Business Owner account is created by a one-time bootstrap command run by an operator; it issues a single-use setup link that expires and forces password creation and second-factor enrollment. No default password exists in any environment.
-- **Second factor (Selected design, enablement Proposed):** TOTP (RFC 6238) for every staff member holding a permission marked sensitive in Section 6.2. The design is built in Milestone 1 behind the setting `security.staff-mfa.required`. Whether it is mandatory is the proposed target NFR-SEC-008 and needs the security owner's approval. Passkeys (WebAuthn) are a later option supported by Spring Security.
+- **Second factor (Selected design, enablement Proposed):** TOTP (RFC 6238) for every staff member holding a permission marked sensitive in Section 6.2. The design is built in Milestone 1 behind a setting (implemented as `APP_STAFF_SECOND_FACTOR`, Section 15.3). Whether it is mandatory is the proposed target NFR-SEC-008 and needs the security owner's approval. Passkeys (WebAuthn) are a later option supported by Spring Security.
 - A second-factor reset for a staff member is the sensitive operation STAFF_MFA_RESET (Section 7).
 - Staff sign-in failures raise a security event and count towards TGT-17 (proposed).
 
@@ -160,6 +160,8 @@ A refused request returns 403 for an authenticated principal lacking permission 
 
 Permissions are fixed in code (`shared.security.Permission`) and inserted by migration into `permission`. Roles are configurable by the business (FR-STA-005); the roles shown are BA-003 proposals for the initial configuration, not assignments. "Sensitive" marks permissions that trigger the staff second factor when it is enabled.
 
+The table below is the design baseline and is not kept current. The seeded holders, assignability, enforcement points and decision provenance as implemented after Task 20A are in [BACKEND_ROLE_PERMISSION_MATRIX.md](../08-development/BACKEND_ROLE_PERMISSION_MATRIX.md). Several "Proposed initial roles" entries below were later changed by owner decisions (for example `SALES_HOLD_MANAGE`, `RETURN_DECIDE`, `PAYMENT_RECORD`, `REPORT_SALES`).
+
 | Permission | Group | Allows | Proposed initial roles | Sensitive |
 |---|---|---|---|---|
 | `CATALOG_MANAGE` | PG-CAT | Create and edit categories, products, translations, SKUs, images; publish, withdraw, archive; correct SKU codes (audited) | Administrator, Catalog administrator (UBD-50) | No |
@@ -221,7 +223,7 @@ Sensitive operation types are rows of `approval_policy`. The design follows OP-0
 | Operation type | Requested with | Approved with | Executed with | Executor may be requester | Status |
 |---|---|---|---|---|---|
 | STOCK_ADJUSTMENT | `ADJUSTMENT_REQUEST` | `ADJUSTMENT_APPROVE` | `ADJUSTMENT_EXECUTE` | Yes (AC-SEC-010) | Selected |
-| ALLOCATION_TRANSFER | `TRANSFER_REQUEST` | `TRANSFER_APPROVE` | `TRANSFER_RECORD` | Yes | Conditional: whether approval is required is unset until UBD-61; transfers are refused until it is set |
+| ALLOCATION_TRANSFER | `TRANSFER_REQUEST` | `TRANSFER_APPROVE` | `TRANSFER_RECORD` | Yes | UBD-61 decided by the owner on 2026-12-08 (Task 15A): no approval required (`requires_approval = false`); TRANSFER_APPROVE is reserved and not assignable (Task 20A) |
 | ACCESS_GRANT | `STAFF_MANAGE` | `ACCESS_APPROVE` | `STAFF_MANAGE` | Yes | Selected |
 | APPROVAL_POLICY_CHANGE | `STAFF_MANAGE` | `ACCESS_APPROVE` | `STAFF_MANAGE` | Yes | Selected |
 | STAFF_MFA_RESET | `STAFF_MANAGE` | `ACCESS_APPROVE` | `STAFF_MANAGE` | Yes | Selected |
@@ -289,7 +291,7 @@ Requirement: NFR-SEC-021, AC-SEC-020.
 | Pinning | Exact versions in `pom.xml` and `pnpm-lock.yaml`; Actions pinned to commit hashes | NFR-DEP-001 |
 | Secret scanning | GitHub secret scanning and push protection; gitleaks in CI | AC-DEP-005 |
 | Static analysis | CodeQL for Java and TypeScript | AC-DEP-006 |
-| Actuator | Only `health` and `info` exposed publicly; metrics on a separate management port reachable only inside the private network | NFR-SEC-026 |
+| Actuator | Design: only `health` and `info` public, metrics on a separate management port. Implemented (Task 20A verified): only `health` (liveness, readiness, no details) is exposed, on the application port; `info` and all other endpoints answer 401 | NFR-SEC-026 |
 | Error responses | Problem details without stack traces, SQL, or internal identifiers (NFR-SEC-024) | NFR-SEC-024 |
 | Environment separation | Separate AWS accounts or at least separate VPCs, databases, buckets, and secrets per environment; production data never copied to lower environments without reduction | NFR-SEC-030 |
 | Production access | Named individual access with multi-factor authentication; no shared root use; break-glass access logged | NFR-SEC-031 |
@@ -540,16 +542,18 @@ Business Owner and Administrator received nothing (tests assert 403); F-16A-05 s
 
 Details: [TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 5 and 15.
 
-**Permissions (owner decisions of 2026-12-08; no broad grant):**
+**Permissions (no broad grant):**
 
-| Operation | Permission | Holder |
-|---|---|---|
-| Overview, operational reports (ORDERS to SUPPORT) | REPORT_OPERATIONS | Business Owner, Inventory Manager, Order Manager |
-| Performance, customer aggregates (CUSTOMERS) | REPORT_PERFORMANCE | Business Owner |
-| Sales (operational figures) | REPORT_SALES (sensitive; newly granted) | Business Owner, Accountant |
-| CSV export | REPORT_EXPORT (new, sensitive) and the report's own permission | Business Owner |
-| Notification log, detail, statistics, resend | SUPPORT_HANDLE | Customer Support |
-| Alerts | Each alert needs the permission to act on it | Any staff |
+| Operation | Permission | Holder | Provenance |
+|---|---|---|---|
+| Overview, operational reports (ORDERS to SUPPORT) | REPORT_OPERATIONS | Business Owner, Inventory Manager, Order Manager | Holders: design default (Section 6.2, BA-003). Placement of the added product, category and support reports under this permission: owner decision of 2026-12-08 (Task 19A) |
+| Performance, customer aggregates (CUSTOMERS) | REPORT_PERFORMANCE | Business Owner | Holder: design default (Section 6.2). Placement of customer aggregates: owner decision of 2026-12-08 (Task 19A) |
+| Sales (operational figures) | REPORT_SALES (sensitive; newly granted) | Business Owner, Accountant | Owner decision of 2026-12-08 (Task 19A): operational, non-accounting figures only; UBD-59 stays open |
+| CSV export | REPORT_EXPORT (new, sensitive) and the report's own permission | Business Owner | Owner decision of 2026-12-08 (Task 19A) |
+| Notification log, detail, statistics, resend | SUPPORT_HANDLE | Customer Support | Design default (Section 6.2) |
+| Alerts | Each alert needs the permission to act on it | Any staff | Design (EP-RPT-05) |
+
+*Correction in v1.7 (Task 20A, finding F-20A-08 (d)):* version 1.6 labelled every row of this table as an owner decision. Only the REPORT_SALES grant, REPORT_EXPORT, and the placement of the additional report codes were owner decisions (TASK_19A Section 4). The other holders are the BA-003 proposed mapping.
 
 **Second factor:**
 
@@ -575,6 +579,107 @@ Details: [TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_19A_
 
 **Read-only guarantee:** reporting runs in read-only transactions, and the application role cannot write through the views (grants revoked; tested in `DatabaseUpgradeIT`).
 
+## 15F. Backend Acceptance Security Changes (Task 20A)
+
+Baseline: commit `1650636` (Task 19A); the Task 20A changes are uncommitted in the working tree. The current role-permission state is in [BACKEND_ROLE_PERMISSION_MATRIX.md](../08-development/BACKEND_ROLE_PERMISSION_MATRIX.md). All numbers below that are not owner decisions are engineering values.
+
+### 15F.1 Security Review Findings
+
+| ID | Severity | Status | Change | Test |
+|---|---|---|---|---|
+| SR-01 | High | Fixed (owner decision of 2026-12-08) | For staff accounts holding any sensitive permission, issuing a setup link (`POST /staff/{id}/credential-setups`), changing the sign-in email (`PATCH /staff/{id}`) and reactivation (`POST /staff/{id}/reactivation`) become ACCESS_GRANT approval requests (proposal kinds `STAFF_CREDENTIAL_SETUP`, `STAFF_EMAIL_CHANGE`, `STAFF_REACTIVATION`), answered 202. Business Owner (`ACCESS_APPROVE`) approves; Administrator (`STAFF_MANAGE`) executes. Accounts without sensitive permissions keep the direct path (201/200). Details in 15F.2 | `ApprovalIT.sensitiveAccountTakeoverPathsNeedIndependentApproval` |
+| SR-02 | Medium | Fixed | An approver holding a role cannot approve its widening (403); execution is refused (409) if the approver gained the role after deciding. Details in 15F.3 | `ApprovalIT.nobodyApprovesTheWideningOfARoleTheyHold` |
+| SR-03 | Medium | Fixed | Race between throttle check, verification and failure recording. Details in 15F.4 | `CustomerIdentityIT.concurrentWrongPasswordsCannotExceedTheAccountLimit` |
+| SR-04 | Medium | Fixed | Argon2id hashing bounded. Details in 15F.5 | `PasswordHashingTest.concurrentHashingIsBoundedAndAnsweredWithTryAgainWhenFull` |
+| SR-05 | Medium | Fixed | ACCESS_DENIED audit records capped. Details in 15F.6 | `AuditIT.refusedRequestsAreAuditedWithinABoundPerPrincipal` |
+| SR-06 | Low | Open (documented) | The internal media endpoint (`/api/v1/internal/...`) is reachable if the application port is exposed. It serves only images of published products; EXIF metadata is not stripped. Mitigation: the reverse proxy must not route `/api/v1/internal`, and the application port stays private | — |
+| SR-07 | Low | Open, accepted for now | Targeted account lockout: anyone who knows an email address can keep its sign-in delayed (5 failures, then 1 to 15 minute delays). Inherent in per-account throttling | — |
+| SR-08 | Low | Fixed | The current-password check of a password change (customer and staff) uses the sign-in account limit (`begin`/`succeeded`) | Covered by identity integration tests; no dedicated test |
+| SR-09 | Info | Fixed | The guest inquiry idempotency scope stores a keyed hash of the client address, not the raw address | `SupportIT` (regression) |
+| SR-10 | Info | Open (documented) | The CSRF cookies `XSRF-TOKEN` and `ADM-XSRF-TOKEN` have no `__Host-` prefix (the session cookies have it when secure) | — |
+
+Minor API observations, not fixed: the public `storefront-settings` response is cacheable and also sets a CSRF cookie; localized responses carry no `Content-Language` header; an inquiry receipt replay has no `Idempotent-Replayed` header.
+
+### 15F.2 Account Changes Through Approval (SR-01)
+
+- The proposal is bound to the staff account's version. Any later change to the account (another email change, a deactivation, a reactivation) makes it stale (409 `APPROVAL_STALE`). A name change sent in the same `PATCH` applies at once, and the proposal is bound to the version after it.
+- Nobody approves or executes a change to their own account (403 `SELF_APPROVAL_NOT_ALLOWED`). A staff member cannot change their own sign-in email.
+- The setup link is returned once, in the execution result key `setupToken`. It is redacted in the audit record, and `POST /approvals/{id}/execution` answers with `Cache-Control: no-store`.
+- Section 15.4 listed role grants, role widening and second-factor resets as approval requests. These three account changes are now added for sensitive accounts.
+
+### 15F.3 Approver Checks (SR-02)
+
+- New SPI default method `ApprovedOperationExecutor.checkApprover(approver, subjectType, subjectId, operation)`. `ApprovalService.decide` calls it before an approval is recorded; the default accepts every approver. A refusal is audited as a failed decision.
+- `AccessGrantExecutor` refuses an approver who holds the role being widened, and an approver who is the subject of a role grant or account change.
+- At execution, a role widening is refused (409 `SELF_APPROVAL_NOT_ALLOWED`) if the approver holds the role by then.
+
+### 15F.4 Throttle Reservation (SR-03)
+
+- New `Throttle.begin` reserves one attempt atomically under a row lock **before** verification. It refuses with 429 while the subject is blocked; otherwise it counts the attempt as a failure at once. A verified attempt calls `succeeded()`, which gives the attempt back (window counters) or clears the counter (consecutive counters).
+- Applied to customer and staff sign-in, staff TOTP verification, enrolment and recovery-code regeneration, customer recovery completion, staff credential setup, and (SR-08) the current-password check of password changes.
+- Proof: the new test fails on the old code (more than 5 of 12 concurrent wrong passwords were verified) and passes with the fix.
+- Trade-off: attempts in flight from one source count toward the source window (20 per 10 minutes) until they finish. In the Task 20A load test, 42 of 2,949 burst sign-ins from one address received 429.
+
+### 15F.5 Bounded Password Hashing (SR-04)
+
+Argon2id hashing runs behind a fair semaphore: at most `max(2, number of processors)` concurrent hashes. A request waits at most 10 seconds for a slot, then receives 503 `TRY_AGAIN` with `Retry-After: 5`. This keeps a burst of sign-ins or registrations from exhausting memory (each hash uses 19 MiB). Engineering values.
+
+### 15F.6 ACCESS_DENIED Audit Cap (SR-05)
+
+At most 10 ACCESS_DENIED audit records per principal per 10 minutes, counted per instance. The excess is summarized by one log warning. Every request is still refused; only the audit volume is bounded. Engineering values.
+
+### 15F.7 Permission Assignability
+
+Owner decision of 2026-12-08 (Task 20A): `RETURN_DECIDE`, `SALES_HOLD_MANAGE` and `PAYMENT_RECORD` are now assignable through the approved role workflow (ACCESS_GRANT). This closes F-19A-01 and F-20A-01. `TRANSFER_APPROVE` stays not assignable and is marked reserved, because UBD-61 decided that transfers need no approval. Still not assignable: `TRANSFER_APPROVE`, `OVERSIGHT_CONFIGURE` (BA-A02), `PAYMENT_VIEW`, `REFUND_REQUEST`, `REFUND_APPROVE`, `REFUND_EXECUTE` (UBD-44), `FINANCE_RECONCILE` (UBD-46). No role received a new permission. Test: `StaffAdministrationIT.permissionsAwaitingABusinessDecisionAreShownAsNotAssignable`.
+
+### 15F.8 Production Fail-Safe Additions
+
+`ProductionSafetyCheck` now also refuses to start when:
+
+| Gap | Refused condition |
+|---|---|
+| G-02 | `app.media.storage` has an unknown value. Only empty or `filesystem` are known, and `filesystem` is already refused in production |
+| G-06 | `app.crypto.data-key` equals `app.crypto.lookup-key` |
+| G-09 | The runtime datasource user equals `spring.flyway.user` outside the `migrate` task |
+
+Test: `ProductionSafetyCheckTest.refusesUnknownStorageSharedKeysAndTheMigrationRoleAtRuntime`.
+
+Owner decision of 2026-12-08 (Task 20A): the S3 object-storage adapter is a dependency of the deployment task and was not built. Until it exists, a production-profile deployment (staging included) cannot upload images, so it cannot publish products.
+
+Still to be handled by deployment configuration: G-04 (`sslmode=verify-full` in `APP_DB_URL`), G-05 (`server.tomcat.remoteip.internal-proxies` set to the load balancer or proxy range), G-03 and SR-06 (block `/api/v1/internal` at the proxy), G-01 (no production email sender, UBD-25).
+
+### 15F.9 Scheduled Integrity Checks Across Instances
+
+The daily audit-chain verification and inventory-ledger check now use `ScheduledJobs.runOnce`: one conditional claim per 30-minute gap. Several instances at the same tick run the job once, so they do not record duplicate audits or findings (F-19A-03). Test: `ScheduledJobsIT.aSingleInstanceJobRunsOncePerTickAcrossInstances`.
+
+### 15F.10 Supply Chain and Container
+
+- The runtime stage of `infrastructure/docker/backend.Dockerfile` now runs `apk upgrade --no-cache`. OSV found 18 Alpine advisories (OpenSSL, GnuTLS, zlib, BusyBox, libfontenc) in `eclipse-temurin:21.0.13_9-jre-alpine-3.24`; after the fix, the rebuilt image had 0.
+- OSV: 188 Maven packages, 0 known advisories (query date 2026-12-08).
+- Git history: no committed secrets found; `.env` and `var/` are ignored.
+- Container: non-root user (uid 10001), Docker `HEALTHCHECK` (liveness).
+
+### 15F.11 Runtime Verification (production profile, local container)
+
+- Start-up without the required settings fails and lists every missing setting.
+- `health` and readiness answer 200. `info`, `env`, `metrics`, `prometheus`, API documentation and Swagger answer 401.
+- API response headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Content-Security-Policy: default-src 'none'`. The XSRF cookie is `Secure` and `SameSite=Lax`.
+- The HTTP acceptance run (124 of 124 checks) covered BOLA, CSRF, the Origin check, sign-out, the session limits before the second factor, mass assignment, page bounds, sort allowlists, path traversal, malformed JSON, the 413 body limit, enumeration resistance, the CSV formula guard, and throttling.
+
+No dynamic scan (Section 14), ASVS review or independent penetration test is recorded. AC-LCH-007 remains open.
+
+### 15F.12 Differences Between Earlier Sections and the Code
+
+Recorded here; the earlier sections are not rewritten:
+
+- **Section 6.2:** several "Proposed initial roles" are no longer the seeded state. See [BACKEND_ROLE_PERMISSION_MATRIX.md](../08-development/BACKEND_ROLE_PERMISSION_MATRIX.md) Section 2.
+- **Section 7:**
+  - The ALLOCATION_TRANSFER status reads "Conditional … refused until it is set". UBD-61 was decided (owner decision of 2026-12-08, Task 15A): the policy row has `requires_approval = false`, and transfers are recorded directly.
+  - No `approval_policy` row exists for APPROVAL_POLICY_CHANGE, IMPORT_APPLY or REFUND.
+- **Section 3.6:** the setting is named `security.staff-mfa.required`. The implemented setting is `APP_STAFF_SECOND_FACTOR` (Section 15.3).
+- **Section 11 (Actuator):** "`health` and `info` exposed publicly; metrics on a separate management port". As implemented, the actuator is on the application port, only health is public, and `info` answers 401 (BACKEND_CONFIGURATION_INVENTORY G-07).
+- **Document Control:** version 1.6 left the version field at 1.4. Corrected in v1.7.
+
 ## 16. Revision History
 
 | Version | Date | Description |
@@ -586,3 +691,4 @@ Details: [TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_19A_
 | 1.4 | 2026-12-08 | Task 17A: Section 15C, pickup code storage and limits, staff-bound verification token, Order Manager second factor, personal data in fulfillment. Not approved. |
 | 1.5 | 2026-12-08 | Task 18A: Section 15D, after-sales and support permissions, contact form throttle, personal data rules. Not approved. |
 | 1.6 | 2026-12-08 | Task 19A: Section 15E, report and export permissions, Accountant second factor, data exposure in reports and the notification log, injection and abuse limits. Not approved. |
+| 1.7 | 2026-12-08 | Task 20A: Section 15F (status of SR-01 to SR-10; account changes through approval; approver check; throttle reservation; bounded hashing; ACCESS_DENIED audit cap; permission assignability; production fail-safe additions; single-run integrity jobs; container patching and scans; runtime verification; differences between earlier sections and the code). Section 15E corrected: only the REPORT_SALES grant, REPORT_EXPORT and the report code placement were owner decisions (F-20A-08 (d)). Section 6.2 points to BACKEND_ROLE_PERMISSION_MATRIX.md. Document Control version field corrected (it read 1.4 after v1.6). Not approved. |

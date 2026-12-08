@@ -6,12 +6,12 @@
 |---|---|
 | Document ID | OPS-001 |
 | Title | Infrastructure, Deployment, and Recovery Plan |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Draft — Pending Technical Design Review |
-| Phase | Technical System Design (Task 12) |
-| Date | 2026-12-06 |
+| Phase | Technical System Design (Task 12); environment variables and deployment links updated in Task 20A |
+| Date | 2026-12-08 |
 | Source baseline | Commit `5794d0e`; NFR-DEP-001 to NFR-DEP-008, NFR-REC-001 to NFR-REC-011, NFR-RES-001 to NFR-RES-006, NFR-AVL-001 to NFR-AVL-005; TGT-13, TGT-22 to TGT-28, TGT-31, TGT-32 |
-| Related documents | [Architecture](../04-system-architecture/ARCHITECTURE.md), [ADR-010](../04-system-architecture/ADR/ADR-010-aws-hosting.md), [Migration Strategy](../05-database/MIGRATION_STRATEGY.md), [Development Plan](../08-development/DEVELOPMENT_PLAN.md) |
+| Related documents | [Architecture](../04-system-architecture/ARCHITECTURE.md), [ADR-010](../04-system-architecture/ADR/ADR-010-aws-hosting.md), [Migration Strategy](../05-database/MIGRATION_STRATEGY.md), [Development Plan](../08-development/DEVELOPMENT_PLAN.md), [Backend Configuration Inventory](../08-development/BACKEND_CONFIGURATION_INVENTORY.md), [Backend Deployment Readiness Checklist](../08-development/BACKEND_DEPLOYMENT_READINESS_CHECKLIST.md), [AWS Deployment Handoff](AWS_DEPLOYMENT_HANDOFF.md), [Bootstrap](BOOTSTRAP.md) |
 | Approval | Not approved. No resource is provisioned and no pricing was verified. The production topology is Proposed and needs the project owner's cost review. Recovery targets are proposed and not shown to be achievable. |
 
 ## 2. Local Development
@@ -29,7 +29,7 @@ Apple Silicon MacBook Pro with 16 GB unified memory. Target: core container prof
 | Storefront | Host Node.js (`pnpm --filter storefront dev`) | About 1 to 1.5 GB in development mode | When working on it |
 | Dashboard | Host Node.js (`pnpm --filter admin dev`) | About 1 to 1.5 GB in development mode | When working on it |
 | Mail catcher | Docker, profile `mail` | 64 MB limit | Optional, for notification and verification flows |
-| S3-compatible emulator | Docker, profile `storage` | 256 MB limit | Optional; the default is the file system adapter. The emulator image is chosen in Task 13 after checking licence and ARM64 support |
+| S3-compatible emulator | Docker, profile `storage` | 256 MB limit | Optional; the default is the file system adapter. `docker-compose.yml` runs S3Mock, but the backend has no S3 adapter yet, so nothing uses it |
 | Redis | Not used | — | No |
 
 Running applications on the host avoids rebuilding images during development and keeps container memory small. All images used must provide `linux/arm64`.
@@ -52,20 +52,28 @@ Running applications on the host avoids rebuilding images during development and
 
 ### 2.5 Environment Variables
 
+The complete, source-cited list (every property, default, validation, and the business settings held in the database) is the [Backend Configuration Inventory](../08-development/BACKEND_CONFIGURATION_INVENTORY.md). The table below is a summary.
+
 | Variable | Used by | Secret | Purpose |
 |---|---|---|---|
-| `APP_DB_URL`, `APP_DB_USER`, `APP_DB_PASSWORD` | Backend | Password yes | Runtime database connection (`commerce_app`) |
-| `APP_DB_MIGRATION_USER`, `APP_DB_MIGRATION_PASSWORD` | Migration task | Yes | Schema owner for Flyway |
+| `APP_DB_URL`, `APP_DB_USER`, `APP_DB_PASSWORD` | Backend | Password yes | Runtime database connection (`commerce_app`). Deployed environments add `sslmode=verify-full` to the URL (not enforced by code) |
+| `APP_DB_MIGRATION_USER`, `APP_DB_MIGRATION_PASSWORD` | Migration task (and the `local` profile) | Yes | Schema owner for Flyway; never given to the running service |
 | `APP_DB_POOL_SIZE` | Backend | No | Connection pool size (default 10) |
-| `APP_LOOKUP_KEY` | Backend | Yes | 32 random bytes, Base64: HMAC key for one-time tokens and throttle keys (Task 14 implements one key, not a versioned set) |
-| `APP_DATA_KEY` | Backend | Yes | 32 random bytes, Base64: AES-256-GCM key for second-factor secrets (one key; rotation is an open item) |
-| `APP_STORAGE_MODE`, `APP_S3_BUCKET`, `APP_S3_REGION` | Backend | No | Media storage. Task 15A implements only `APP_STORAGE_MODE=filesystem` with `APP_MEDIA_ROOT` (default `../var/media` in the local profile); production refuses `filesystem`, and with no mode set uploads answer 503 `STORAGE_NOT_CONFIGURED`. The S3 adapter and bucket variables come with deployment |
+| `APP_LOOKUP_KEY` | Backend | Yes | 32 random bytes, Base64: HMAC key for one-time tokens, throttle keys, pickup codes and guest cart tokens (one key, not a versioned set) |
+| `APP_DATA_KEY` | Backend | Yes | 32 random bytes, Base64: AES-256-GCM key for retrievable secrets (staff TOTP secrets, queued setup/recovery links, pickup-code material). Must differ from `APP_LOOKUP_KEY` (refused in production). Rotation is supported through `app.crypto.data-key-id` and `app.crypto.retired-data-keys.<id>`; the operator runbook is still to be written |
+| `APP_STORAGE_MODE` | Backend | No | `filesystem` (development only) or empty. Production refuses `filesystem` and any unknown value; with no mode set, uploads answer 503 `STORAGE_NOT_CONFIGURED`. The S3 adapter is a deployment-task dependency (owner decision 2026-12-08) |
+| `APP_MEDIA_ROOT` | Backend, `filesystem` mode only | No | Absolute directory of the local media adapter (set by `scripts/dev.sh`; local profile default `../var/media`) |
+| `APP_S3_BUCKET`, `APP_S3_REGION` | Local S3Mock container only | No | **Not read by the backend** until the S3 adapter exists |
 | `APP_ALLOWED_ORIGINS` | Backend | No | Comma-separated browser origins accepted on state-changing requests; https only in production |
-| `APP_STORE_BASE_URL`, `APP_ADMIN_BASE_URL` | Backend | No | Bases for links in messages (recovery, staff setup) |
-| `APP_COOKIE_SECURE` | Backend | No | `false` only for local HTTP; refused in production |
-| `APP_STAFF_SECOND_FACTOR` | Backend | No | `SENSITIVE_PERMISSIONS` or `ALL_STAFF` (proposed target NFR-SEC-008); required in production |
-| `APP_MAIL_HOST`, `APP_MAIL_PORT` | Backend, `dev-notifications` profile only | No | Mailpit; no production channel exists |
-| `SPRING_PROFILES_ACTIVE` | Backend | No | `local`, `test`, `production` |
+| `APP_STORE_BASE_URL`, `APP_ADMIN_BASE_URL` | Backend | No | Bases for links in messages (recovery, staff setup); https only in production |
+| `APP_COOKIE_SECURE` | Backend, `local` profile only | No | `false` only for local HTTP; production sets `true` and refuses `false` |
+| `APP_STAFF_SECOND_FACTOR` | Backend | No | `SENSITIVE_PERMISSIONS` or `ALL_STAFF` (proposed target NFR-SEC-008); required in production, no value turns it off |
+| `APP_REPORTING_ZONE`, `APP_REPORTING_STATEMENT_TIMEOUT`, `APP_REPORTING_MAX_RANGE_DAYS`, `APP_REPORTING_EXPORT_MAX_ROWS` | Backend | No | Optional; defaults `Asia/Phnom_Penh`, `15s`, `366`, `50000` |
+| `APP_NOTIFICATIONS_POLL_INTERVAL`, `APP_INVENTORY_LOW_STOCK_INTERVAL` | Backend | No | Optional job intervals; defaults `5s`, `PT15M` |
+| `APP_MAIL_HOST`, `APP_MAIL_PORT` | Backend, `dev-notifications` profile only | No | Mailpit; no production email channel exists (UBD-25) |
+| `SERVER_PORT` | Backend | No | Default 8080; do not override in the container (image health check uses 8080) |
+| `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` | Backend, deployed environments | No | Regular expression of the trusted load balancer / proxy addresses (not set by default; see the readiness checklist) |
+| `SPRING_PROFILES_ACTIVE` | Backend | No | `local`, `test`, `production` (image default); one-off tasks `production,migrate` and `production,bootstrap`; `dev-notifications` locally only (refused with `production`) |
 | `BACKEND_INTERNAL_URL` | Next.js server | No | Private URL for server-side fetches |
 | `NEXT_PUBLIC_DEFAULT_LOCALE` | Storefront | No | `km` |
 | `NEXT_PUBLIC_MEDIA_BASE_URL` | Storefront | No | CDN base for images |
@@ -75,6 +83,8 @@ Secrets are never committed. Production values come from AWS Secrets Manager.
 ## 3. Production Options on AWS
 
 Pricing was not verified in this task. Cost drivers are listed so that the project owner can price both options with the AWS Pricing Calculator before choosing ([ADR-010](../04-system-architecture/ADR/ADR-010-aws-hosting.md)).
+
+The backend's concrete deployment handoff (a learning/staging profile and a production profile, settings mapping, routing rules, migration and bootstrap order, verification) is [AWS Deployment Handoff](AWS_DEPLOYMENT_HANDOFF.md); the item-by-item status is the [Backend Deployment Readiness Checklist](../08-development/BACKEND_DEPLOYMENT_READINESS_CHECKLIST.md). Nothing was provisioned in Task 20A.
 
 ### 3.1 Initial Cost-Conscious Option (Proposed)
 
@@ -191,3 +201,4 @@ Alert latency within 5 minutes of detection is TGT-31 (proposed); who receives a
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial infrastructure plan for Task 12. Not approved. |
 | 1.1 | 2026-12-07 | Task 14: environment variables as implemented (`APP_DATA_KEY`, `APP_LOOKUP_KEY`, origins, link bases, `APP_STAFF_SECOND_FACTOR`); setup script. |
+| 1.2 | 2026-12-08 | Task 20A: Section 2.5 corrected against the code (gap G-12 of the Backend Configuration Inventory): data-key rotation exists, `APP_MEDIA_ROOT`, reporting and job-interval variables added, `APP_S3_*` marked as not read by the backend, storage refusal of unknown values, all profiles listed, trusted-proxy setting added; S3 emulator note; links to the configuration inventory, readiness checklist and AWS deployment handoff. |

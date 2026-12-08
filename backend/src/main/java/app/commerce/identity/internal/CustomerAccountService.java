@@ -136,8 +136,9 @@ class CustomerAccountService {
     void signIn(String emailInput, String passwordInput, HttpServletRequest request, HttpServletResponse response) {
         String source = ClientAddress.of(request);
         String email = Texts.email(emailInput);
-        throttle.check(Throttle.Scope.SIGN_IN_SOURCE, source);
-        throttle.check(Throttle.Scope.CUSTOMER_SIGN_IN_ACCOUNT, email);
+        // Task 20A (SR-03): attempts are reserved before verification, so a burst cannot exceed the limits.
+        throttle.begin(Throttle.Scope.SIGN_IN_SOURCE, source);
+        throttle.begin(Throttle.Scope.CUSTOMER_SIGN_IN_ACCOUNT, email);
         String password = PasswordPolicy.normalize(passwordInput);
         Optional<CustomerRow> row = policy.exceedsMaximum(password) ? Optional.empty() : findByEmail(email);
         boolean verified;
@@ -148,8 +149,6 @@ class CustomerAccountService {
             verified = false;
         }
         if (!verified) {
-            throttle.failure(Throttle.Scope.SIGN_IN_SOURCE, source);
-            throttle.failure(Throttle.Scope.CUSTOMER_SIGN_IN_ACCOUNT, email);
             audit.recordIndependently((row.isPresent()
                     ? AuditEntry.customer(row.get().id(), "CUSTOMER_SIGN_IN_FAILED").resource("CUSTOMER_ACCOUNT",
                             row.get().id())
@@ -157,7 +156,8 @@ class CustomerAccountService {
             throw notVerified();
         }
         CustomerRow customer = row.get();
-        throttle.reset(Throttle.Scope.CUSTOMER_SIGN_IN_ACCOUNT, email);
+        throttle.succeeded(Throttle.Scope.SIGN_IN_SOURCE, source);
+        throttle.succeeded(Throttle.Scope.CUSTOMER_SIGN_IN_ACCOUNT, email);
         if (encoder.upgradeEncoding(customer.passwordHash())) {
             updateHash(customer.id(), encoder.encode(password));
         }
@@ -238,6 +238,8 @@ class CustomerAccountService {
         CustomerPrincipal principal = CurrentPrincipal.customer();
         CustomerRow row = findById(principal.id()).orElseThrow(CustomerAccountService::notFound);
         String current = PasswordPolicy.normalize(currentInput);
+        // Task 20A (SR-08): guesses of the current password count against the same account limit as sign-in.
+        throttle.begin(Throttle.Scope.CUSTOMER_SIGN_IN_ACCOUNT, row.email());
         if (policy.exceedsMaximum(current) || !encoder.matches(current, row.passwordHash())) {
             audit.recordIndependently(AuditEntry.customer(row.id(), "CUSTOMER_PASSWORD_CHANGE_FAILED")
                 .outcome(AuditOutcome.FAILURE).resource("CUSTOMER_ACCOUNT", row.id()).build());
@@ -245,6 +247,7 @@ class CustomerAccountService {
                     "The current password is not correct.",
                     Map.of("errors", List.of(Map.of("field", "currentPassword", "code", ProblemCodes.NOT_VERIFIED))));
         }
+        throttle.succeeded(Throttle.Scope.CUSTOMER_SIGN_IN_ACCOUNT, row.email());
         String password = PasswordPolicy.normalize(newInput);
         policy.check("newPassword", password, row.email(), row.fullName());
         if (encoder.matches(password, row.passwordHash())) {
@@ -300,9 +303,11 @@ class CustomerAccountService {
     /** EP-AUT-05: sets a new password with a valid link token; ends every session of the account. */
     void completeRecovery(String token, String newInput, HttpServletRequest request) {
         String source = ClientAddress.of(request);
-        throttle.check(Throttle.Scope.RECOVERY_SOURCE, source);
+        throttle.begin(Throttle.Scope.RECOVERY_SOURCE, source);
         String password = PasswordPolicy.normalize(newInput);
-        boolean done = Boolean.TRUE.equals(transactions.execute(status -> {
+        boolean done;
+        try {
+            done = Boolean.TRUE.equals(transactions.execute(status -> {
             Optional<Challenges.Open> open = challenges.lockOpen(RECOVERY, token);
             if (open.isEmpty()) {
                 return false;
@@ -319,9 +324,15 @@ class CustomerAccountService {
                 .resource("CUSTOMER_ACCOUNT", customer.id()).next(Map.of("sessionsEnded", ended)).build());
             notifyPasswordChanged(customer);
             return true;
-        }));
-        if (!done) {
-            throttle.failure(Throttle.Scope.RECOVERY_SOURCE, source);
+            }));
+        } catch (RuntimeException notAGuess) {
+            // A refused new password (policy) is not a wrong link: give the reserved attempt back.
+            throttle.succeeded(Throttle.Scope.RECOVERY_SOURCE, source);
+            throw notAGuess;
+        }
+        if (done) {
+            throttle.succeeded(Throttle.Scope.RECOVERY_SOURCE, source);
+        } else {
             audit.recordIndependently(AuditEntry.guest("CUSTOMER_RECOVERY_FAILED").resource("VERIFICATION_CHALLENGE", null)
                 .outcome(AuditOutcome.FAILURE).build());
             throw new ProblemException(HttpStatus.BAD_REQUEST, ProblemCodes.NOT_VERIFIED,

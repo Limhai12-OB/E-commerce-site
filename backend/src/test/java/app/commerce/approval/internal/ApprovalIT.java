@@ -1,6 +1,7 @@
 package app.commerce.approval.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -307,5 +308,101 @@ class ApprovalIT extends PostgresIntegrationTest {
         admin.browser().put("/api/v1/admin/roles/" + role + "/permissions", current,
                 "{\"permissions\":[\"ORDER_VIEW\",\"REPORT_OPERATIONS\",\"REFUND_APPROVE\"],\"reason\":\"x\"}")
             .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("POLICY_NOT_CONFIGURED"));
+    }
+
+    /** Task 20A, SR-02: an approver holding the role cannot approve widening it, nor can the change run later. */
+    @Test
+    void nobodyApprovesTheWideningOfARoleTheyHold() throws Exception {
+        UUID role = accounts.role("ORDER_VIEW");
+        jdbc.sql("insert into staff_role_assignment (staff_id, role_id) values (:s, :r)")
+            .param("s", owner.staff().id()).param("r", role).update();
+        String etag = admin.browser().get("/api/v1/admin/roles/" + role).andReturn().getResponse().getHeader("ETag");
+        String body = admin.browser().put("/api/v1/admin/roles/" + role + "/permissions", etag,
+                "{\"permissions\":[\"ORDER_VIEW\",\"ACCESS_APPROVE\"],\"reason\":\"Widen\"}")
+            .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(body, "$.grantRequest.id");
+        decide(owner.browser(), id, "APPROVE", null).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("SELF_APPROVAL_NOT_ALLOWED"));
+        assertThat(jdbc.sql("select state from approval_request where id = :id").param("id", UUID.fromString(id))
+            .query(String.class).single()).isEqualTo("PENDING");
+        assertThat(jdbc.sql("select count(*) from audit_record where approval_request_id = :id and outcome = 'FAILURE'")
+            .param("id", UUID.fromString(id)).query(Long.class).single()).isEqualTo(1);
+
+        // Approved while not holding the role, then given the role before execution: the change does not run.
+        jdbc.sql("delete from staff_role_assignment where staff_id = :s and role_id = :r")
+            .param("s", owner.staff().id()).param("r", role).update();
+        decide(owner.browser(), id, "APPROVE", null).andExpect(status().isOk());
+        jdbc.sql("insert into staff_role_assignment (staff_id, role_id) values (:s, :r)")
+            .param("s", owner.staff().id()).param("r", role).update();
+        execute(secondAdmin.browser(), id).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("SELF_APPROVAL_NOT_ALLOWED"));
+        secondAdmin.browser().get("/api/v1/admin/roles/" + role)
+            .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.contains("ORDER_VIEW")));
+    }
+
+    String etagOf(UUID staffId) throws Exception {
+        return admin.browser().get("/api/v1/admin/staff/" + staffId).andReturn().getResponse().getHeader("ETag");
+    }
+
+    /**
+     * Task 20A (SR-01, owner decision of 2026-12-08): for an account holding sensitive permissions, a setup link, an
+     * email change and a reactivation each wait for an independent ACCESS_APPROVE approval; nothing changes before.
+     */
+    @Test
+    void sensitiveAccountTakeoverPathsNeedIndependentApproval() throws Exception {
+        TestAccounts.Staff target = accounts.staff("ORDER_MANAGER");
+        String base = "/api/v1/admin/staff/" + target.id();
+
+        // Setup link: a request, no link; the executor receives the link once, the audit trail never holds it.
+        String body = admin.browser().post(base + "/credential-setups", "{\"reason\":\"Forgot password\"}")
+            .andExpect(status().isAccepted()).andExpect(jsonPath("$.state").value("PENDING"))
+            .andExpect(jsonPath("$.url").doesNotExist()).andReturn().getResponse().getContentAsString();
+        String setup = JsonPath.read(body, "$.id");
+        admin.browser().post(base + "/credential-setups", "{\"reason\":\"Again\"}").andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("REQUEST_ALREADY_OPEN"));
+        decide(secondAdmin.browser(), setup, "APPROVE", null).andExpect(status().isForbidden());
+        decide(owner.browser(), setup, "APPROVE", null).andExpect(status().isOk());
+        String executed = execute(admin.browser(), setup).andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+            .andExpect(jsonPath("$.result.setupToken.url").isNotEmpty()).andReturn().getResponse().getContentAsString();
+        String url = JsonPath.read(executed, "$.result.setupToken.url");
+        assertThat(jdbc.sql("select count(*) from audit_record where coalesce(new_values::text, '') like :u")
+            .param("u", "%" + url.substring(url.length() - 16) + "%").query(Long.class).single()).isZero();
+
+        // Email change: the name changes at once, the address only after approval and execution.
+        String email = TestAccounts.uniqueEmail("moved");
+        admin.browser().patch(base, etagOf(target.id()), "{\"email\":\"" + email + "\",\"fullName\":\"Chan Sophea\"}")
+            .andExpect(status().isAccepted()).andExpect(jsonPath("$.staff.email").value(target.email()))
+            .andExpect(jsonPath("$.staff.fullName").value("Chan Sophea"))
+            .andExpect(jsonPath("$.approvalRequest.state").value("PENDING"));
+        String change = jdbc.sql("""
+                select id::text from approval_request where subject_id = :s and proposal ->> 'kind' = 'STAFF_EMAIL_CHANGE'""")
+            .param("s", target.id()).query(String.class).single();
+        decide(owner.browser(), change, "APPROVE", null).andExpect(status().isOk());
+        execute(admin.browser(), change).andExpect(status().isOk()).andExpect(jsonPath("$.result.email").value(email));
+        admin.browser().get(base).andExpect(jsonPath("$.email").value(email));
+
+        // Reactivation: deactivation applies at once; reactivation restores sensitive roles only after approval.
+        admin.browser().postWithIfMatch(base + "/deactivation", etagOf(target.id()), "{\"reason\":\"Leave\"}")
+            .andExpect(status().isOk());
+        String reactivation = JsonPath.read(admin.browser().postWithIfMatch(base + "/reactivation", etagOf(target.id()),
+                "{\"reason\":\"Back\"}").andExpect(status().isAccepted()).andReturn().getResponse()
+            .getContentAsString(), "$.id");
+        admin.browser().get(base).andExpect(jsonPath("$.status").value("DISABLED"));
+        decide(owner.browser(), reactivation, "APPROVE", null).andExpect(status().isOk());
+        execute(admin.browser(), reactivation).andExpect(status().isOk());
+        admin.browser().get(base).andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        // Nobody approves a change to their own account.
+        String own = JsonPath.read(admin.browser().post("/api/v1/admin/staff/" + owner.staff().id() + "/credential-setups",
+                "{\"reason\":\"Reset\"}").andExpect(status().isAccepted()).andReturn().getResponse()
+            .getContentAsString(), "$.id");
+        decide(owner.browser(), own, "APPROVE", null).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("SELF_APPROVAL_NOT_ALLOWED"));
+
+        // An account without sensitive permissions keeps the direct path.
+        TestAccounts.Staff plain = accounts.staffWithoutSensitivePermissions();
+        admin.browser().post("/api/v1/admin/staff/" + plain.id() + "/credential-setups", "{\"reason\":\"New\"}")
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.url").isNotEmpty());
     }
 }

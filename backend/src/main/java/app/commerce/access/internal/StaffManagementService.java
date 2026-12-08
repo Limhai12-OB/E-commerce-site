@@ -166,9 +166,13 @@ class StaffManagementService {
         return new CreatedStaff(detail, link[0]);
     }
 
+    /** EP-STF-03 result: the account, and the approval request for an email change that needs one (Task 20A, SR-01). */
+    record UpdateResult(StaffDetail staff, ApprovalView emailChangeRequest) {
+    }
+
     @PreAuthorize("hasAuthority('STAFF_MANAGE')")
     @Transactional
-    public StaffDetail update(UUID id, long expectedVersion, String emailInput, String fullNameInput) {
+    public UpdateResult update(UUID id, long expectedVersion, String emailInput, String fullNameInput) {
         CurrentPrincipal.require(Permission.STAFF_MANAGE);
         UUID actor = CurrentPrincipal.staffId();
         StaffRow row = queries.lock(id).orElseThrow(StaffManagementService::notFound);
@@ -185,12 +189,25 @@ class StaffManagementService {
             previous.put("fullName", row.fullName());
             next.put("fullName", fullName);
         }
+        String requestedEmail = null;
         if (!email.equals(row.email())) {
             if (actor.equals(id)) {
                 throw selfChange("Another administrator must change your sign-in email address.");
             }
-            previous.put("email", row.email());
-            next.put("email", email);
+            if (holdsSensitivePermission(id)) {
+                // Task 20A (SR-01): a new sign-in address plus a setup link would hand over the account, so the change
+                // waits for an independent approval; the name below still changes at once.
+                if (jdbc.sql("select exists (select 1 from staff_account where email = :email)").param("email", email)
+                        .query(Boolean.class).single()) {
+                    throw new ProblemException(HttpStatus.CONFLICT, AccessCodes.EMAIL_IN_USE,
+                            "A staff account with this email address already exists.");
+                }
+                requestedEmail = email;
+                email = row.email();
+            } else {
+                previous.put("email", row.email());
+                next.put("email", email);
+            }
         }
         if (!next.isEmpty()) {
             try {
@@ -206,7 +223,16 @@ class StaffManagementService {
             audit.record(AuditEntry.staff(actor, "STAFF_UPDATED").resource("STAFF_ACCOUNT", id).previous(previous)
                 .next(next).build());
         }
-        return get(id);
+        ApprovalView emailRequest = null;
+        if (requestedEmail != null) {
+            // Bound to the version after the direct changes above, so only a later change makes it stale.
+            StaffRow current = queries.find(id).orElseThrow(StaffManagementService::notFound);
+            Map<String, Object> proposal = accountProposal(AccessGrantExecutor.STAFF_EMAIL_CHANGE, current);
+            proposal.put("fromEmail", current.email());
+            proposal.put("toEmail", requestedEmail);
+            emailRequest = requestAccountChange(id, proposal, "Change of the sign-in email address");
+        }
+        return new UpdateResult(get(id), emailRequest);
     }
 
     @PreAuthorize("hasAuthority('STAFF_MANAGE')")
@@ -235,9 +261,13 @@ class StaffManagementService {
         return get(id);
     }
 
+    /** EP-STF-05 result: the account, or the approval request when reactivation needs one (Task 20A, SR-01). */
+    record ReactivationResult(StaffDetail staff, ApprovalView request) {
+    }
+
     @PreAuthorize("hasAuthority('STAFF_MANAGE')")
     @Transactional
-    public StaffDetail reactivate(UUID id, long expectedVersion, String reasonInput) {
+    public ReactivationResult reactivate(UUID id, long expectedVersion, String reasonInput) {
         CurrentPrincipal.require(Permission.STAFF_MANAGE);
         UUID actor = CurrentPrincipal.staffId();
         String reason = requireReason(reasonInput);
@@ -246,12 +276,17 @@ class StaffManagementService {
         if (row.active()) {
             throw invalidState(row.status());
         }
-        // Reactivation restores the roles the account still holds; widening access still needs approval.
+        if (holdsSensitivePermission(id)) {
+            // Task 20A (SR-01): reactivation restores every role the account still holds, so for sensitive access it
+            // needs the same independent approval as granting those roles.
+            return new ReactivationResult(get(id), requestAccountChange(id,
+                    accountProposal(AccessGrantExecutor.STAFF_REACTIVATION, row), reason));
+        }
         jdbc.sql("update staff_account set status = 'ACTIVE', updated_at = :now, version = version + 1 where id = :id")
             .param("now", Timestamp.from(clock.instant())).param("id", id).update();
         audit.record(AuditEntry.staff(actor, "STAFF_REACTIVATED").resource("STAFF_ACCOUNT", id)
             .previous(Map.of("status", "DISABLED")).next(Map.of("status", "ACTIVE")).reason(reason).build());
-        return get(id);
+        return new ReactivationResult(get(id), null);
     }
 
     @PreAuthorize("hasAuthority('STAFF_MANAGE')")
@@ -267,10 +302,18 @@ class StaffManagementService {
         return ended;
     }
 
-    /** Issues a new single-use setup link; the current password stops working only when the link is used. */
+    /** EP-STF result: the setup link, or the approval request when issuing one needs it (Task 20A, SR-01). */
+    record SetupLinkResult(StaffCredentialIssuer.SetupLink link, ApprovalView request) {
+    }
+
+    /**
+     * Issues a new single-use setup link; the current password stops working only when the link is used. Task 20A
+     * (SR-01): for an account holding sensitive permissions the link would let its holder take the account over, so
+     * the request needs an independent ACCESS_APPROVE approval and the link is issued on execution.
+     */
     @PreAuthorize("hasAuthority('STAFF_MANAGE')")
     @Transactional
-    public StaffCredentialIssuer.SetupLink issueSetupLink(UUID id, String reasonInput) {
+    public SetupLinkResult issueSetupLink(UUID id, String reasonInput) {
         CurrentPrincipal.require(Permission.STAFF_MANAGE);
         UUID actor = CurrentPrincipal.staffId();
         String reason = requireReason(reasonInput);
@@ -281,10 +324,41 @@ class StaffManagementService {
         if (!row.active()) {
             throw invalidState(row.status());
         }
+        if (holdsSensitivePermission(id)) {
+            return new SetupLinkResult(null, requestAccountChange(id,
+                    accountProposal(AccessGrantExecutor.STAFF_CREDENTIAL_SETUP, row), reason));
+        }
         StaffCredentialIssuer.SetupLink link = credentials.issue(id);
         audit.record(AuditEntry.staff(actor, "STAFF_CREDENTIAL_SETUP_ISSUED").resource("STAFF_ACCOUNT", id)
             .next(Map.of("expiresAt", link.expiresAt().toString())).reason(reason).build());
-        return link;
+        return new SetupLinkResult(link, null);
+    }
+
+    /** Whether the account holds a sensitive permission through any role (SECURITY_ARCHITECTURE.md Section 6). */
+    private boolean holdsSensitivePermission(UUID staffId) {
+        return queries.permissions(staffId).stream().anyMatch(Permission::sensitive);
+    }
+
+    private static Map<String, Object> accountProposal(String kind, StaffRow row) {
+        Map<String, Object> proposal = new LinkedHashMap<>();
+        proposal.put("kind", kind);
+        proposal.put("staffId", row.id().toString());
+        proposal.put("staffEmail", row.email());
+        proposal.put("staffVersion", row.version());
+        return proposal;
+    }
+
+    private ApprovalView requestAccountChange(UUID staffId, Map<String, Object> proposal, String reason) {
+        boolean open = jdbc.sql("""
+                select exists (select 1 from approval_request where operation_type = :type and subject_type = 'STAFF'
+                    and subject_id = :staff and state in ('PENDING', 'APPROVED') and proposal ->> 'kind' = :kind)""")
+            .param("type", GRANT).param("staff", staffId).param("kind", proposal.get("kind")).query(Boolean.class)
+            .single();
+        if (open) {
+            throw new ProblemException(HttpStatus.CONFLICT, AccessCodes.REQUEST_ALREADY_OPEN,
+                    "The same change for this staff member is already waiting for approval.");
+        }
+        return approvals.request(new NewApprovalRequest(GRANT, "STAFF", staffId, proposal, reason));
     }
 
     // ---- roles -------------------------------------------------------------------------------------------------

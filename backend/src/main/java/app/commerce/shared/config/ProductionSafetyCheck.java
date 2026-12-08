@@ -44,8 +44,28 @@ class ProductionSafetyCheck implements InitializingBean {
                 violations.add("profile '" + profile + "' must not be active together with 'production'");
             }
         }
-        if ("filesystem".equalsIgnoreCase(environment.getProperty("app.media.storage", ""))) {
+        String storage = environment.getProperty("app.media.storage", "").trim();
+        if ("filesystem".equalsIgnoreCase(storage)) {
             violations.add("app.media.storage=filesystem is a development adapter; production needs object storage");
+        } else if (!storage.isEmpty()) {
+            // Task 20A (G-02): no object-storage adapter exists yet, so any other value would silently mean "none".
+            violations.add("app.media.storage='" + storage + "' is not a known adapter; leave it empty until the object"
+                    + " storage adapter is available");
+        }
+        // Task 20A (G-09): the two keys protect different things; one key for both removes that separation.
+        String dataKey = environment.getProperty("app.crypto.data-key", "");
+        if (!dataKey.isBlank() && dataKey.equals(environment.getProperty("app.crypto.lookup-key", ""))) {
+            violations.add("app.crypto.data-key and app.crypto.lookup-key must be different keys");
+        }
+        // Task 20A (G-06): the running application uses the runtime role, never the schema owner.
+        // The running service rarely sets spring.flyway.user, so the deployment's migration-user variable counts too.
+        String migrationUser = environment.getProperty("spring.flyway.user", "");
+        if (migrationUser.isBlank()) {
+            migrationUser = environment.getProperty("APP_DB_MIGRATION_USER", "");
+        }
+        if (!active.contains("migrate") && !migrationUser.isBlank()
+                && migrationUser.equals(environment.getProperty("spring.datasource.username", ""))) {
+            violations.add("spring.datasource.username must be the runtime role, not the migration role");
         }
         if (!properties.security().cookieSecure()) {
             violations.add("app.security.cookie-secure must be true");

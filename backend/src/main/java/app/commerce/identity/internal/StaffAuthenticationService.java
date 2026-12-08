@@ -107,8 +107,9 @@ class StaffAuthenticationService implements StaffCredentialIssuer {
             HttpServletResponse response) {
         String source = ClientAddress.of(request);
         String email = app.commerce.shared.text.Texts.email(emailInput);
-        throttle.check(Throttle.Scope.SIGN_IN_SOURCE, source);
-        throttle.check(Throttle.Scope.STAFF_SIGN_IN_ACCOUNT, email);
+        // Task 20A (SR-03): attempts are reserved before verification, so a burst cannot exceed the limits.
+        throttle.begin(Throttle.Scope.SIGN_IN_SOURCE, source);
+        throttle.begin(Throttle.Scope.STAFF_SIGN_IN_ACCOUNT, email);
         String password = PasswordPolicy.normalize(passwordInput);
         Optional<StaffCredentials> credentials = policy.exceedsMaximum(password) ? Optional.empty()
                 : directory.findCredentials(email);
@@ -120,8 +121,6 @@ class StaffAuthenticationService implements StaffCredentialIssuer {
             verified = false;
         }
         if (!verified) {
-            throttle.failure(Throttle.Scope.SIGN_IN_SOURCE, source);
-            throttle.failure(Throttle.Scope.STAFF_SIGN_IN_ACCOUNT, email);
             // TGT-17: staff failures are security events.
             audit.recordIndependently((credentials.isPresent()
                     ? AuditEntry.staff(credentials.get().id(), "STAFF_SIGN_IN_FAILED")
@@ -130,7 +129,8 @@ class StaffAuthenticationService implements StaffCredentialIssuer {
             throw CustomerAccountService.notVerified();
         }
         StaffCredentials staff = credentials.get();
-        throttle.reset(Throttle.Scope.STAFF_SIGN_IN_ACCOUNT, email);
+        throttle.succeeded(Throttle.Scope.SIGN_IN_SOURCE, source);
+        throttle.succeeded(Throttle.Scope.STAFF_SIGN_IN_ACCOUNT, email);
         Instant now = clock.instant();
         if (encoder.upgradeEncoding(staff.passwordHash())) {
             directory.updatePasswordHash(staff.id(), encoder.encode(password), now);
@@ -163,15 +163,14 @@ class StaffAuthenticationService implements StaffCredentialIssuer {
     SessionView verifySecondFactor(String code, HttpServletRequest request, HttpServletResponse response) {
         StaffPrincipal principal = currentStaff();
         String subject = principal.id().toString();
-        throttle.check(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
+        throttle.begin(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
         StaffSecondFactor.Verification result = secondFactor.verify(principal.id(), code);
         if (result == StaffSecondFactor.Verification.REJECTED) {
-            throttle.failure(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
             audit.recordIndependently(AuditEntry.staff(principal.id(), "STAFF_SECOND_FACTOR_FAILED")
                 .outcome(AuditOutcome.FAILURE).resource("STAFF_ACCOUNT", principal.id()).build());
             throw new ProblemException(HttpStatus.BAD_REQUEST, ProblemCodes.NOT_VERIFIED, "The code is not valid.");
         }
-        throttle.reset(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
+        throttle.succeeded(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
         return completeFullSignIn(principal, result.name(), request, response);
     }
 
@@ -196,15 +195,9 @@ class StaffAuthenticationService implements StaffCredentialIssuer {
     EnrollmentResult confirmEnrollment(String code, HttpServletRequest request, HttpServletResponse response) {
         StaffPrincipal principal = currentStaff();
         String subject = principal.id().toString();
-        throttle.check(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
-        List<String> codes;
-        try {
-            codes = secondFactor.confirmEnrollment(principal.id(), code);
-        } catch (ProblemException e) {
-            throttle.failure(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
-            throw e;
-        }
-        throttle.reset(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
+        throttle.begin(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
+        List<String> codes = secondFactor.confirmEnrollment(principal.id(), code);
+        throttle.succeeded(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
         SessionView session = completeFullSignIn(principal, "ENROLLMENT", request, response);
         return new EnrollmentResult(codes, session);
     }
@@ -212,15 +205,10 @@ class StaffAuthenticationService implements StaffCredentialIssuer {
     List<String> regenerateRecoveryCodes(String code) {
         StaffPrincipal principal = currentStaff();
         String subject = principal.id().toString();
-        throttle.check(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
-        try {
-            List<String> codes = secondFactor.regenerateRecoveryCodes(principal.id(), code);
-            throttle.reset(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
-            return codes;
-        } catch (ProblemException e) {
-            throttle.failure(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
-            throw e;
-        }
+        throttle.begin(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
+        List<String> codes = secondFactor.regenerateRecoveryCodes(principal.id(), code);
+        throttle.succeeded(Throttle.Scope.SECOND_FACTOR_ACCOUNT, subject);
+        return codes;
     }
 
     // ---- profile, password, sign-out -------------------------------------------------------------------------
@@ -251,6 +239,8 @@ class StaffAuthenticationService implements StaffCredentialIssuer {
         StaffCredentials credentials = directory.findCredentials(principal.id()).orElseThrow();
         StaffSnapshot snapshot = directory.find(principal.id()).orElseThrow();
         String current = PasswordPolicy.normalize(currentInput);
+        // Task 20A (SR-08): guesses of the current password count against the same account limit as sign-in.
+        throttle.begin(Throttle.Scope.STAFF_SIGN_IN_ACCOUNT, snapshot.email());
         if (policy.exceedsMaximum(current) || credentials.passwordHash() == null
                 || !encoder.matches(current, credentials.passwordHash())) {
             audit.recordIndependently(AuditEntry.staff(principal.id(), "STAFF_PASSWORD_CHANGE_FAILED")
@@ -259,6 +249,7 @@ class StaffAuthenticationService implements StaffCredentialIssuer {
                     "The current password is not correct.",
                     Map.of("errors", List.of(Map.of("field", "currentPassword", "code", ProblemCodes.NOT_VERIFIED))));
         }
+        throttle.succeeded(Throttle.Scope.STAFF_SIGN_IN_ACCOUNT, snapshot.email());
         String password = PasswordPolicy.normalize(newInput);
         policy.check("newPassword", password, snapshot.email(), snapshot.fullName());
         if (encoder.matches(password, credentials.passwordHash())) {
@@ -296,9 +287,11 @@ class StaffAuthenticationService implements StaffCredentialIssuer {
     /** Sets a staff password from a single-use setup link; ends all sessions of the account. Does not sign in. */
     void completeCredentialSetup(String token, String passwordInput, HttpServletRequest request) {
         String source = ClientAddress.of(request);
-        throttle.check(Throttle.Scope.CREDENTIAL_SETUP_SOURCE, source);
+        throttle.begin(Throttle.Scope.CREDENTIAL_SETUP_SOURCE, source);
         String password = PasswordPolicy.normalize(passwordInput);
-        boolean done = Boolean.TRUE.equals(transactions.execute(status -> {
+        boolean done;
+        try {
+            done = Boolean.TRUE.equals(transactions.execute(status -> {
             Optional<Challenges.Open> open = challenges.lockOpen(SETUP, token);
             if (open.isEmpty()) {
                 return false;
@@ -314,9 +307,15 @@ class StaffAuthenticationService implements StaffCredentialIssuer {
             audit.record(AuditEntry.staff(staff.id(), "STAFF_CREDENTIAL_SET").resource("STAFF_ACCOUNT", staff.id())
                 .next(Map.of("sessionsEnded", ended)).build());
             return true;
-        }));
-        if (!done) {
-            throttle.failure(Throttle.Scope.CREDENTIAL_SETUP_SOURCE, source);
+            }));
+        } catch (RuntimeException notAGuess) {
+            // A refused password (policy) is not a wrong link: give the reserved attempt back.
+            throttle.succeeded(Throttle.Scope.CREDENTIAL_SETUP_SOURCE, source);
+            throw notAGuess;
+        }
+        if (done) {
+            throttle.succeeded(Throttle.Scope.CREDENTIAL_SETUP_SOURCE, source);
+        } else {
             audit.recordIndependently(AuditEntry.guest("STAFF_CREDENTIAL_SETUP_FAILED")
                 .resource("VERIFICATION_CHALLENGE", null).outcome(AuditOutcome.FAILURE).build());
             throw new ProblemException(HttpStatus.BAD_REQUEST, ProblemCodes.NOT_VERIFIED,

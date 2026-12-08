@@ -47,6 +47,26 @@ class ProductionSafetyCheckTest {
             .contains("app.media.storage");
     }
 
+    /** Task 20A (G-02, G-06, G-09). */
+    @Test
+    void refusesUnknownStorageSharedKeysAndTheMigrationRoleAtRuntime() {
+        assertThat(ProductionSafetyCheck.violations(production().withProperty("app.media.storage", "s3"), SECURE))
+            .singleElement().asString().contains("not a known adapter");
+        assertThat(ProductionSafetyCheck.violations(production().withProperty("app.crypto.data-key", "same")
+                .withProperty("app.crypto.lookup-key", "same"), SECURE)).singleElement().asString()
+            .contains("different keys");
+        assertThat(ProductionSafetyCheck.violations(production().withProperty("spring.flyway.user", "owner")
+                .withProperty("spring.datasource.username", "owner"), SECURE)).singleElement().asString()
+            .contains("runtime role");
+        assertThat(ProductionSafetyCheck.violations(production().withProperty("APP_DB_MIGRATION_USER", "owner")
+                .withProperty("spring.datasource.username", "owner"), SECURE)).singleElement().asString()
+            .contains("runtime role");
+        MockEnvironment task = production().withProperty("spring.flyway.user", "owner")
+            .withProperty("spring.datasource.username", "owner");
+        task.setActiveProfiles("production", "migrate");
+        assertThat(ProductionSafetyCheck.violations(task, SECURE)).isEmpty();
+    }
+
     @Test
     void migrationRunsOnlyInTheMigrationTask() {
         MockEnvironment running = production().withProperty("spring.flyway.enabled", "true");

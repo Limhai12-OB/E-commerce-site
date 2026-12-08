@@ -108,8 +108,56 @@ class Throttle {
      * otherwise counts this attempt. With a limit of 10, ten attempts pass and the eleventh is refused.
      */
     void count(Scope scope, String subject) {
-        check(scope, subject);
-        record(scope, ownTransaction.execute(status -> increment(scope, key(scope, subject))));
+        begin(scope, subject);
+    }
+
+    /**
+     * Task 20A (SR-03): reserves one attempt before the caller verifies anything. Under a row lock it refuses with 429
+     * while the subject is blocked and otherwise counts the attempt as a failure at once, so concurrent attempts cannot
+     * all pass a check made before any of their failures was counted. A verified attempt then calls
+     * {@link #succeeded}; a failed one needs no further call. Attempts beyond the limit never reach verification.
+     */
+    void begin(Scope scope, String subject) {
+        byte[] key = key(scope, subject);
+        Reservation reservation = ownTransaction.execute(status -> reserve(scope, key));
+        record(scope, reservation.block());
+        if (reservation.refusedFor() != null) {
+            throw limited(reservation.refusedFor());
+        }
+    }
+
+    /**
+     * Undoes the reservation of {@link #begin} after a verified attempt: a consecutive counter is cleared (as
+     * {@link #reset}); a window counter gives the attempt back, and a block it started ends.
+     */
+    void succeeded(Scope scope, String subject) {
+        byte[] key = key(scope, subject);
+        if (scope.kind == Kind.CONSECUTIVE) {
+            jdbc.sql("delete from request_throttle where throttle_key = :key").param("key", key).update();
+            return;
+        }
+        jdbc.sql("""
+                update request_throttle set failures = greatest(failures - 1, 0),
+                    blocked_until = case when failures - 1 < :limit then null else blocked_until end
+                where throttle_key = :key""")
+            .param("limit", scope.limit).param("key", key).update();
+    }
+
+    private record Reservation(NewBlock block, Duration refusedFor) {
+    }
+
+    private Reservation reserve(Scope scope, byte[] key) {
+        Instant now = clock.instant();
+        jdbc.sql("""
+                insert into request_throttle (throttle_key, scope, failures, window_started_at)
+                values (:key, :scope, 0, :now) on conflict (throttle_key) do nothing""")
+            .param("key", key).param("scope", scope.name()).param("now", Timestamp.from(now)).update();
+        Timestamp blocked = jdbc.sql("select blocked_until from request_throttle where throttle_key = :key for update")
+            .param("key", key).query(Timestamp.class).optional().orElse(null);
+        if (blocked != null && blocked.toInstant().isAfter(now)) {
+            return new Reservation(null, Duration.between(now, blocked.toInstant()));
+        }
+        return new Reservation(increment(scope, key), null);
     }
 
     /** Counts a failure without refusing this request (the caller answers with its own neutral failure). */

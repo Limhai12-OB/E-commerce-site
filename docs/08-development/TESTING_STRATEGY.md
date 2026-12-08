@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-002 |
 | Title | Testing Strategy |
-| Version | 1.4 |
+| Version | 1.7 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -219,6 +219,98 @@ The concurrency tests use real threads against the shared PostgreSQL container a
 
 **Performance:** measured once on synthetic data in a disposable database (report Section 17); not a production benchmark.
 
+## 9G. Backend Acceptance Evidence (Task 20A)
+
+All results below were obtained on 2026-12-08 on the developer laptop, from commit `1650636` plus the uncommitted Task 20A changes. Disposable databases only; the owner's development database `commerce` was never changed destructively.
+
+### 9G.1 Regression
+
+| Run | Command | Result |
+|---|---|---|
+| Baseline (`1650636`, before any change) | `cd backend && ./mvnw -B -ntp verify` | Exit 0, 49 s, 389 tests (115 unit, 274 integration), 0 failures, 0 skipped |
+| Final (after all Task 20A fixes) | same | Exit 0, 55 s, **397 tests (117 unit, 280 integration)**, 0 failures, 0 errors, 0 skipped. BUILD SUCCESS |
+
+### 9G.2 Tests Added in Task 20A
+
+| Test | Kind | Covers |
+|---|---|---|
+| `ApprovalIT.sensitiveAccountTakeoverPathsNeedIndependentApproval` | PostgreSQL integration | SR-01: setup link, email change and reactivation of a sensitive account are approval requests (202); approval by `ACCESS_APPROVE`, execution by `STAFF_MANAGE`; stale proposal 409; no self-approval; `setupToken` once, redacted in audit; `no-store`; direct path kept for non-sensitive accounts. While written, it found two defects that were fixed (email written directly on the approval path; proposal version bound before a same-request name change) |
+| `ApprovalIT.nobodyApprovesTheWideningOfARoleTheyHold` | PostgreSQL integration | SR-02: 403 for an approver holding the role; 409 at execution if the approver gained it afterwards |
+| `CustomerIdentityIT.concurrentWrongPasswordsCannotExceedTheAccountLimit` | PostgreSQL integration | SR-03: 12 concurrent wrong passwords; no more than 5 are verified. Fails on the old code, passes with the fix |
+| `PasswordHashingTest.concurrentHashingIsBoundedAndAnsweredWithTryAgainWhenFull` | Unit | SR-04: bounded concurrent hashing; 503 `TRY_AGAIN` when no slot frees in time |
+| `AuditIT.refusedRequestsAreAuditedWithinABoundPerPrincipal` | PostgreSQL integration | SR-05: at most 10 `ACCESS_DENIED` records per principal per 10 minutes; every request still refused |
+| `ScheduledJobsIT.aSingleInstanceJobRunsOncePerTickAcrossInstances` | PostgreSQL integration | F-19A-03: one run per tick across instances (claim on `scheduled_job_status`) |
+| `ProductionSafetyCheckTest.refusesUnknownStorageSharedKeysAndTheMigrationRoleAtRuntime` | Unit | G-02, G-06, G-09: unknown storage value, equal data and lookup keys, migration user at runtime (`spring.flyway.user` or `APP_DB_MIGRATION_USER`) |
+| `NotificationOutboxIT.aPermanentFailureIsNotRetried` | PostgreSQL and Mailpit | A permanent transport failure ends FAILED after one attempt, secret erased, no retry |
+
+Changed: `StaffAdministrationIT.permissionsAwaitingABusinessDecisionAreShownAsNotAssignable` now expects `RETURN_DECIDE`, `SALES_HOLD_MANAGE` and `PAYMENT_RECORD` to be assignable (owner decision 2026-12-08). SR-08 (current-password check counted against the sign-in limit) has no dedicated test; the identity integration tests cover it. SR-09 is covered by `SupportIT` as a regression.
+
+### 9G.3 HTTP Acceptance
+
+Real HTTP against the packaged jar on port 8091, a fresh `commerce_smoke` database, profiles `local,dev-notifications`, and Mailpit. **124 of 124 checks passed**, re-run after all fixes. The script is not in the repository.
+
+| Area | Checks |
+|---|---|
+| Workflows | A registered delivery (step 2, contact verification, blocked by UBD-25: accounts are ACTIVE at once); B pickup; C cancellation (paid cancellation refused, Task 18A); D failed delivery recovery; E return; F support contact form; G reporting accuracy (figures cross-checked against the database) |
+| Staff operations | Inventory approval (STOCK_ADJUSTMENT); role management |
+| Security | BOLA (other customers' orders, addresses and returns answer 404); CSRF; Origin check; logout; limits of a session before the second factor; mass assignment; page bounds; sort allowlists; path traversal; malformed JSON; 413 body limit; enumeration resistance; CSV formula guard; throttling |
+| End state | Ledger consistent; no invariant violation; no ERROR and no personal data in the log; 29 messages SENT through Mailpit (21 English, 8 Khmer) |
+
+**Localization observed:** Khmer by default; English with `Accept-Language: en`; `fr` in the `Accept-Language` header falls back to Khmer; the `translationMissing` flag is present; messages are sent in the order's language. Khmer texts are drafts awaiting native review (F-07).
+
+**Minor inconsistency observed:** a replayed inquiry receipt has no `Idempotent-Replayed` header.
+
+### 9G.4 Load Test
+
+**Caveat: local laptop, not production capacity.** The backend jar (profile `local`), PostgreSQL in Docker and the load generator ran on one machine. Closed-loop virtual users; `commerce_smoke` with 25 published products. The generator script is not in the repository.
+
+| Scenario | Users | Seconds | Requests | Req/s | p50 ms | p95 ms | p99 ms | Max ms | 5xx | Statuses | Peak CPU % | Peak RSS MiB | Peak DB connections |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Anonymous browsing (list, categories, settings, detail) | 50 | 45 | 144,912 | 3,219.3 | 15 | 27 | 37 | 125 | 0 | 200: 144,912 | 301 | 409 | 11 |
+| Signed-in customers (cart, account, orders, product list) | 20 | 30 | 48,733 | 1,623.9 | 12 | 18 | 23 | 48 | 0 | 200: 48,733 | 147 | 373 | 11 |
+| Staff dashboards (overview, alerts, order list) | 8 | 30 | 23,915 | 797.0 | 9 | 19 | 25 | 99 | 0 | 200: 15,945; 403: 7,970 (the Business Owner has no `ORDER_VIEW`, by design) | 120 | 416 | 11 |
+| Customer sign-in burst (Argon2id per request) | 16 | 20 | 2,949 | 147.0 | 104 | 157 | 188 | 321 | 0 | 204: 2,907; 429: 42 | 696 | 1,672 | 11 |
+
+Notes:
+
+- CPU % is per core (696 % is about 7 cores).
+- The JVM ran without `-Xmx` on the laptop, so resident memory grows with heap sizing; the container uses `MaxRAMPercentage=75`.
+- The 42 responses of 429 in the sign-in burst come from one source address: attempts in flight count toward the source window (SR-03 trade-off).
+- Order placement was not load-tested over HTTP, because `ORDER_PLACEMENT_SOURCE` allows 20 per 10 minutes per address. Order concurrency and oversell protection are covered by the integration tests (Section 9C).
+- At most 11 database connections were observed (Hikari default pool of 10 plus monitoring).
+- CSV export builds up to 50,000 rows (configurable) in memory; not re-measured, because report code did not change after Task 19A. The Task 19A timings stand.
+
+### 9G.5 Backup and Restore Rehearsal
+
+Disposable databases only:
+
+1. Online `pg_dump` of `commerce_smoke` (342 KB, 68 table-data entries), restored into `commerce_restore`.
+2. Per-table row count and md5 fingerprint: identical for all 68 tables except `scheduled_job_status`, which was updated live after the dump.
+3. Restored database: 40 Flyway history rows, 0 failed; ledger mismatches 0; grants preserved (the runtime role cannot update `audit_record` and cannot write report views).
+4. The application started on the restored database, validated the schema, ran the audit-chain and ledger jobs (SUCCEEDED), and served products.
+5. The restored database and the dump were removed.
+
+This is not a production backup procedure (NFR-REC-001 to NFR-REC-009 remain deployment work).
+
+### 9G.6 Container Verification
+
+- Image build 19 s, 440 MB; runs as non-root uid 10001; `HEALTHCHECK` on liveness.
+- A production start without settings fails and lists every missing setting.
+- The migration task (profiles `production,migrate`) applied 39 versioned migrations (40 Flyway rows, including the `afterMigrate` grants) to a disposable database.
+- The production application was healthy in 6 s; health and readiness 200; `info`, `env`, `metrics`, `prometheus`, API docs and Swagger answer 401.
+- Security headers: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, CSP `default-src 'none'`. The XSRF cookie is `Secure` and `SameSite=Lax`.
+- Memory 284 MiB of a 1 GiB limit; graceful shutdown (exit 143).
+
+### 9G.7 Scans
+
+| Scan | Result (2026-12-08) |
+|---|---|
+| OSV, Maven dependencies | 188 packages, 0 known advisories |
+| OSV, runtime image (Alpine) | 18 advisories in `eclipse-temurin:21.0.13_9-jre-alpine-3.24` (OpenSSL, GnuTLS, zlib, BusyBox, libfontenc); 0 after adding `apk upgrade --no-cache` to the runtime stage |
+| Git history | No committed secrets; `.env` and `var/` are ignored |
+
+Still missing before launch: dynamic application scan, manual ASVS review, penetration test, accessibility assessment, remote CI (deferred by the owner), and a load test in a production-like environment.
+
 ## 10. Revision History
 
 | Version | Date | Description |
@@ -230,3 +322,4 @@ The concurrency tests use real threads against the shared PostgreSQL container a
 | 1.4 | 2026-12-08 | Task 17A: Section 9D, fulfillment, delivery, pickup, catalog race, and message tests. Not approved. |
 | 1.5 | 2026-12-08 | Task 18A: Section 9E, cancellation, returns, returned goods, support, and message tests. Not approved. |
 | 1.6 | 2026-12-08 | Task 19A: Section 9F, reporting, notification administration, after-sales message, low-stock, scheduled job, and upgrade tests. Not approved. |
+| 1.7 | 2026-12-08 | Task 20A: Section 9G, backend acceptance evidence (final regression 397 tests, tests added for SR-01 to SR-05, F-19A-03, G-02/G-06/G-09 and permanent notification failure, HTTP acceptance 124/124, laptop load test with its caveat, backup and restore rehearsal, container verification, scans). Document Control version corrected (it read 1.4 after v1.6). Not approved. |

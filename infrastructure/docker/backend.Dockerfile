@@ -13,7 +13,10 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -q package -DskipTests \
  && java -Djarmode=tools -jar target/commerce-backend.jar extract --layers --launcher --destination target/extracted
 
 FROM eclipse-temurin:21.0.13_9-jre-alpine-3.24
-RUN addgroup -S -g 10001 commerce && adduser -S -D -H -u 10001 -G commerce commerce
+# Task 20A: the pinned base image lags behind Alpine security releases (OpenSSL, GnuTLS, zlib, BusyBox advisories
+# found by an OSV scan); take the fixed package versions of the same Alpine branch at build time.
+RUN apk upgrade --no-cache \
+ && addgroup -S -g 10001 commerce && adduser -S -D -H -u 10001 -G commerce commerce
 WORKDIR /app
 # Layers ordered from least to most frequently changed, for cache reuse.
 COPY --from=build /workspace/target/extracted/dependencies/ ./

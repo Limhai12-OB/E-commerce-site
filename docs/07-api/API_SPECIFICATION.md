@@ -6,10 +6,10 @@
 |---|---|
 | Document ID | API-001 |
 | Title | REST API Specification |
-| Version | 1.4 |
+| Version | 1.7 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
-| Date | 2026-12-06 |
+| Date | 2026-12-08 (first issued 2026-12-06) |
 | Source baseline | Commit `5794d0e`; FR-001 v1.1; NFR-001 v1.1; PD-003 v1.0 routes; PD-004 v1.0 screens |
 | Related documents | [Security Architecture](../04-system-architecture/SECURITY_ARCHITECTURE.md), [Core Workflows](../06-workflows/CORE_WORKFLOWS.md), [Data Dictionary](../05-database/DATA_DICTIONARY.md), [ADR-008](../04-system-architecture/ADR/ADR-008-api-conventions.md) |
 | Approval | Not approved. Numerical limits in this document are proposed engineering targets or proposed technical values. |
@@ -101,6 +101,8 @@ The major version is in the path (`/v1`). Additive changes (new fields, new endp
 | Redaction | No stack traces, exception class names, SQL, internal hostnames, or other users' data (NFR-SEC-024); 500 responses carry only a generic title and the correlation identifier |
 | Enumeration | Authentication, recovery, and guest access failures use one neutral code (`NOT_VERIFIED`) |
 
+**As implemented:** the problem `type` is `urn:commerce:problem:<code>`, with the code in lower case and `_` replaced by `-` (for example `urn:commerce:problem:insufficient-stock`), until the business domain is decided (UBD-37). The prefix is the setting `app.problem.type-base-uri` (Task 13 deviation 8).
+
 ### 3.7 Headers
 
 | Header | Direction | Use |
@@ -123,11 +125,11 @@ The major version is in the path (`/v1`). Additive changes (new fields, new endp
 
 ### 3.9 Concurrency
 
-Staff updates of editable resources require `If-Match`; a mismatch returns 412 with the current representation's `ETag`, and the dashboard asks the user to reload (NFR-REL-005). State-changing actions are protected by state guards and return 409 `INVALID_STATE` with the current state when the transition is no longer allowed.
+Staff updates of editable resources require `If-Match`; a mismatch returns 412, and the dashboard asks the user to reload (NFR-REL-005). **As implemented** (`shared/web/Versions.java`): a missing `If-Match` answers 428 `PRECONDITION_REQUIRED`; a malformed value (anything other than `"v<number>"`, optionally weak) answers 412 `VERSION_CONFLICT`; a stale version answers 412 `VERSION_CONFLICT` with `currentVersion` (for example `"v7"`) in the problem body and no `ETag` header. State-changing actions are protected by state guards and return 409 `INVALID_STATE` with the current state when the transition is no longer allowed.
 
 ### 3.10 Localization of Content
 
-Public catalog responses include both languages only where the page needs them; otherwise the `locale` query parameter (`km` or `en`) selects the language. Missing translations are reported as missing (`null` with `translationMissing: true`), never silently replaced (FR-LOC-004). Monetary values are objects `{ "amount": "12.50", "currency": "USD" }` with the amount as a decimal string, never a floating-point number.
+Public catalog responses include both languages only where the page needs them; otherwise the `locale` query parameter (`km` or `en`) selects the language. Missing translations are reported as missing (`null` with `translationMissing: true`), never silently replaced (FR-LOC-004). **As implemented** for the public catalog (`PublicCatalogController.choose`): `locale` wins when given, and a value other than `km` or `en` answers 400 `UNSUPPORTED_LOCALE` (for example `?locale=fr`). Without it, `Accept-Language` is used only when its first tag is exactly `km` or `en`; anything else, including `en-US` or `fr`, gives Khmer. Monetary values are objects `{ "amount": "12.50", "currency": "USD" }` with the amount as a decimal string, never a floating-point number.
 
 ## 4. API Security
 
@@ -694,7 +696,8 @@ Owner decisions of 2026-12-08 that shape these endpoints:
 - EP-ORD-11 (offline payment recording, UBD-19).
 - EP-GST-01 to EP-GST-06 (guest order access; needs the verification channel, UBD-25).
 - Fulfillment, pickup, and payment endpoints.
-- EP-CFG-08 (public storefront settings).
+
+Correction (Task 20A): earlier versions also listed EP-CFG-08 (public storefront settings) here. It was implemented in Task 14 (Section 7A.1; `SettingsController.java:61`).
 
 ### 7C.4 Differences from Section 7
 
@@ -779,11 +782,11 @@ EP-SPT-01 to EP-SPT-05 are implemented as catalogued (owner decision 2026-12-08:
 - **EP-SPT-01:** public; `Idempotency-Key` required; limited to 10 submissions per network address per hour (engineering value, 429 `RATE_LIMITED`); contact is an email address or a Cambodian phone number; the response is `{received, receivedAt}` without an identifier.
 - **EP-SPT-04:** `kind` NOTE or REPLY_RECORD; notes are append-only; the first note moves OPEN to IN_PROGRESS.
 - **EP-SPT-05:** `If-Match` required; closing requires `outcome`; no reopening; the assignee must hold SUPPORT_HANDLE; an empty `linkedOrderReference` unlinks.
-- FR-SPT-002 (contact channels) is served by `/api/v1/public/storefront-settings` (Task 15A).
+- FR-SPT-002 (contact channels) is served by `/api/v1/public/storefront-settings` (EP-CFG-08, implemented in Task 14; earlier versions said Task 15A).
 
 ## 7G. Reporting, Notification Administration, and Return Period (Task 19A)
 
-Task 19A implements EP-RPT-01 to EP-RPT-05 and EP-NOT-01 to EP-NOT-02 as catalogued, and adds 6 endpoints. No frontend uses them yet. The metric catalogue, response shapes and error codes are in [TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 6 to 9 and 18. The owner decisions of 2026-12-08 apply.
+Task 19A implements EP-RPT-01 to EP-RPT-05 and EP-NOT-01 to EP-NOT-02 as catalogued, and adds 5 endpoints (Section 7G.3; earlier versions said 6). No frontend uses them yet. The metric catalogue, response shapes and error codes are in [TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 6 to 9 and 18. The owner decisions of 2026-12-08 apply.
 
 ### 7G.1 Common Report Parameters and Shape
 
@@ -837,6 +840,56 @@ Task 19A implements EP-RPT-01 to EP-RPT-05 and EP-NOT-01 to EP-NOT-02 as catalog
 - **Scheduled report delivery by email.** Not requested.
 - **Order expiry job:** only online-paid orders expire (FR-INV-020) and online payment is deferred (UBD-11).
 
+## 7H. Backend Acceptance Changes (Task 20A)
+
+Task 20A adds no endpoint and removes none: the code still registers 187 endpoints ([BACKEND_API_INVENTORY.md](../08-development/BACKEND_API_INVENTORY.md)). It changes the responses of four staff endpoints and adds two error cases. Source: `access/internal/StaffController.java`, `access/internal/StaffManagementService.java`, `access/internal/AccessGrantExecutor.java`, `approval/internal/ApprovalController.java`, `shared/security/PasswordHashing.java`, `identity/internal/Throttle.java`.
+
+### 7H.1 Account Changes for Staff Holding Sensitive Permissions (SR-01)
+
+Owner decision of 2026-12-08: changes that would hand over or restore an account holding any sensitive permission (SECURITY_ARCHITECTURE.md Section 6) need an independent approval. Each becomes an ACCESS_GRANT approval request; the operation then follows EP-APR-03 (decision, `ACCESS_APPROVE`, Business Owner) and EP-APR-04 (execution, `STAFF_MANAGE`, Administrator). For accounts without sensitive permissions the earlier direct responses are unchanged.
+
+| Endpoint | Direct path (no sensitive permission) | Sensitive account |
+|---|---|---|
+| EP-STF-04 `PATCH /api/v1/admin/staff/{id}` with a new `email` | 200 `StaffDetail` + `ETag` | 202 `{staff, approvalRequest}` + `ETag`. A name change in the same request applies at once; the email stays unchanged until execution. Proposal kind `STAFF_EMAIL_CHANGE`. 409 `EMAIL_IN_USE` if the address is taken (checked again at execution) |
+| `POST /api/v1/admin/staff/{id}/reactivation` (added in Task 14) | 200 `StaffDetail` + `ETag` | 202 with the `ApprovalView` as the body. Proposal kind `STAFF_REACTIVATION` |
+| `POST /api/v1/admin/staff/{id}/credential-setups` (added in Task 14) | 201 `SetupLink`, `Cache-Control: no-store` | 202 with the `ApprovalView` as the body; no link is issued yet. Proposal kind `STAFF_CREDENTIAL_SETUP` |
+
+Rules:
+
+- **One open request per change.** A second request of the same kind for the same account while one is PENDING or APPROVED answers 409 `REQUEST_ALREADY_OPEN`.
+- **Bound to the account version.** The proposal records the account version after any direct change in the same request. Any later change of the account (another email change, deactivation, reactivation) makes execution answer 409 `APPROVAL_STALE`. Reactivation of an account that is already active, or a setup link for a disabled account, also answers 409 `APPROVAL_STALE`.
+- **No self-approval.** Nobody approves or executes a change to their own account: 403 `SELF_APPROVAL_NOT_ALLOWED`. The existing rules of EP-APR-03 and EP-APR-04 also apply (the requester does not approve; the approver does not execute).
+- **Execution result** (EP-APR-04, `{request, state, result}`): `result.staffId`, plus `result.email` (email change), `result.status` = `ACTIVE` (reactivation), or `result.setupToken` = `{url, expiresAt}` (setup link). The setup link is shown once, to the executor; audit records keep only a marker.
+- **Caching.** Every EP-APR-04 response now carries `Cache-Control: no-store`, because a result may hold a one-time secret.
+
+### 7H.2 Approval of Role Widening (SR-02)
+
+EP-APR-03 answers 403 `SELF_APPROVAL_NOT_ALLOWED` when the approver holds the role whose permissions the request widens. EP-APR-04 answers 409 `SELF_APPROVAL_NOT_ALLOWED` when the approver has come to hold that role after deciding; a new approval is needed.
+
+Permission assignability (owner decision 2026-12-08): EP-ROL-03 now accepts `RETURN_DECIDE`, `SALES_HOLD_MANAGE` and `PAYMENT_RECORD` (through the approval workflow). `TRANSFER_APPROVE`, `OVERSIGHT_CONFIGURE`, `PAYMENT_VIEW`, `REFUND_REQUEST`, `REFUND_APPROVE`, `REFUND_EXECUTE` and `FINANCE_RECONCILE` are still refused; EP-ROL-04 shows them as not assignable with the reason.
+
+### 7H.3 503 `TRY_AGAIN` When Password Hashing Is Saturated (SR-04)
+
+At most max(2, processor count) password hashes run at once (engineering value, not approved). A request that waits more than 10 seconds for a slot answers **503 `TRY_AGAIN`** with `Retry-After: 5`. This can happen on every endpoint that hashes or verifies a password or a recovery code:
+
+- customer: registration (EP-AUT-01), sign-in (EP-AUT-02), recovery completion (EP-AUT-05), password change (EP-ACC-03);
+- staff: sign-in (EP-AUT-08), password change (EP-AUT-13), credential setup (`POST /api/v1/admin/auth/credential-setups`), second-factor sign-in with a recovery code (EP-AUT-09), recovery-code regeneration (`POST /api/v1/admin/me/recovery-codes`).
+
+Clients should retry after the `Retry-After` interval; nothing has changed on the server.
+
+### 7H.4 429 Behaviour (SR-03, SR-08)
+
+- **Attempts are reserved before verification.** Sign-in, staff second-factor verification and enrolment, recovery-code regeneration, customer recovery completion and staff credential setup reserve an attempt in the limit before checking the secret, and give it back on success. Concurrent wrong attempts can no longer exceed the limits.
+- **Consequence for bursts.** Attempts still in flight from one network address count toward the source window (20 per 10 minutes) until they finish. A burst of correct sign-ins from one address can therefore receive 429 `RATE_LIMITED` (in the Task 20A laptop load test, 42 of 2,949).
+- **Password change.** The current-password check of EP-ACC-03 and EP-AUT-13 counts against the same account limit as sign-in; repeated wrong current passwords answer 429 with `Retry-After`.
+- Limits and delays are unchanged (TGT-17, proposed): 5 consecutive failures per account, then 1 to 15 minutes; 20 attempts per source per 10 minutes.
+
+### 7H.5 Known Minor Differences (not changed)
+
+- `GET /api/v1/public/storefront-settings` is `Cache-Control: public` and can also set the CSRF cookie (BACKEND_API_INVENTORY F-01).
+- Localized responses carry no `Content-Language` header.
+- A replayed EP-SPT-01 receipt carries no `Idempotent-Replayed` header.
+
 ## 8. Revision History
 
 | Version | Date | Description |
@@ -848,3 +901,4 @@ Task 19A implements EP-RPT-01 to EP-RPT-05 and EP-NOT-01 to EP-NOT-02 as catalog
 | 1.4 | 2026-12-08 | Task 17A: Section 7D, fulfillment, delivery, pickup, offline payment, and order exception endpoints as implemented; guest pickup restriction; snapshot source. Not approved. |
 | 1.5 | 2026-12-08 | Task 18A: Sections 7E and 7F, cancellation, returns, returned goods, and support endpoints as implemented, with owner decisions on reviews, support scope, paid cancellation, and return decisions. Not approved. |
 | 1.6 | 2026-12-08 | Task 19A: Section 7G, reporting, alerts, CSV export, notification administration, and the return period as implemented, with the owner decisions of 2026-12-08. Not approved. |
+| 1.7 | 2026-12-08 | Task 20A: Section 7H (approval path for account changes of staff with sensitive permissions, with 202 responses, `setupToken` and `no-store`; approver check on role widening; permission assignability; 503 `TRY_AGAIN` for saturated password hashing; 429 behaviour). Corrections: Section 7G endpoint count (5, not 6), EP-CFG-08 implemented in Task 14 (Sections 7C.3 and 7F), Document Control version field (it read 1.4 after v1.6). As-implemented notes added to Section 3.6 (problem `type` URN until UBD-37), Section 3.9 (412 with `currentVersion`, no `ETag`; malformed `If-Match` also 412) and Section 3.10 (locale selection). Not approved. |

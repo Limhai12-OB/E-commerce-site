@@ -1,5 +1,8 @@
 package app.commerce.shared.jobs;
 
+import java.time.Duration;
+import java.time.Instant;
+
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.List;
@@ -22,6 +25,10 @@ import org.springframework.stereotype.Component;
  * <p>The recorder adds no locking: each job stays safe across instances on its own (conditional updates,
  * {@code FOR UPDATE SKIP LOCKED} claims, idempotent deletes). With several instances the row shows the latest run of
  * any instance.
+ *
+ * <p>Task 20A (F-19A-03): a job whose every run writes audit records or findings (the daily integrity checks) uses
+ * {@link #runOnce}: the first instance to claim the tick runs it, the others skip it, so one tick gives one set of
+ * records.
  */
 @Component
 public class ScheduledJobs {
@@ -54,6 +61,10 @@ public class ScheduledJobs {
                 values (:name, :now, null, 'RUNNING')
                 on conflict (job_name) do update set last_started_at = excluded.last_started_at,
                     last_finished_at = null, last_outcome = 'RUNNING'""", name, null, null);
+        return execute(name, job);
+    }
+
+    private int execute(String name, IntSupplier job) {
         try {
             int items = job.getAsInt();
             record("""
@@ -72,6 +83,38 @@ public class ScheduledJobs {
                     where job_name = :name""", name, null, category);
             return -1;
         }
+    }
+
+    /**
+     * Runs the job only if no instance started it within {@code minimumGap} (and none is still running within that
+     * gap); the claim is one conditional statement, so of several instances firing at the same tick exactly one runs.
+     * Returns -2 when another instance has the tick.
+     */
+    public int runOnce(String name, Duration minimumGap, IntSupplier job) {
+        if (!NAMES.contains(name)) {
+            throw new IllegalArgumentException("Unknown scheduled job " + name);
+        }
+        Instant now = clock.instant();
+        int claimed;
+        try {
+            claimed = jdbc.sql("""
+                    insert into scheduled_job_status (job_name, last_started_at, last_finished_at, last_outcome)
+                    values (:name, :now, null, 'RUNNING')
+                    on conflict (job_name) do update set last_started_at = excluded.last_started_at,
+                        last_finished_at = null, last_outcome = 'RUNNING'
+                    where scheduled_job_status.last_started_at is null
+                        or scheduled_job_status.last_started_at <= :before""")
+                .param("name", name).param("now", Timestamp.from(now))
+                .param("before", Timestamp.from(now.minus(minimumGap))).update();
+        } catch (DataAccessException e) {
+            log.warn("Could not claim scheduled job {}: {}", name, e.getClass().getSimpleName());
+            return -1;
+        }
+        if (claimed == 0) {
+            log.debug("Scheduled job {} skipped: another instance has this run", name);
+            return -2;
+        }
+        return execute(name, job);
     }
 
     /** Thrown by a check job that ran but found a problem (audit chain break, ledger mismatch). */

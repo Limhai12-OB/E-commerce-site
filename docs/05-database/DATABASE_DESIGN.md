@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DB-001 |
 | Title | Database Design |
-| Version | 1.3 |
+| Version | 1.6 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -333,6 +333,28 @@ Details: [TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_19A_
 
 **Return period.** The business setting `returns.period_days` is inserted with no value (owner decision of 2026-12-08). No earlier migration was changed.
 
+### 9.15 Task 20A (Backend Acceptance): No Schema Change
+
+**No migration.** Task 20A added no Flyway migration and changed no applied migration. The schema is unchanged: 39 versioned migrations, the latest `V202612081500__shared_create_scheduled_job_status.sql`, plus the repeatable `afterMigrate__grants.sql` (40 Flyway history rows). The container migration task (profiles `production,migrate`) applied them to a disposable database.
+
+**`scheduled_job_status` as a claim row.** `ScheduledJobs.runOnce` (F-19A-03) uses the job's existing row as a claim: one conditional `INSERT … ON CONFLICT (job_name) DO UPDATE … WHERE last_started_at IS NULL OR last_started_at <= now − gap` sets the row to RUNNING. Of several instances firing at the same tick, exactly one updates the row and runs the job; the others update nothing and skip. The gap is 30 minutes. `audit-chain-verification` and `inventory-ledger-check` use it, so the daily integrity checks write their audit records and findings once. The other six jobs still use the plain recorder: they run on every instance and the row shows the latest run of any instance (F-20A-10). No column or index was added; the primary key `job_name` serves the claim.
+
+**Restore rehearsal (disposable databases).**
+
+1. Online `pg_dump` of `commerce_smoke` (342 KB, 68 table-data entries), restored into `commerce_restore`.
+2. Row count and md5 fingerprint per table: identical for all 68 tables except `scheduled_job_status`, which was updated live after the dump.
+3. Restored database: 40 Flyway history rows, 0 failed; ledger mismatches 0.
+4. **Grants verified after restore:** the runtime role still cannot update `audit_record` and cannot write the `report_*` views.
+5. The application started on the restored database, validated the schema, ran the audit-chain and ledger jobs successfully, and served products. Both databases and the dump were removed afterwards.
+
+This rehearsal is not a production backup procedure; backups, encryption and restoration on AWS remain deployment work (NFR-REC).
+
+**Earlier statements in this document that differ from the implementation** (recorded, not changed here):
+
+- Section 9.8 says an order exception is raised when an adjustment is blocked by reservations. The code refuses the adjustment (`BLOCKED_BY_RESERVATIONS`) but raises no order exception (FR-INV-011 part, not implemented).
+- Section 9.9 says `SALES_HOLD_MANAGE` is granted to no role. It was granted to the Inventory Manager after the owner approved BA-A05 (migration `V202612081030`), and since Task 20A it can also be added to custom roles through approval (F-20A-05).
+- Section 13 lists a `commerce_report` role. It does not exist; reports run as `commerce_app` (F-20A-12).
+
 ## 10. Idempotency
 
 | Mechanism | Used for |
@@ -387,3 +409,4 @@ The idempotency record is inserted in the same transaction as the business chang
 | 1.3 | 2026-12-08 | Task 17A: Section 9.12, fulfillment locking, deduction-once, partial unique indexes, catalog shared locks at placement, immutable records. Not approved. |
 | 1.4 | 2026-12-08 | Task 18A: Section 9.13, after-sales lock order, exactly-once rules, order closure, immutable records. Not approved. |
 | 1.5 | 2026-12-08 | Task 19A: Section 9.14, reporting views and grants, period indexes, low-stock signals, delivery attempts, scheduled job status, return period setting. Not approved. |
+| 1.6 | 2026-12-08 | Task 20A: Section 9.15. No migration in Task 20A (39 versioned migrations, latest `V202612081500`); `scheduled_job_status` used as a claim row by `ScheduledJobs.runOnce`; restore rehearsal with grants verified after restore; earlier statements that differ from the code listed. Document Control version corrected (it read 1.3 after v1.5). Not approved. |

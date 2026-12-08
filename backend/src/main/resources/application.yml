@@ -1,5 +1,5 @@
 # Settings shared by every profile. Environment-specific values come from environment variables;
-# there are deliberately no defaults for credentials. Profiles: local, test, production, migrate.
+# there are deliberately no defaults for credentials. Profiles: local, test, production, migrate, bootstrap, dev-notifications.
 spring:
   servlet:
     multipart:

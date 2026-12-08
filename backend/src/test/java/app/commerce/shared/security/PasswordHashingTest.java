@@ -1,6 +1,7 @@
 package app.commerce.shared.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
 
@@ -40,5 +41,25 @@ class PasswordHashingTest {
         System.out.printf("Argon2id (m=19 MiB, t=2, p=1) verification median: %.1f ms over %d runs%n", medianMs,
                 nanos.length);
         assertThat(medianMs).isBetween(5.0, 2_000.0);
+    }
+
+    /** Task 20A (SR-04): when every hashing slot is taken, a request waits briefly and is then answered 503. */
+    @Test
+    void concurrentHashingIsBoundedAndAnsweredWithTryAgainWhenFull() {
+        java.util.concurrent.Semaphore slots = new java.util.concurrent.Semaphore(1);
+        PasswordHashing.Bounded bounded = new PasswordHashing.Bounded(new PasswordHashing().passwordEncoder(), slots,
+                java.time.Duration.ofMillis(50));
+        String hash = bounded.encode("correct horse battery staple");
+        assertThat(bounded.matches("correct horse battery staple", hash)).isTrue();
+        slots.acquireUninterruptibly();
+        try {
+            assertThatThrownBy(() -> bounded.matches("x", hash))
+                .isInstanceOf(app.commerce.shared.ProblemException.class)
+                .hasFieldOrPropertyWithValue("status", org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE);
+        } finally {
+            slots.release();
+        }
+        assertThat(slots.availablePermits()).isEqualTo(1);
+        assertThat(PasswordHashing.CONCURRENT_HASHES).isGreaterThanOrEqualTo(2);
     }
 }

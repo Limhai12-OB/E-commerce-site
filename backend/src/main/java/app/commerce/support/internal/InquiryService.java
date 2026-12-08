@@ -1,5 +1,8 @@
 package app.commerce.support.internal;
 
+import app.commerce.shared.crypto.KeyedHash;
+import java.util.HexFormat;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -61,8 +64,11 @@ class InquiryService {
     private final AuditLog audit;
     private final Clock clock;
 
+    private final KeyedHash keyedHash;
+
     InquiryService(JdbcClient jdbc, OrderQuery orders, StaffDirectory staffDirectory, IdempotencyService idempotency,
-            JsonMapper json, AuditLog audit, Clock clock, ApplicationEventPublisher events) {
+            JsonMapper json, AuditLog audit, Clock clock, ApplicationEventPublisher events, KeyedHash keyedHash) {
+        this.keyedHash = keyedHash;
         this.events = events;
         this.jdbc = jdbc;
         this.orders = orders;
@@ -132,7 +138,9 @@ class InquiryService {
         canonical.put("orderReference", String.valueOf(reference));
         canonical.put("message", message);
         canonical.put("locale", locale);
-        String scope = "INQUIRY:" + (customer != null ? customer : sourceAddress);
+        // Task 20A (SR-09): a guest's network address is never stored, only its keyed hash (ClientAddress).
+        String scope = "INQUIRY:" + (customer != null ? customer.toString()
+                : HexFormat.of().formatHex(keyedHash.of("inquiry-source", sourceAddress)));
         IdempotencyService.Outcome outcome = idempotency.execute(scope, key, json.writeValueAsString(canonical),
                 "CUSTOMER_INQUIRY", 201, () -> {
                     Timestamp now = Timestamp.from(clock.instant());

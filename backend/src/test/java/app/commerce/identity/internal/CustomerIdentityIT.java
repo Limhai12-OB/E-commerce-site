@@ -321,6 +321,43 @@ class CustomerIdentityIT extends PostgresIntegrationTest {
             .andExpect(status().isTooManyRequests());
     }
 
+    /**
+     * Task 20A (SR-03): attempts are reserved before the password is checked, so a burst of concurrent guesses cannot
+     * all pass the limit check before the first failures are counted. Each request comes from its own address.
+     */
+    @Test
+    void concurrentWrongPasswordsCannotExceedTheAccountLimit() throws Exception {
+        TestAccounts.Customer customer = accounts.customer();
+        int attempts = 12;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(attempts);
+        List<Integer> statuses = new ArrayList<>();
+        try {
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < attempts; i++) {
+                String guess = "wrong guess " + i;
+                Callable<Integer> task = () -> {
+                    Browser browser = Browser.storefront(mvc);
+                    start.await();
+                    return browser.post("/api/v1/store/auth/sessions", credentials(customer.email(), guess))
+                        .andReturn().getResponse().getStatus();
+                };
+                results.add(pool.submit(task));
+            }
+            start.countDown();
+            for (Future<Integer> result : results) {
+                statuses.add(result.get());
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(statuses).containsOnly(401, 429);
+        assertThat(statuses.stream().filter(s -> s == 401).count()).isLessThanOrEqualTo(5);
+        // The account stays blocked: the right password now waits as well.
+        Browser.storefront(mvc).post("/api/v1/store/auth/sessions", credentials(customer.email(), TestAccounts.PASSWORD))
+            .andExpect(status().isTooManyRequests());
+    }
+
     Browser signedIn(TestAccounts.Customer customer) throws Exception {
         Browser browser = Browser.storefront(mvc);
         browser.post("/api/v1/store/auth/sessions", credentials(customer.email(), TestAccounts.PASSWORD))

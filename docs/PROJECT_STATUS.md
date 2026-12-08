@@ -6,10 +6,10 @@
 |---|---|
 | Document ID | PS-001 |
 | Title | Project Status |
-| Version | 1.7 |
+| Version | 1.8 |
 | Status | Draft — Pending Project Owner Review |
 | Date | 2026-12-08 |
-| Source baseline | Commit `b0f389a` on `main` (Task 18A), plus the uncommitted Task 19A changes |
+| Source baseline | Commit `1650636` on `main` (Task 19A), plus the uncommitted Task 20A changes |
 | Approval | Not approved. No document in the repository has formal Business Owner approval. |
 
 ## 2. Summary
@@ -30,7 +30,8 @@ The documentation baseline for the first commercial release is complete up to te
 | Implementation | Cart, checkout, orders, reservations backend (Task 16A) | Parts of Milestones 3 and 4 (Section 17) | Committed (`9c36b4e`) |
 | Implementation | Fulfillment, delivery, and pickup backend (Task 17A) | Rest of the Milestone 4 backend except guest access (Section 18) | Committed (`2be56bf`) |
 | Implementation | Cancellation, returns, and support backend (Task 18A) | Most of the Milestone 5 backend (Section 19) | Committed (`b0f389a`) |
-| Implementation | Reporting, notifications, and scheduled operations backend (Task 19A) | Rest of the Milestone 5 backend (Section 20) | Implemented and verified locally; not committed |
+| Implementation | Reporting, notifications, and scheduled operations backend (Task 19A) | Rest of the Milestone 5 backend (Section 20) | Committed (`1650636`) |
+| Verification | Backend integration, security verification and acceptance (Task 20A) | Whole backend (Section 21) | Verified locally; security fixes made; not committed; awaiting owner review |
 | Implementation | Rest of Milestones 3 to 6 | Application | Not started |
 
 ## 4. Baseline Figures (Verified on 2026-12-06)
@@ -113,8 +114,8 @@ Counted from the documents at commit `5794d0e` by the Task 12 build script.
 | Group | Decisions | Affects |
 |---|---|---|
 | Payment, currency, refunds, tax, invoicing, reconciliation (deferred) | UBD-07, UBD-08, UBD-09, UBD-10, UBD-11, UBD-21, UBD-22, UBD-23, UBD-46, UBD-57, UBD-59 | Milestone 6; checkout payment methods |
-| Decisions blocking requirements or implementation | UBD-15, UBD-25, UBD-34, UBD-35, UBD-53, UBD-54 | Unpaid reservation period, notification channel and guest verification, sizing, budget, price display. UBD-14, UBD-56, and UBD-58 were decided on 2026-12-08 (Section 17.3) |
-| Decisions blocking commercial launch | UBD-03, UBD-12, UBD-13, UBD-19, UBD-20, UBD-27, UBD-28, UBD-29, UBD-31, UBD-32, UBD-33, UBD-36, UBD-37, UBD-43, UBD-44, UBD-45, UBD-47, UBD-48, UBD-50, UBD-52, UBD-63 | Configuration values and operations before launch. UBD-06, UBD-41, and UBD-61 were decided on 2026-12-08 (Section 16.3) |
+| Decisions blocking requirements or implementation | UBD-15, UBD-25, UBD-34, UBD-35, UBD-53, UBD-54 | Unpaid reservation period, notification channel and guest verification, sizing, budget, price display. UBD-14 was decided on 2026-12-08; UBD-56 only for staff confirmation of cash orders (modification and partial fulfillment open) and UBD-58 only for cart retention and merge (guest order linking open) (Section 17.3) |
+| Decisions blocking commercial launch | UBD-03, UBD-12, UBD-13, UBD-19, UBD-20, UBD-27, UBD-28, UBD-29, UBD-31, UBD-32, UBD-33, UBD-36, UBD-37, UBD-43, UBD-44, UBD-45, UBD-47, UBD-48, UBD-50, UBD-52, UBD-63 | Configuration values and operations before launch. UBD-06 and UBD-41 were decided on 2026-12-08; UBD-61 only in part (no approval for transfers; the opening allocation stays open) (Section 16.3). See BACKEND_BUSINESS_POLICY_RECONCILIATION.md |
 | Proposed amendments to business documents | BA-A01 to BA-A04, BA-A06, BA-A07 (BA-A05 approved 2026-12-08) | Approval priority, oversight scope, closed-account email reuse, uncollected trigger, sales hold, collection by another person, stakeholder list |
 | Formal approval | Business Owner approval of BA-001 to BA-005 and later documents | Launch (AC-LCH-001) |
 
@@ -129,15 +130,15 @@ The grouping is that of SRS-001 Section 29.3.
 | Milestone 2 | Catalog and inventory, receiving, counts, adjustments, initial setup | Backend implemented (Task 15A, `14b57d0`); screens (Task 15B) and initial data import (FR-MIG) not started |
 | Milestone 3 | Storefront, search, accounts, cart, checkout up to review | Backend for cart, addresses, service areas, pickup location, checkout options and quote implemented (Task 16A, `9c36b4e`); screens not started |
 | Milestone 4 | Order placement, reservations, delivery, pickup, guest access | Placement, reservations, order views, and staff confirmation (Task 16A, `9c36b4e`); fulfillment, delivery, pickup, offline payment record, and order exceptions (Task 17A, `2be56bf`); guest access (UBD-25) and screens not started |
-| Milestone 5 | Cancellation requests, returns, support, notifications, reports | Backend for cancellation, failed-delivery recovery, returns and inspection, contact form and inquiries (Task 18A, `b0f389a`); reports, alerts, export, after-sales messages, notification administration, scheduled job recording, low-stock monitor, return period (Task 19A, uncommitted); reviews deferred; screens not started |
+| Milestone 5 | Cancellation requests, returns, support, notifications, reports | Backend for cancellation, failed-delivery recovery, returns and inspection, contact form and inquiries (Task 18A, `b0f389a`); reports, alerts, export, after-sales messages, notification administration, scheduled job recording, low-stock monitor, return period (Task 19A, `1650636`); reviews deferred; screens not started |
 | Milestone 6 | Payment and currency, refunds, launch readiness | Not started; blocked by financial decisions |
 
 ## 10. Commercial Launch Blockers
 
 1. Formal Business Owner approval of the baseline (SRS-001 Section 29.3).
 2. The 11 deferred financial decisions and their implementation in Milestone 6.
-3. The 9 decisions that block requirements or implementation (Section 8).
-4. The 24 decisions that block commercial launch (Section 8).
+3. The open decisions that block requirements or implementation (Section 8; six listed after the 2026-12-08 decisions).
+4. The open decisions that block commercial launch (Section 8).
 5. A selected external notification channel (UBD-25): without it, guests cannot verify order access and customers cannot recover accounts.
 6. Published delivery, cancellation, return, and privacy policies (SEL-40).
 7. Verified physical opening count, approved catalog, and initial import (SEL-05, SEL-39).
@@ -155,7 +156,7 @@ Verified against the repository on 2026-12-06. No source document was changed in
 | 2 | Outdated source-version references | Current documents cite current versions (BA-001 v1.2, others v1.1, UC-001 and AC-001 v1.0); older versions appear only in revision histories, which is correct | No change needed | None |
 | 3 | Historical task numbering | FR-001 lines 53 and 1107 attribute use cases and acceptance criteria to "Task 11" (they were Task 10); NFR-001 line 62 says "Tasks 10–11"; NFR-001 line 856 says "Task 12 (Requirements Consolidation)" | Editorial corrections during authorized maintenance | None |
 | 4 | Independent approval priority | FR-STA-007 is a Must Have engineering safeguard; BR-SEC-002 remains Should Have pending BA-A01 | Business Owner decision on BA-A01 | Implemented as Must Have in Milestone 1 regardless |
-| 5 | Inventory discrepancy sales restriction | FR-INV-024 is proposed (Should Have) pending BA-A05 | Business Owner decision on BA-A05 | Built in Milestone 2 behind `SALES_HOLD_MANAGE`, granted to no role until approved |
+| 5 | Inventory discrepancy sales restriction | FR-INV-024 is proposed (Should Have) pending BA-A05 | Business Owner decision on BA-A05 | Built in Milestone 2 behind `SALES_HOLD_MANAGE`; BA-A05 approved by the owner on 2026-12-08 and the permission granted to the Inventory Manager |
 | 6 | Guest verification channel | UBD-25 partially resolved; channel not selected | Business decision on channels and provider | Built with a development adapter in Milestone 4; launch blocker |
 | 7 | Account lifecycle policy | Closure exists (FR-ACC-013); reuse of a closed account's email is undecided (BA-A03, NFR-PRV-006) | Business Owner decision with legal input | Email stays reserved after closure until decided |
 | 8 | Engineering target approval | All 33 targets are "Proposed — not approved" | Technical lead and security owner review; Business Owner for business-facing targets | Used as test targets without claiming approval |
@@ -321,11 +322,11 @@ Development sequence decided by the project owner on 2026-12-08 ([DEVELOPMENT_PL
 5. Build the storefront.
 6. Run full-stack verification.
 
-Payment and CI/CD remain deferred. Task 19A completed the Milestone 5 backend except reviews and guest access; the next step is in Section 20.8. Task 15B (screens) waits for step 4.
+Payment and CI/CD remain deferred. Task 19A built the remaining Milestone 5 backend; Task 20A (Section 21) verified the whole backend (step 2) and recorded what is still missing or blocked. Step 3 depends on the deployment items of Section 21.6. Task 15B (screens) waits for step 4.
 
 ## 16. Task 15A — Milestone 2 Catalog and Inventory Backend
 
-Status: **implemented and verified locally; not committed.** Backend only: no frontend page, CI/CD change, payment work, or deployment infrastructure. Full evidence and the frontend handoff: [TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md](08-development/TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md).
+Status: **implemented and verified locally; committed as `14b57d0`.** Backend only: no frontend page, CI/CD change, payment work, or deployment infrastructure. Full evidence and the frontend handoff: [TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md](08-development/TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md).
 
 ### 16.1 Delivered
 
@@ -442,7 +443,7 @@ The services and events these need (`InventoryReservations.consume` and `release
 
 ## 18. Task 17A — Order Fulfillment, Delivery, and Pickup Backend
 
-Status: **implemented and verified locally; not committed.** Backend only: no frontend page, payment gateway, CI/CD change, or AWS work. Full evidence, findings closure matrix, and frontend handoff: [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md).
+Status: **implemented and verified locally; committed as `2be56bf`.** Backend only: no frontend page, payment gateway, CI/CD change, or AWS work. Full evidence, findings closure matrix, and frontend handoff: [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md).
 
 ### 18.1 Delivered
 
@@ -552,7 +553,7 @@ Task 19A — remaining Milestone 5 backend: order expiry (SM-02 EXPIRED) once a 
 
 ## 20. Task 19A — Reporting, Analytics, Notifications, Scheduled Operations, and Backend Remediation
 
-Status: **implemented and verified locally; not committed.** Backend only: no frontend page, payment gateway, refund, CI/CD change or AWS work. Full evidence, metric catalogue, findings closure matrix, frontend handoff and Task 20A checklist: [TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](08-development/TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md).
+Status: **implemented and verified locally; committed as `1650636`.** Backend only: no frontend page, payment gateway, refund, CI/CD change or AWS work. Full evidence, metric catalogue, findings closure matrix, frontend handoff and Task 20A checklist: [TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](08-development/TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md).
 
 ### 20.1 Delivered
 
@@ -599,7 +600,7 @@ Business Owner gains REPORT_SALES and REPORT_EXPORT; Accountant gains REPORT_SAL
 
 ### 20.6 Known Limitations
 
-Exports are built in memory up to the row limit, not streamed. Category reports use the current classification. With several instances, the ledger check audits a mismatch once per instance that runs. Khmer message drafts need review (F-07). No metrics export or external alerting. Performance was measured on one machine with synthetic data only. Not production ready.
+Exports are built in memory up to the row limit, not streamed. Category reports use the current classification. With several instances, the ledger check audited a mismatch once per instance that ran (fixed in Task 20A, Section 21). Khmer message drafts need review (F-07). No metrics export or external alerting. Performance was measured on one machine with synthetic data only. Not production ready.
 
 ### 20.7 Also Changed
 
@@ -609,7 +610,54 @@ Exports are built in memory up to the row limit, not streamed. Category reports 
 
 Task 20A, the backend completion review: role-permission matrix review, the open findings, launch configuration and production-readiness checks, before the manual AWS deployment and the screens (Section 15).
 
-## 21. Revision History
+## 21. Task 20A — Backend Integration, Security Verification, and Acceptance
+
+Full evidence: [TASK_20A_BACKEND_ACCEPTANCE_REPORT.md](08-development/TASK_20A_BACKEND_ACCEPTANCE_REPORT.md). Supporting documents: requirements traceability, findings closure, API inventory, role-permission matrix, configuration inventory, deployment readiness checklist (all in `docs/08-development/`), and the AWS deployment handoff ([AWS_DEPLOYMENT_HANDOFF.md](09-deployment/AWS_DEPLOYMENT_HANDOFF.md)).
+
+### 21.1 Verification (local, 2026-12-08)
+
+| Check | Result |
+|---|---|
+| Baseline `1650636` | Equal to `origin/main`; `./mvnw -B -ntp verify` exit 0, 389 tests; patch exports reproduce the committed trees exactly |
+| Final `./mvnw -B -ntp verify` | See the acceptance report for the final count (396 tests before the last added test; 0 failures, 0 errors, 0 skipped) |
+| HTTP acceptance | Workflows A to G plus security probes through the real API on a disposable database: 124/124 checks, re-run after all fixes |
+| Container | Production image built and started; unsafe or missing settings refused at start; only health exposed; security headers present |
+| Backup and restore | Rehearsed on disposable databases: identical table fingerprints, migrations, grants and ledger after restore |
+| Scans | Maven dependencies: 0 known advisories (OSV). Container base: 18 Alpine advisories, fixed in the Dockerfile, 0 after |
+| Load | Local laptop only, not production capacity: browsing about 3,200 requests/s with p99 37 ms and no errors |
+
+### 21.2 Fixed in Task 20A
+
+One high finding (SR-01, staff account takeover through setup links, email change and reactivation, now behind independent approval), four medium security findings (SR-02 role widening by an approver holding the role, SR-03 throttle race, SR-04 unbounded password hashing, SR-05 audit flooding), two low or informational ones (SR-08, SR-09), duplicate integrity-check runs across instances (F-19A-03), three production fail-safe gaps, the container base image advisories, and the permission locks left after owner decisions. Each fix has a test. No migration was added; no security control or test was removed.
+
+### 21.3 Business Decisions Made by the Project Owner (2026-12-08)
+
+| Decision | Outcome |
+|---|---|
+| Staff account changes (SR-01) | For staff holding sensitive permissions, setup links, sign-in email changes and reactivation need independent ACCESS_APPROVE approval |
+| Permission locks | RETURN_DECIDE, SALES_HOLD_MANAGE and PAYMENT_RECORD assignable through the approved role workflow; TRANSFER_APPROVE kept reserved (UBD-61) |
+| Production media storage | The object-storage (S3) adapter is a dependency of the deployment task; not built in Task 20A |
+| Omitted requirements | Account closure (FR-ACC-013), staff customer administration (FR-ADM-004) and in-app notifications (FR-NOT-007) deferred |
+
+### 21.4 Still Open (no value or decision invented)
+
+Production email provider and guest messages (UBD-25), guest order tracking (UBD-16), the adjustment approver (UBD-45, design default never confirmed), order access for the Business Owner and Administrator, data migration (FR-MIG, not built and never deferred by the owner), the remaining decisions of Section 8.
+
+### 21.5 Readiness
+
+| Area | Classification |
+|---|---|
+| Backend development completion | Conditionally ready (owner-deferred items; FR-MIG, FR-STA-005 and part of FR-INV-011 need an owner decision) |
+| Local integration acceptance | Ready |
+| Manual AWS learning or staging deployment | Conditionally ready (product images need the S3 adapter; email needs UBD-25; proxy and database settings of the deployment checklist) |
+| Production deployment | Not ready |
+| Frontend integration | Ready, with the dependencies listed in the frontend handoff |
+
+### 21.6 Recommended Next Step
+
+Owner review of Task 20A. Then the deployment task: the S3 adapter, the email decision, and the manual AWS deployment of the learning or staging profile.
+
+## 22. Revision History
 
 | Version | Date | Description |
 |---|---|---|
@@ -621,3 +669,4 @@ Task 20A, the backend completion review: role-permission matrix review, the open
 | 1.5 | 2026-12-08 | Task 17A: fulfillment, delivery, and pickup backend delivered, verification, owner decisions UBD-19 (minimal), UBD-25 (interim), BA-A04, BA-A06, local start fixed, limitations, recommended next task (Section 18); Task 16A committed. |
 | 1.6 | 2026-12-08 | Task 18A: cancellation, returns, and support backend delivered, verification, owner decisions on reviews, support scope, paid cancellation, and return decisions, limitations, recommended next task (Section 19); Task 17A committed. |
 | 1.7 | 2026-12-08 | Task 19A: reporting, analytics, notifications, and scheduled operations backend delivered, verification, owner decisions on the return period, sales figures, additional analytics, after-sales messages, export, and timezone, limitations, next step (Section 20); Task 18A committed. |
+| 1.8 | 2026-12-08 | Task 20A: backend verification, security fixes, owner decisions on staff account changes, permission locks, media storage and omitted requirements, readiness (Section 21); Task 19A committed. |

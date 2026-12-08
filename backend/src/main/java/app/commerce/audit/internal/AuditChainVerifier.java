@@ -73,7 +73,7 @@ public class AuditChainVerifier {
 
     @Scheduled(cron = "${app.audit.chain-verification-cron:0 30 2 * * *}", zone = "UTC")
     void verifyDaily() {
-        jobs.run("audit-chain-verification", () -> {
+        jobs.runOnce("audit-chain-verification", java.time.Duration.ofMinutes(30), () -> {
             Optional<Long> broken = firstBreak();
             if (broken.isPresent()) {
                 log.error("Audit chain verification failed at sequence number {}", broken.get());

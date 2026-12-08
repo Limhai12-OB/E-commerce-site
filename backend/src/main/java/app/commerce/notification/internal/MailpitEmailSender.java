@@ -9,7 +9,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
 /**
- * Local delivery to Mailpit (a development mail catcher started by {@code infra/compose.yaml}), active only with the
+ * Local delivery to Mailpit (a development mail catcher started by the repository's {@code docker-compose.yml}), active only with the
  * {@code dev-notifications} profile. ProductionSafetyCheck refuses to start production with this profile, so
  * production never falls back to it.
  */

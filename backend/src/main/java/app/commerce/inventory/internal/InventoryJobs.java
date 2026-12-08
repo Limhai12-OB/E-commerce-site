@@ -24,7 +24,7 @@ class InventoryJobs {
 
     @Scheduled(cron = "${app.inventory.ledger-check-cron:0 30 2 * * *}", zone = "Asia/Phnom_Penh")
     void ledgerCheck() {
-        jobs.run("inventory-ledger-check", () -> {
+        jobs.runOnce("inventory-ledger-check", java.time.Duration.ofMinutes(30), () -> {
             InventoryQueryService.LedgerCheck result = queries.scheduledLedgerCheck();
             if (!result.consistent()) {
                 throw new ScheduledJobs.FindingException("inventory ledger mismatch");

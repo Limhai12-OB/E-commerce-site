@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-001 |
 | Title | Development Plan, Coding Standards, and Definition of Done |
-| Version | 1.5 |
+| Version | 1.6 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -34,6 +34,8 @@ The project owner decided to complete the whole backend before more frontend wor
 4. Build the admin frontend.
 5. Build the storefront.
 6. Run full-stack verification.
+
+Status of step 2 (2026-12-08): Task 20A verified the whole backend locally and fixed the findings it could without new business decisions (TASK_20A_BACKEND_ACCEPTANCE_REPORT.md). Step 3 needs the object-storage adapter (owner decision: part of the deployment task) and, for customer email, a decision on UBD-25. Account closure (FR-ACC-013, Milestone 3) was deferred by the owner in Task 20A, so the Milestone 3 backend is complete except that requirement.
 
 Payment (online methods, ADR-013) and CI/CD remain deferred by the owner. The milestone contents in Section 4 are unchanged; only their order of work changes. Frontend tasks (15B, the screens of Milestones 3 and 4) wait until step 4.
 
@@ -148,8 +150,8 @@ flowchart LR
 | Acceptance | AC-CAN-001 to AC-CAN-005, AC-RET-001 to AC-RET-005, AC-SPT-001 to AC-SPT-003, AC-NOT-002 to AC-NOT-005, AC-RPT-001, AC-RPT-002, AC-RPT-004, AC-RPT-005, AC-PRV-001 to AC-PRV-003, AC-SEC-013, AC-AVL-002, AC-AVL-003 |
 | Completion | Definition of Done |
 | Business blockers | UBD-20 (returns), UBD-25 (external notifications), UBD-27 (return decision role), UBD-29 (retention), BA-A02 (oversight) |
-| Status (2026-12-08, Task 18A) | Task 18A implemented and verified locally (backend only): `aftersales` (customer and staff cancellation, failed-delivery recovery, returns, receipt and inspection) and `support` (contact form, inquiry handling), and the ORDER_CANCELLED message. Owner decisions 2026-12-08: reviews deferred, contact form only, no paid cancellation until refunds exist, RETURN_DECIDE to Order Manager (UBD-27 settled for now). Not yet done: frontend screens, other after-sales messages (no approved texts), reporting, order expiry, guest requests (UBD-25), return period (UBD-20). |
-| Status (2026-12-08, Task 19A) | Task 19A implemented and verified locally (backend only, uncommitted): `reporting` (overview, 11 operational reports, performance, operational sales figures, alerts, CSV export with REPORT_EXPORT), after-sales and inquiry messages, notification attempt history and administration (EP-NOT-01, EP-NOT-02), recorded scheduled jobs and a low-stock monitor, and the return period setting. Owner decisions 2026-12-08: return period blocked until set, operational sales only, additional analytics, after-sales messages, REPORT_EXPORT, Asia/Phnom_Penh. Remaining in Milestone 5: reviews (deferred), guest requests (UBD-25), screens. See TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md |
+| Status (2026-12-08, Task 18A) | Task 18A implemented and verified locally (backend only): `aftersales` (customer and staff cancellation, failed-delivery recovery, returns, receipt and inspection) and `support` (contact form, inquiry handling), and the ORDER_CANCELLED message. Owner decisions 2026-12-08: reviews deferred, contact form only, no paid cancellation until refunds exist, RETURN_DECIDE to Order Manager (an interim role decision; UBD-27 itself stays open). Not yet done: frontend screens, other after-sales messages (no approved texts), reporting, order expiry, guest requests (UBD-25), return period (UBD-20). |
+| Status (2026-12-08, Task 19A) | Task 19A implemented and verified locally (backend only, committed `1650636`): `reporting` (overview, 11 operational reports, performance, operational sales figures, alerts, CSV export with REPORT_EXPORT), after-sales and inquiry messages, notification attempt history and administration (EP-NOT-01, EP-NOT-02), recorded scheduled jobs and a low-stock monitor, and the return period setting. Owner decisions 2026-12-08: return period blocked until set, operational sales only, additional analytics, after-sales messages, REPORT_EXPORT, Asia/Phnom_Penh. Remaining in Milestone 5: reviews (deferred), guest requests (UBD-25), staff customer administration (FR-ADM-004) and in-app notifications (FR-NOT-007), both deferred by the owner in Task 20A, screens. See TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md |
 
 ### 4.7 Milestone 6 — Financial and Launch Readiness
 
@@ -266,3 +268,4 @@ A change is done only when every applicable item holds:
 | 1.3 | 2026-12-08 | Task 17A: Milestone 4 backend status (Section 4.5). Not approved. |
 | 1.4 | 2026-12-08 | Task 18A: Milestone 5 backend status (Section 4.6). Not approved. |
 | 1.5 | 2026-12-08 | Task 19A: Milestone 5 backend status (Section 4.6). Not approved. |
+| 1.6 | 2026-12-08 | Task 20A: status of step 2 (Section 2.1), Milestone 5 remaining items, correction of the UBD-27 wording (Section 4.6). Not approved. |

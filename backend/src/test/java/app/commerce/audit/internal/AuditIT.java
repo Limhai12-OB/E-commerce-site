@@ -95,4 +95,20 @@ class AuditIT extends PostgresIntegrationTest {
             .andExpect(jsonPath("$.items").isEmpty());
         other.browser().get("/api/v1/admin/audit-records").andExpect(status().isForbidden());
     }
+
+    /**
+     * AC-SEC-008: refused requests are audited as ACCESS_DENIED with the actor and the request. Task 20A (SR-05): at
+     * most AccessDeniedAuditRecorder.LIMIT records per principal per window; every request is still refused.
+     */
+    @Test
+    void refusedRequestsAreAuditedWithinABoundPerPrincipal() throws Exception {
+        StaffLogin.Signed admin = StaffLogin.signedIn(mvc, accounts, "ADMINISTRATOR");
+        for (int i = 0; i < AccessDeniedAuditRecorder.LIMIT + 5; i++) {
+            admin.browser().get("/api/v1/admin/audit-records").andExpect(status().isForbidden());
+        }
+        assertThat(jdbc.sql("""
+                select count(*) from audit_record where action = 'ACCESS_DENIED' and actor_id = :id
+                and outcome = 'DENIED' and resource_id = 'GET /api/v1/admin/audit-records'""")
+            .param("id", admin.staff().id()).query(Long.class).single()).isEqualTo(AccessDeniedAuditRecorder.LIMIT);
+    }
 }

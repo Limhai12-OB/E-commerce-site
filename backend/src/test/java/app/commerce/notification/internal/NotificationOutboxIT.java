@@ -171,6 +171,24 @@ class NotificationOutboxIT extends MailpitIntegrationTest {
             .isTrue();
     }
 
+    /** Task 20A: a permanent transport failure (for example a refused address) ends the message at once, no retry. */
+    @Test
+    void aPermanentFailureIsNotRetried() {
+        TestAccounts.Customer customer = accounts.customer();
+        AccountMessages.Message queued = message(customer, "permanent-secret", clock.instant().plus(Duration.ofHours(6)));
+        transactions.executeWithoutResult(status -> messages.queueEmail(queued));
+        EmailSender refusing = (to, subject, body) -> {
+            throw new EmailSender.DeliveryException("RECIPIENT_REJECTED", true, null);
+        };
+        worker.deliver(refusing, claimOurs(queued.dedupKey(), (to, subject, body) -> { }));
+        assertThat(state(queued.dedupKey())).isEqualTo("FAILED");
+        assertThat(jdbc.sql("""
+                select n.secret_ciphertext is null and n.last_error_category = 'RECIPIENT_REJECTED'
+                    and (select count(*) from notification_attempt a where a.notification_id = n.id) = 1
+                from notification n where dedup_key = :k""").param("k", queued.dedupKey()).query(Boolean.class)
+            .single()).isTrue();
+    }
+
     /** Claims batches until this test's message is among them; messages left by other tests are discarded. */
     private DeliveryWorker.Claimed claimOurs(String dedupKey, EmailSender discard) {
         for (int round = 0; round < 20; round++) {

@@ -72,7 +72,8 @@ class ApprovalController {
     ResponseEntity<Map<String, Object>> execute(@PathVariable UUID id,
             @RequestHeader(value = "If-Match", required = false) String ifMatch) {
         ApprovalService.ExecutionResult result = approvals.execute(id, Versions.required(ifMatch));
-        return ResponseEntity.ok().eTag(Versions.etag(result.request().version()))
+        // A result may carry a one-time secret (an approved setup link, Task 20A SR-01): never stored by caches.
+        return ResponseEntity.ok().eTag(Versions.etag(result.request().version())).header("Cache-Control", "no-store")
             .body(Map.of("request", result.request(), "state", result.request().state(), "result", result.result()));
     }
 

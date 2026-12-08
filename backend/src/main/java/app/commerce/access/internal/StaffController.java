@@ -80,10 +80,16 @@ class StaffController {
         return ResponseEntity.ok().eTag(Versions.etag(detail.version())).body(detail);
     }
 
+    /** Task 20A (SR-01): 202 with the approval request when an email change of a sensitive account needs one. */
     @PatchMapping("/{id}")
-    ResponseEntity<StaffManagementService.StaffDetail> update(@PathVariable UUID id,
+    ResponseEntity<?> update(@PathVariable UUID id,
             @RequestHeader(value = "If-Match", required = false) String ifMatch, @Valid @RequestBody UpdateStaff body) {
-        var detail = staff.update(id, Versions.required(ifMatch), body.email(), body.fullName());
+        var result = staff.update(id, Versions.required(ifMatch), body.email(), body.fullName());
+        var detail = result.staff();
+        if (result.emailChangeRequest() != null) {
+            return ResponseEntity.status(HttpStatus.ACCEPTED).eTag(Versions.etag(detail.version()))
+                .body(Map.of("staff", detail, "approvalRequest", result.emailChangeRequest()));
+        }
         return ResponseEntity.ok().eTag(Versions.etag(detail.version())).body(detail);
     }
 
@@ -94,11 +100,15 @@ class StaffController {
         return ResponseEntity.ok().eTag(Versions.etag(detail.version())).body(detail);
     }
 
+    /** Task 20A (SR-01): 202 with the approval request when the account holds sensitive permissions. */
     @PostMapping("/{id}/reactivation")
-    ResponseEntity<StaffManagementService.StaffDetail> reactivate(@PathVariable UUID id,
+    ResponseEntity<?> reactivate(@PathVariable UUID id,
             @RequestHeader(value = "If-Match", required = false) String ifMatch, @Valid @RequestBody Reason body) {
-        var detail = staff.reactivate(id, Versions.required(ifMatch), body.reason());
-        return ResponseEntity.ok().eTag(Versions.etag(detail.version())).body(detail);
+        var result = staff.reactivate(id, Versions.required(ifMatch), body.reason());
+        if (result.request() != null) {
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(result.request());
+        }
+        return ResponseEntity.ok().eTag(Versions.etag(result.staff().version())).body(result.staff());
     }
 
     @PostMapping("/{id}/session-revocations")
@@ -106,11 +116,14 @@ class StaffController {
         return Map.of("sessionsEnded", staff.revokeSessions(id, body.reason()));
     }
 
+    /** Task 20A (SR-01): 202 with the approval request when the account holds sensitive permissions. */
     @PostMapping("/{id}/credential-setups")
-    ResponseEntity<StaffCredentialIssuer.SetupLink> issueSetupLink(@PathVariable UUID id,
-            @Valid @RequestBody Reason body) {
-        return ResponseEntity.status(HttpStatus.CREATED).header("Cache-Control", "no-store")
-            .body(staff.issueSetupLink(id, body.reason()));
+    ResponseEntity<?> issueSetupLink(@PathVariable UUID id, @Valid @RequestBody Reason body) {
+        var result = staff.issueSetupLink(id, body.reason());
+        if (result.request() != null) {
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(result.request());
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).header("Cache-Control", "no-store").body(result.link());
     }
 
     @PostMapping("/{id}/role-change-requests")
