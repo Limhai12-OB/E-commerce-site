@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | SA-003 |
 | Title | Security Architecture |
-| Version | 1.3 |
+| Version | 1.4 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -477,6 +477,37 @@ These are proposed technical values, not owner decisions. Excess requests answer
 - A trigger keeps reservations from leaving a final state and from being deleted.
 - Lock timeouts, deadlocks, and serialization failures answer 503 `TRY_AGAIN` with no partial effect.
 
+## 15C. Fulfillment and Pickup Implementation Notes (Task 17A)
+
+Details: [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 9 and 17.
+
+**Pickup codes (Section 8, ADR-009):**
+
+- 8 digits from `SecureRandom`, stored as AES-256-GCM ciphertext (associated data `pickup-code:<fulfillmentId>`, data key version) and an HMAC-SHA-256 lookup value.
+- Never in staff views, audit records, message payloads, messages or logs.
+- Shown only to the owning customer, `no-store`.
+
+**Guessing limits (proposed TGT-20, technical values):**
+
+- 5 failed verifications per order flag it, raise an order exception, and refuse even the right code until a manager clears the flag with a reason.
+- 10 failures per staff member in 10 minutes give 429 (throttle `PICKUP_CODE_STAFF`).
+- Refusals are returned after the transaction commits, so failures always count.
+
+**Handover:**
+
+- Verification issues a 10-minute token bound to the verifying staff member. Only its HMAC is stored.
+- Collection requires the token, payment PAID and the collector's name.
+- The code is single use.
+
+**Second factor:** Order Manager now holds PAYMENT_RECORD (sensitive since Milestone 1), so it needs the second factor.
+
+**Personal data:**
+
+- Collector names, delivery party names and phones are not audited.
+- Every fulfillment response is `no-store`.
+
+**Object-level access:** another customer's pickup code gives 404.
+
 ## 16. Revision History
 
 | Version | Date | Description |
@@ -485,3 +516,4 @@ These are proposed technical values, not owner decisions. Excess requests answer
 | 1.1 | 2026-12-07 | Task 14: Section 15, Milestone 1 implementation notes (values, limitations, production configuration); Task 14.1: throttle security events, early refusal of unsafe production start-up. Not approved. |
 | 1.2 | 2026-12-08 | Task 15A: Section 15A, product image controls as implemented, catalog and inventory authorization, data integrity, public catalog exposure. Not approved. |
 | 1.3 | 2026-12-08 | Task 16A: Section 15B, store routes, guest cart token, object-level access, price integrity, abuse limits, personal data in orders. Not approved. |
+| 1.4 | 2026-12-08 | Task 17A: Section 15C, pickup code storage and limits, staff-bound verification token, Order Manager second factor, personal data in fulfillment. Not approved. |

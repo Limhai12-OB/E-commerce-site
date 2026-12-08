@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | WF-001 |
 | Title | Core Technical Workflows and State Models |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -665,9 +665,31 @@ Differences from Sections 3 and 4:
 | 6 | SM-02 | All transitions | Only placement and PLACED to CONFIRMED have workflows. The others are checked by the state machine (`OrderStates`) for the fulfillment and after-sales modules | Delivery, pickup, cancellation, and return workflows are outside Task 16A |
 | 7 | SM-04 | Reservation created, consumed, or released | All three exist as services. Only creation is reachable from an endpoint until fulfillment and cancellation are built | As row 6 |
 
+## 6B. Fulfillment, Delivery, and Pickup Workflows as Implemented (Task 17A)
+
+Details: [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 7 to 10.
+
+| Ref | Item | As implemented | Not implemented |
+|---|---|---|---|
+| SM-02 | Order | CONFIRMED → IN_FULFILLMENT at the first preparation step; IN_FULFILLMENT → COMPLETED when delivered or collected and payment is PAID; history with actor | CANCELLED and EXPIRED (cancellation workflow, Task 18A) |
+| SM-05 | Delivery | AWAITING_PREPARATION → PREPARED → ASSIGNED → OUT_FOR_DELIVERY → DELIVERED or FAILED; FAILED → OUT_FOR_DELIVERY (reschedule) | CANCELLED, RETURNED_TO_BUSINESS |
+| SM-06 | Pickup | AWAITING_PREPARATION → READY_FOR_PICKUP → UNCOLLECTED (first reminder, BA-A04) → COLLECTED; READY_FOR_PICKUP → COLLECTED | CANCELLED, RETURNED_TO_STOCK |
+| SM-04 | Reservation | ACTIVE → CONSUMED at dispatch (`DISPATCHED`) or collection (`COLLECTED`), all lines in one transaction, recorded in history | Release by cancellation (Task 18A) |
+| Payment | AWAITING_PAYMENT → PAID | Recorded by staff at handover (EP-ORD-11), full amount once (UBD-19 minimal) | Partial payments, refunds, reconciliation |
+
+**Workflow rules:**
+
+- Fulfillment is created in the confirmation transaction; repeats are ignored; a recovery endpoint exists.
+- Preparation is complete only when every line is prepared in full (no partial fulfillment or substitution).
+- A failed delivery keeps the deduction. Rescheduling never deducts again.
+- Pickup codes: 8 digits, shown only to the owning customer. 5 wrong codes lock the order for review. Collection needs a staff-bound token and records the collector's name (BA-A06).
+- Uncollected orders wait without a deadline. Nothing is released automatically (FR-PUP-010).
+- Guests cannot choose pickup until UBD-25 is decided (owner decision 2026-12-08).
+
 ## 7. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial workflows for Task 12. Not approved. |
 | 1.1 | 2026-12-08 | Task 16A: Section 6A, order placement, reservation, and confirmation as implemented, with owner decisions UBD-14, UBD-56, UBD-58. Not approved. |
+| 1.2 | 2026-12-08 | Task 17A: Section 6B, SM-02, SM-05, SM-06, SM-04 consumption and offline payment as implemented, with owner decisions UBD-19 (minimal), UBD-25 (interim), BA-A04, BA-A06. Not approved. |

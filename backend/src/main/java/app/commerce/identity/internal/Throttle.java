@@ -48,7 +48,9 @@ class Throttle {
         /** Order placements per network address (Task 16A engineering value, SECURITY_ARCHITECTURE.md 15B). */
         ORDER_PLACEMENT_SOURCE(Kind.WINDOW, 20, Duration.ofMinutes(10)),
         /** Cart changes per network address (Task 16A engineering value). */
-        CART_CHANGE_SOURCE(Kind.WINDOW, 300, Duration.ofMinutes(10));
+        CART_CHANGE_SOURCE(Kind.WINDOW, 300, Duration.ofMinutes(10)),
+        /** Wrong pickup codes per staff member (Task 17A engineering value, SECURITY_ARCHITECTURE.md Section 8). */
+        PICKUP_CODE_STAFF(Kind.WINDOW, 10, Duration.ofMinutes(10));
 
         final Kind kind;
         final int limit;

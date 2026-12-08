@@ -23,4 +23,14 @@ class RequestLimitsService implements RequestLimits {
     public void countCartChange(String sourceAddress) {
         throttle.count(Throttle.Scope.CART_CHANGE_SOURCE, sourceAddress);
     }
+
+    @Override
+    public void checkPickupCodeVerification(String staffId) {
+        throttle.check(Throttle.Scope.PICKUP_CODE_STAFF, staffId);
+    }
+
+    @Override
+    public void countPickupCodeFailure(String staffId) {
+        throttle.failure(Throttle.Scope.PICKUP_CODE_STAFF, staffId);
+    }
 }

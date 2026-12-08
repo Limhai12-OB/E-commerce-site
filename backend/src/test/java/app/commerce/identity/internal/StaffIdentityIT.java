@@ -49,7 +49,7 @@ class StaffIdentityIT extends PostgresIntegrationTest {
 
     @Test
     void staffWithoutSensitivePermissionsSignInWithThePasswordAlone() throws Exception {
-        TestAccounts.Staff staff = accounts.staff("ORDER_MANAGER");
+        TestAccounts.Staff staff = accounts.staffWithoutSensitivePermissions();
         Browser browser = signIn(staff, "FULL");
         browser.get("/api/v1/admin/me").andExpect(status().isOk())
             .andExpect(jsonPath("$.email").value(staff.email()))
@@ -195,7 +195,7 @@ class StaffIdentityIT extends PostgresIntegrationTest {
 
     @Test
     void gainingASensitivePermissionMidSessionRequiresTheSecondFactorFirst() throws Exception {
-        TestAccounts.Staff staff = accounts.staff("ORDER_MANAGER");
+        TestAccounts.Staff staff = accounts.staffWithoutSensitivePermissions();
         Browser browser = signIn(staff, "FULL");
         browser.get("/api/v1/admin/me").andExpect(status().isOk());
         accounts.grant(staff.id(), "ADMINISTRATOR");
@@ -338,7 +338,7 @@ class StaffIdentityIT extends PostgresIntegrationTest {
 
     @Test
     void staffPasswordChangeEndsOtherSessions() throws Exception {
-        TestAccounts.Staff staff = accounts.staff("ORDER_MANAGER");
+        TestAccounts.Staff staff = accounts.staffWithoutSensitivePermissions();
         Browser one = signIn(staff, "FULL");
         Browser two = signIn(staff, "FULL");
         one.post("/api/v1/admin/me/password", """

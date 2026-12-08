@@ -46,7 +46,9 @@ class CheckoutController {
 
     @GetMapping(STORE + "/checkout/options")
     ResponseEntity<CheckoutService.OptionsView> options() {
-        return ok(checkout.options());
+        boolean customer = app.commerce.shared.security.CurrentPrincipal.authentication()
+            .map(a -> a.getPrincipal() instanceof app.commerce.shared.security.CustomerPrincipal).orElse(false);
+        return ok(checkout.options(customer));
     }
 
     @PostMapping(STORE + "/checkout/quotes")

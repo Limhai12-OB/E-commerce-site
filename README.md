@@ -3,14 +3,15 @@
 Single-business e-commerce platform for a retailer in Phnom Penh: a Khmer-first customer storefront, an English
 administration dashboard, and a Spring Boot modular monolith on PostgreSQL.
 
-> **Status: backend in progress (Task 16A: cart, checkout, orders, and inventory reservations).** Customer accounts,
-> staff sign-in with a second factor, roles and permissions, approvals, the audit log, and business settings are built
-> and have screens. The catalog, inventory, cart, checkout (free delivery or pickup, paid in cash on delivery or at
-> pickup), order placement with stock reservation, and staff order confirmation exist as backend APIs only. The project
-> owner is completing the whole backend first, then deploying it to AWS manually, then building the screens. There is
-> no delivery or pickup workflow, cancellation, return, or online payment yet, and the system is not
-> production-ready. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
-> [Task 16A report](docs/08-development/TASK_16A_BACKEND_IMPLEMENTATION_REPORT.md).
+> **Status: backend in progress (Task 17A: order fulfillment, delivery, and pickup).** Customer accounts, staff
+> sign-in with a second factor, roles and permissions, approvals, the audit log, and business settings are built and
+> have screens. The catalog, inventory, cart, checkout (free delivery, or pickup for signed-in customers, paid in cash
+> on delivery or at pickup), order placement with stock reservation, staff confirmation, preparation, delivery and
+> pickup with stock deduction at handover, pickup codes, offline payment recording, and order completion exist as
+> backend APIs only. The project owner is completing the whole backend first, then deploying it to AWS manually, then
+> building the screens. There is no cancellation, return, guest order tracking, or online payment yet, and the system
+> is not production-ready. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
+> [Task 17A report](docs/08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md).
 
 ## Repository Layout
 
@@ -86,9 +87,8 @@ The Next.js development servers forward `/api/v1/store/**` and `/api/v1/public/*
 | http://localhost:8025 | Mailpit inbox, with `scripts/dev.sh db-up --mail` |
 | http://localhost:9090 | S3Mock, with `scripts/dev.sh db-up --storage` |
 
-Known issue: with the local profile the backend does not start unless `APP_MEDIA_ROOT` is an absolute path (the
-relative default `../var/media` cannot be bound). Start it with `APP_MEDIA_ROOT=$PWD/var/media scripts/dev.sh backend`
-until this is fixed ([PROJECT_STATUS.md](docs/PROJECT_STATUS.md) Section 17.5).
+`scripts/dev.sh` sets `APP_MEDIA_ROOT` to the absolute path `var/media` in the repository when it is not set (fixed in
+Task 17A); an explicit `APP_MEDIA_ROOT` is kept.
 
 Before checkout offers anything, create a service area (`POST /api/v1/admin/service-areas`) and the pickup location
 (`POST /api/v1/admin/pickup-locations`) as a staff member with `SETTINGS_MANAGE`; no area or location is seeded.
@@ -165,7 +165,8 @@ Start with [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and the
 [Milestone 1 acceptance report](docs/08-development/MILESTONE_01_ACCEPTANCE_REPORT.md), the
 [Task 15A report](docs/08-development/TASK_15A_BACKEND_IMPLEMENTATION_REPORT.md) (catalog and inventory API, frontend
 handoff), the [Task 16A report](docs/08-development/TASK_16A_BACKEND_IMPLEMENTATION_REPORT.md) (cart, checkout, orders,
-reservations), then [ARCHITECTURE.md](docs/04-system-architecture/ARCHITECTURE.md),
+reservations), the [Task 17A report](docs/08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md) (fulfillment,
+delivery, pickup), then [ARCHITECTURE.md](docs/04-system-architecture/ARCHITECTURE.md),
 [MODULE_DESIGN.md](docs/04-system-architecture/MODULE_DESIGN.md),
 [DEVELOPMENT_PLAN.md](docs/08-development/DEVELOPMENT_PLAN.md), and
 [UI_DESIGN_SYSTEM.md](docs/03-product-design/UI_DESIGN_SYSTEM.md). Security controls as implemented:

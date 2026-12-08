@@ -106,7 +106,7 @@ class SessionSecurityIT extends PostgresIntegrationTest {
 
     @Test
     void staffSessionsEndAfterTheirShorterAbsoluteLifetime() throws Exception {
-        Browser browser = StaffLogin.full(mvc, accounts, accounts.staff("ORDER_MANAGER"), null);
+        Browser browser = StaffLogin.full(mvc, accounts, accounts.staffWithoutSensitivePermissions(), null);
         clock.advance(Duration.ofHours(8).plusMinutes(1));
         browser.get("/api/v1/admin/me").andExpect(status().isUnauthorized());
     }
@@ -114,7 +114,7 @@ class SessionSecurityIT extends PostgresIntegrationTest {
     @Test
     void staffSessionsEndAfterTheirShorterIdlePeriod() throws Exception {
         // AC-SEC-007, TGT-16 (proposed): 15 minutes idle for staff, against 60 minutes for customers.
-        TestAccounts.Staff staff = accounts.staff("ORDER_MANAGER");
+        TestAccounts.Staff staff = accounts.staffWithoutSensitivePermissions();
         Browser browser = StaffLogin.full(mvc, accounts, staff, null);
         // Spring Session measures inactivity against the wall clock: move the last access back instead of waiting.
         jdbc.sql("update spring_session set last_access_time = last_access_time - 840000 where principal_name = :name")

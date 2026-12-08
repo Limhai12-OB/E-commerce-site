@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | API-001 |
 | Title | REST API Specification |
-| Version | 1.3 |
+| Version | 1.4 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -701,6 +701,44 @@ Owner decisions of 2026-12-08 that shape these endpoints:
 - Lock timeouts, deadlocks, and serialization failures on any endpoint now answer 503 `TRY_AGAIN` with `Retry-After: 1` instead of 500.
 - EP-CHK-03 answers 404 `CART_NOT_FOUND` both for an empty cart and for a `cartId` that is not the caller's, so cart identifiers cannot be probed.
 
+## 7D. Fulfillment, Delivery, Pickup, and Offline Payment Backend Status (Task 17A)
+
+Task 17A implements 27 endpoints: 20 from the catalogue and 7 added. No frontend uses them yet. The catalogue in Section 6 is unchanged. Request and response shapes, validation, error codes and examples are in [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 5 and 20.
+
+### 7D.1 From the Catalogue
+
+EP-FUL-01 to EP-FUL-03, EP-DLV-01 to EP-DLV-08, EP-PUP-01 to EP-PUP-05, and EP-ORD-08 to EP-ORD-11. Paths and permissions are as catalogued.
+
+**Notes:**
+
+- **EP-ORD-11:** records the full amount once, at handover only (UBD-19 minimal, owner decision 2026-12-08).
+- **EP-DLV-04:** has no attempt limit (UBD-19 open).
+- **EP-DLV-08:** has no cash columns.
+- **EP-PUP-05:** accepts KEEP_WAITING only.
+
+### 7D.2 Added in Task 17A
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| POST | `/api/v1/admin/fulfillments` | `FULFILLMENT_MANAGE` | Recovery: create the fulfillment of a confirmed order (201) or return it (200) |
+| GET | `/api/v1/admin/fulfillments/{id}/history` | `ORDER_VIEW` | Assignments, attempts, follow-ups |
+| POST | `/api/v1/admin/fulfillments/{id}/preparation-start` | `FULFILLMENT_MANAGE` | Start preparation (order → IN_FULFILLMENT) |
+| PUT | `/api/v1/admin/fulfillments/{id}/lines/{orderLineId}` | `FULFILLMENT_MANAGE` | Record prepared quantity |
+| GET | `/api/v1/admin/delivery-parties/{id}` | `FULFILLMENT_MANAGE` | Read a party with its ETag |
+| POST | `/api/v1/admin/pickups/{id}/code-flag-clearance` | `ORDER_MANAGE` | Lift the lock after repeated wrong codes, with a reason |
+| GET | `/api/v1/store/orders/{reference}/pickup-code` | Customer (owner) | Show the pickup code; 404 for others |
+
+### 7D.3 Changed Behaviour
+
+- **Checkout options and placement:** pickup is offered to signed-in customers only (`unavailableReason: SIGN_IN_REQUIRED`; 422 `PICKUP_REQUIRES_SIGN_IN`) until UBD-25 is decided.
+- **Order views:** order views show `fulfillment.state`. Pickup orders show `pickupLocation.source`: `ORDER_SNAPSHOT`, or `CURRENT_LOCATION` for orders placed before Task 17A.
+
+### 7D.4 Not Implemented
+
+- EP-GST (guest access): blocked by UBD-25.
+- EP-CAN and EP-RET: cancellation and returns.
+- Online payment endpoints: deferred by the owner.
+
 ## 8. Revision History
 
 | Version | Date | Description |
@@ -709,3 +747,4 @@ Owner decisions of 2026-12-08 that shape these endpoints:
 | 1.1 | 2026-12-07 | Task 14: Section 7A, Milestone 1 implementation status, additions, and differences. Not approved. |
 | 1.2 | 2026-12-08 | Task 15A: Section 7B, Milestone 2 backend implementation status, additions, differences, and the multi-location transfer conflict. Not approved. |
 | 1.3 | 2026-12-08 | Task 16A: Section 7C, cart, checkout, order, configuration, address, and reservation endpoints as implemented, with the owner decisions UBD-14, UBD-56, UBD-58. Not approved. |
+| 1.4 | 2026-12-08 | Task 17A: Section 7D, fulfillment, delivery, pickup, offline payment, and order exception endpoints as implemented; guest pickup restriction; snapshot source. Not approved. |

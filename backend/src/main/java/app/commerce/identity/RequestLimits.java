@@ -12,4 +12,13 @@ public interface RequestLimits {
 
     /** Cart changes: 300 per 10 minutes per network address (engineering value). */
     void countCartChange(String sourceAddress);
+
+    /**
+     * Task 17A: refuses with 429 while a staff member is blocked after too many wrong pickup codes
+     * (SECURITY_ARCHITECTURE.md Section 8: failures counted per order and per staff member).
+     */
+    void checkPickupCodeVerification(String staffId);
+
+    /** Counts one wrong pickup code entered by the staff member: 10 per 10 minutes (engineering value). */
+    void countPickupCodeFailure(String staffId);
 }

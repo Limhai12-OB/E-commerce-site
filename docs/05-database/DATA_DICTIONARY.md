@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DB-003 |
 | Title | Data Dictionary |
-| Version | 1.3 |
+| Version | 1.4 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -1807,6 +1807,27 @@ The header comments of the cart and ordering migrations cite this document's Sec
 
 No migration applied before Task 16A was changed.
 
+### 6.4 Fulfillment, Offline Payment, Pickup Snapshots, and Order Exceptions as Implemented (Task 17A)
+
+**Migrations:** `V202612081200`, `V202612081210` and `V202612081220` ([TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md) Section 3). No earlier migration was changed.
+
+**Implemented as in Section 5:** `fulfillment`, `delivery_party`, `delivery_assignment`, `delivery_attempt`, `pickup_authorization`, `pickup_follow_up` and `order_exception`.
+
+**Differences from Section 5:**
+
+| Table | Difference | Reason |
+|---|---|---|
+| `fulfillment` | Added `order_reference` (copy for queues and search), `preparation_started_at`, `preparation_started_by`, `collector_name` | Queue search without a join; who started preparation; BA-A06 collector name |
+| `fulfillment_line` (new) | `fulfillment_id`, `order_line_id`, `quantity`, `prepared_quantity` (0 to `quantity`), `updated_by`, `updated_at` | Preparation progress per line (FR-DLV-002, FR-PUP-003); Section 5 had no per-line record |
+| `delivery_attempt` | Added `started_by`, `note` | Actor of dispatch and reschedule; outcome note |
+| `pickup_authorization` | Added `verification_token_hmac`, `verified_by`, `verification_expires_at` | Staff-bound verification token between EP-PUP-02 and EP-PUP-03 (only the hash is stored) |
+| `order_exception` | Added `raised_by`, required exactly when `source` is STAFF. Sources implemented: STAFF, DELIVERY, PICKUP_CODE | Actor of staff-raised exceptions |
+| `order_payment` | Added `paid_amount`, `paid_at`, `paid_recorded_by` (all null, or the full amount with the staff member); PAID requires `paid_at` | Minimal offline payment record (UBD-19, owner decision 2026-12-08) |
+| `order_pickup_location` (new) | `order_id` (PK), `pickup_location_id`, `name`, `address`, `collection_hours` (jsonb, km and en), `captured_at` | Immutable pickup location snapshot (F-16A-02). No backfill: older orders show the current location marked `CURRENT_LOCATION` |
+| `request_throttle` | Scope `PICKUP_CODE_STAFF` added to the check | Per-staff pickup code failures |
+
+**Classification:** `delivery_party.name` and `contact_phone`, `fulfillment.collector_name` are personal data and are not copied into audit records. `pickup_authorization` stores the code only as AES-GCM ciphertext and an HMAC.
+
 ## 7. Revision History
 
 | Version | Date | Description |
@@ -1815,3 +1836,4 @@ No migration applied before Task 16A was changed.
 | 1.1 | 2026-12-07 | Task 14: Section 6.1, Milestone 1 migrations as implemented and differences from the plan. Not approved. |
 | 1.2 | 2026-12-08 | Task 15A: Section 6.2, Milestone 2 catalog and inventory migrations as implemented and differences from Section 5. Not approved. |
 | 1.3 | 2026-12-08 | Task 16A: Section 6.3, cart, order, reservation, service area, pickup location, and saved address migrations as implemented and differences from Section 5. Not approved. |
+| 1.4 | 2026-12-08 | Task 17A: Section 6.4, fulfillment, delivery, pickup, offline payment record, pickup snapshot, and order exception migrations as implemented and differences from Section 5. Not approved. |

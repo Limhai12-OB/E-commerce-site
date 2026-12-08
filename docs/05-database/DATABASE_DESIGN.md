@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DB-001 |
 | Title | Database Design |
-| Version | 1.2 |
+| Version | 1.3 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -248,6 +248,35 @@ An adjustment execution locks the balance row; placements on the same SKU wait f
   - Six identical submissions with one idempotency key: one order.
 - **No expiry:** cash orders' reservations do not expire (FR-INV-020). Payment-deadline expiry belongs to online payment, which is deferred.
 
+### 9.12 As Implemented in Task 17A (Fulfillment, Delivery, and Pickup)
+
+Details: [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 3, 10 and 12.
+
+**Lock order.** Handover operations follow the Section 9.3 lock order:
+
+1. `customer_order` row (`FOR NO KEY UPDATE`, so history and exception inserts, which take KEY SHARE on the parent, are not blocked);
+2. `fulfillment` row;
+3. `pickup_authorization` or the open `delivery_attempt`;
+4. reservations, in ascending order line;
+5. balances, in ascending SKU.
+
+**Conditional updates.** State changes are conditional on the expected state (`... where state = :from`), so a concurrent second request updates nothing and is refused.
+
+**Deduction once.** `fulfillment.stock_deducted_at` is set once, at dispatch or collection. A database check ties it to the deducted states, and the inventory module's `consume` refuses an ended reservation.
+
+**Partial unique indexes:**
+
+- one current `delivery_assignment` per fulfillment;
+- one open `delivery_attempt` (no outcome) per fulfillment;
+- one live (unconsumed, uninvalidated) `pickup_authorization.code_lookup_hmac`.
+
+**Catalog against placement (F-16A-03).**
+
+- Placement takes `FOR SHARE` on the SKU and product rows before pricing (`CatalogQuery.lockForSale`). A concurrent price change, SKU deactivation or withdrawal waits for placement to commit, or placement waits for the change and prices the committed state.
+- Sales holds and adjustments are ordered with placement by the balance row lock.
+
+**Immutable records.** `order_pickup_location` cannot be updated or deleted by the runtime role. Fulfillment tables cannot be deleted. `pickup_follow_up` is append-only.
+
 ## 10. Idempotency
 
 | Mechanism | Used for |
@@ -299,3 +328,4 @@ The idempotency record is inserted in the same transaction as the business chang
 | 1.0 | 2026-12-06 | Initial database design for Task 12. Not approved. |
 | 1.1 | 2026-12-08 | Task 15A: Section 9.10, inventory transaction design as implemented. Not approved. |
 | 1.2 | 2026-12-08 | Task 16A: Section 9.11, reservations and order placement as implemented. Not approved. |
+| 1.3 | 2026-12-08 | Task 17A: Section 9.12, fulfillment locking, deduction-once, partial unique indexes, catalog shared locks at placement, immutable records. Not approved. |

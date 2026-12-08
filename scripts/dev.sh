@@ -15,6 +15,10 @@ load_env() {
   # shellcheck disable=SC1091
   . ./.env
   set +a
+  # Task 17A: Spring converts a relative path such as ../var/media through its resource loader, which refuses it
+  # ("normalized to [null]"). Default the local media root to an absolute path; a value from the environment or
+  # .env is kept as given.
+  export APP_MEDIA_ROOT="${APP_MEDIA_ROOT:-$ROOT/var/media}"
 }
 
 require() {

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-001 |
 | Title | Development Plan, Coding Standards, and Definition of Done |
-| Version | 1.2 |
+| Version | 1.3 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -131,6 +131,7 @@ flowchart LR
 | Completion | Definition of Done; all critical integrity tests of Testing Strategy Section 4 green |
 | Business blockers | UBD-11 and UBD-19 (which payment methods are offered and how cash is recorded), UBD-56 (confirmation rule), UBD-25 (guest channel), UBD-32 and UBD-33 (pickup location and hours), UBD-63 (estimates), UBD-19 (rescheduling limit), BA-A04, BA-A06 |
 | Status (2026-12-08) | Task 16A implemented and verified locally: the `ordering` module (placement, snapshots, idempotency, lock order, customer and staff views, staff confirmation), inventory reservations (create, consume, release), and order messages for customers. UBD-56 decided (staff confirm) on 2026-12-08. Not yet done: `fulfillment` (delivery, pickup, pickup codes), staff cancellation, offline payment recording (UBD-19), order exceptions, guest order access (UBD-25), and all screens. See TASK_16A_BACKEND_IMPLEMENTATION_REPORT.md |
+| Status (2026-12-08, Task 17A) | Task 17A implemented and verified locally: the `fulfillment` module (preparation, delivery parties, assignment, dispatch with stock deduction, delivery outcome and reschedule, pickup readiness, pickup codes, verification and collection, uncollected follow-up), order completion, the minimal offline payment record (UBD-19), and order exceptions. BA-A04 and BA-A06 decided, guest pickup restricted pending UBD-25, on 2026-12-08. Not yet done: cancellation and expiry, returns, guest order access (UBD-25), delivery attempt limit (UBD-19), and all screens. See TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md |
 
 ### 4.6 Milestone 5 — Commercial Operations
 
@@ -260,3 +261,4 @@ A change is done only when every applicable item holds:
 | 1.0 | 2026-12-06 | Initial development plan for Task 12. Not approved. |
 | 1.1 | 2026-12-08 | Task 15A: Milestone 2 status and business decisions (Section 4.3). Not approved. |
 | 1.2 | 2026-12-08 | Task 16A: owner development sequence (Section 2.1); Milestone 3 and 4 backend status (Sections 4.4, 4.5). Not approved. |
+| 1.3 | 2026-12-08 | Task 17A: Milestone 4 backend status (Section 4.5). Not approved. |

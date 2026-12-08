@@ -84,7 +84,7 @@ class StaffAdministrationIT extends PostgresIntegrationTest {
 
     @Test
     void operationsWithoutThePermissionAreRefused() throws Exception {
-        Browser orders = StaffLogin.full(mvc, accounts, accounts.staff("ORDER_MANAGER"), null);
+        Browser orders = StaffLogin.full(mvc, accounts, accounts.staffWithoutSensitivePermissions(), null);
         UUID other = accounts.staff().id();
         orders.get("/api/v1/admin/staff").andExpect(status().isForbidden());
         orders.get("/api/v1/admin/staff/" + other).andExpect(status().isForbidden());
@@ -108,7 +108,7 @@ class StaffAdministrationIT extends PostgresIntegrationTest {
 
     @Test
     void deactivationEndsSessionsAndBlocksSignIn() throws Exception {
-        TestAccounts.Staff staff = accounts.staff("ORDER_MANAGER");
+        TestAccounts.Staff staff = accounts.staffWithoutSensitivePermissions();
         Browser theirs = StaffLogin.full(mvc, accounts, staff, null);
         admin.browser().postWithIfMatch("/api/v1/admin/staff/" + staff.id() + "/deactivation",
                 etag(admin.browser(), staff.id()), "{}").andExpect(status().isBadRequest());
@@ -199,7 +199,7 @@ class StaffAdministrationIT extends PostgresIntegrationTest {
 
     @Test
     void revokingSessionsEndsThemAll() throws Exception {
-        TestAccounts.Staff staff = accounts.staff("ORDER_MANAGER");
+        TestAccounts.Staff staff = accounts.staffWithoutSensitivePermissions();
         Browser one = StaffLogin.full(mvc, accounts, staff, null);
         Browser two = StaffLogin.full(mvc, accounts, staff, null);
         admin.browser().post("/api/v1/admin/staff/" + staff.id() + "/session-revocations",

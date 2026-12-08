@@ -41,7 +41,8 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
         assertThat(applied).containsExactly("202612070900", "202612070910", "202612071000", "202612071010",
             "202612071020", "202612071030", "202612071040", "202612071050", "202612071060", "202612071070",
             "202612081000", "202612081010", "202612081020", "202612081030", "202612081100", "202612081110",
-            "202612081115", "202612081120", "202612081130", "202612081140");
+            "202612081115", "202612081120", "202612081130", "202612081140", "202612081200", "202612081210",
+            "202612081220");
         assertThat(Arrays.stream(flyway.info().all()).map(MigrationInfo::getState))
             .allMatch(state -> state == MigrationState.SUCCESS);
         assertThat(flyway.info().pending()).isEmpty();
@@ -63,10 +64,12 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
         assertThat(jdbc.queryForList("select tablename from pg_tables where schemaname = 'commerce' order by 1",
             String.class)).containsExactly("allocation_transfer", "approval_policy", "approval_request", "audit_record",
                 "business_setting", "cart", "cart_item", "category", "category_translation", "customer_account",
-                "customer_address", "customer_order", "flyway_schema_history", "goods_receipt", "goods_receipt_line",
+                "customer_address", "customer_order", "delivery_assignment", "delivery_attempt", "delivery_party",
+                "flyway_schema_history", "fulfillment", "fulfillment_line", "goods_receipt", "goods_receipt_line",
                 "goods_receipt_number", "idempotency_record", "inventory_balance", "inventory_location",
-                "inventory_movement", "inventory_reservation", "notification", "order_address", "order_lifecycle_event",
-                "order_line", "order_payment", "permission", "pickup_location", "product", "product_category",
+                "inventory_movement", "inventory_reservation", "notification", "order_address", "order_exception",
+                "order_lifecycle_event", "order_line", "order_payment", "order_pickup_location", "permission",
+                "pickup_authorization", "pickup_follow_up", "pickup_location", "product", "product_category",
                 "product_media", "product_option", "product_option_value", "product_translation", "request_throttle",
                 "role", "role_permission", "sales_hold", "service_area", "sku", "sku_option_value",
                 "sku_price_change", "spring_session", "spring_session_attributes", "staff_account",

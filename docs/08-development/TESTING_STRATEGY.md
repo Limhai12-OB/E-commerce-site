@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-002 |
 | Title | Testing Strategy |
-| Version | 1.3 |
+| Version | 1.4 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -168,6 +168,24 @@ Every inventory test ends with the ledger agreeing with the balances where it ch
 
 The concurrency tests use real threads against the shared PostgreSQL container and end with EP-INV-04, which also compares `reserved` with the active reservations. Performance at production volume (NFR-PERF) is not measured in Task 16A.
 
+## 9D. Fulfillment, Delivery, and Pickup Tests (Task 17A)
+
+| Suite | Kind | Covers |
+|---|---|---|
+| `FulfillmentIT` (16) | PostgreSQL integration | Delivery and pickup workflows end to end; failure and reschedule; concurrent dispatch, concurrent collection, concurrent wrong codes; release against dispatch; rollback after partial consumption; code limits, flag clearance, token binding and expiry; uncollected orders without deadline (clock +365 days); permissions, CSRF and origin; exceptions; delivery parties; runtime grants and database checks |
+| `FulfillmentRulesTest` (5) | Unit | SM-05 and SM-06 transitions, full preparation, allowed actions, code format |
+| `CatalogCheckoutConcurrencyIT` (5) | PostgreSQL integration | Placement against an uncommitted price change, SKU deactivation, withdrawal and balance lock (each proves placement waits on a lock); committed orders unchanged by later price changes |
+| `FulfillmentMessagesIT` (2) | PostgreSQL and Mailpit | Ready, reminder, payment, dispatch per attempt, delivered; never the code; no failure message |
+| `DatabaseUpgradeIT.aTask16ADatabaseUpgradesInPlace` | Migration | Upgrade from the Task 16A baseline with backfill and no invented snapshot |
+
+**Ledger checks:** every fulfillment test that deducts stock ends with EP-INV-04.
+
+**Password-only staff:** tests of password-only staff use `TestAccounts.staffWithoutSensitivePermissions()`, because Order Manager now needs the second factor.
+
+**Runtime smoke test:** an HTTP smoke test against a disposable local database is described in the report, Section 16.3.
+
+**Not measured:** performance at production volume.
+
 ## 10. Revision History
 
 | Version | Date | Description |
@@ -176,3 +194,4 @@ The concurrency tests use real threads against the shared PostgreSQL container a
 | 1.1 | 2026-12-07 | Task 14: Section 9A, full-stack end-to-end set-up and current gaps. Not approved. |
 | 1.2 | 2026-12-08 | Task 15A: Section 9B, Milestone 2 backend tests. Not approved. |
 | 1.3 | 2026-12-08 | Task 16A: Section 9C, cart, checkout, order, and reservation tests. Not approved. |
+| 1.4 | 2026-12-08 | Task 17A: Section 9D, fulfillment, delivery, pickup, catalog race, and message tests. Not approved. |

@@ -36,6 +36,22 @@ BEGIN
     IF to_regclass('commerce.inventory_reservation') IS NOT NULL THEN
         REVOKE DELETE, TRUNCATE ON commerce.inventory_reservation FROM commerce_app;
     END IF;
+    -- Task 17A: the pickup location snapshot never changes; payments and exceptions are kept.
+    IF to_regclass('commerce.order_pickup_location') IS NOT NULL THEN
+        REVOKE UPDATE, DELETE, TRUNCATE ON commerce.order_pickup_location FROM commerce_app;
+        REVOKE DELETE, TRUNCATE ON commerce.order_exception FROM commerce_app;
+    END IF;
+    -- Task 17A: fulfillment records are kept in every state; follow-ups are append-only; attempts and assignments
+    -- change only by recording an outcome or replacing the current assignment; parties are deactivated, not deleted.
+    IF to_regclass('commerce.fulfillment') IS NOT NULL THEN
+        REVOKE DELETE, TRUNCATE ON commerce.fulfillment FROM commerce_app;
+        REVOKE DELETE, TRUNCATE ON commerce.fulfillment_line FROM commerce_app;
+        REVOKE DELETE, TRUNCATE ON commerce.delivery_party FROM commerce_app;
+        REVOKE DELETE, TRUNCATE ON commerce.delivery_assignment FROM commerce_app;
+        REVOKE DELETE, TRUNCATE ON commerce.delivery_attempt FROM commerce_app;
+        REVOKE DELETE, TRUNCATE ON commerce.pickup_authorization FROM commerce_app;
+        REVOKE UPDATE, DELETE, TRUNCATE ON commerce.pickup_follow_up FROM commerce_app;
+    END IF;
     -- The permission catalogue is fixed in code and changed only by migrations (FR-STA-006).
     IF to_regclass('commerce.permission') IS NOT NULL THEN
         REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON commerce.permission FROM commerce_app;

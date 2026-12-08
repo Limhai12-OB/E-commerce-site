@@ -98,6 +98,18 @@ public class TestAccounts {
     }
 
     /** Creates a role with exactly these permissions, for tests that need a precise permission set. */
+    /**
+     * Staff whose permissions are all non-sensitive, so they sign in with the password alone (NFR-SEC-008). Until
+     * Task 17A this was the Order Manager role; the owner-approved PAYMENT_RECORD grant (UBD-19, 2026-12-08) made it a
+     * second-factor role, so tests of password-only staff use a role with its former, non-sensitive permissions.
+     */
+    public Staff staffWithoutSensitivePermissions() {
+        Staff staff = staff();
+        assignRole(staff.id(), role("INVENTORY_VIEW", "ORDER_VIEW", "ORDER_MANAGE", "FULFILLMENT_MANAGE",
+                "PICKUP_HANDOVER", "CANCELLATION_DECIDE", "REPORT_OPERATIONS"));
+        return staff;
+    }
+
     public UUID role(String... permissions) {
         String code = "T_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
         UUID id = jdbc.sql("insert into role (code, name) values (:code, :code) returning id").param("code", code)

@@ -143,8 +143,12 @@ class CheckoutService {
 
     // ---- EP-CHK-01 ---------------------------------------------------------------------------------------------
 
+    /**
+     * @param customer whether a customer is signed in. Owner decision of 2026-12-08 (UBD-25 open): guests have no
+     *                 channel that can carry a pickup code, so pickup is offered to signed-in customers only.
+     */
     @Transactional(readOnly = true)
-    public OptionsView options() {
+    public OptionsView options(boolean customer) {
         List<FulfillmentConfiguration.ServiceArea> areas = fulfillment.activeServiceAreas();
         Optional<FulfillmentConfiguration.PickupLocation> pickup = fulfillment.activePickupLocation();
         FulfillmentConfiguration.DeliveryCharge charge = fulfillment.deliveryCharge();
@@ -153,8 +157,9 @@ class CheckoutService {
                         List.of(CheckoutRules.CASH_ON_DELIVERY), Money.of(charge.amount(), charge.currency()),
                         areas.stream().map(a -> new AreaRef(a.code(), a.name())).toList(), null, null,
                         areas.isEmpty() ? "NOT_CONFIGURED" : null),
-                new MethodOption(CheckoutRules.PICKUP, pickup.isPresent(), List.of(CheckoutRules.PAY_AT_PICKUP), null,
-                        List.of(), pickup.orElse(null), null, pickup.isEmpty() ? "NOT_CONFIGURED" : null));
+                new MethodOption(CheckoutRules.PICKUP, pickup.isPresent() && customer,
+                        List.of(CheckoutRules.PAY_AT_PICKUP), null, List.of(), pickup.orElse(null), null,
+                        pickup.isEmpty() ? "NOT_CONFIGURED" : customer ? null : "SIGN_IN_REQUIRED"));
         return new OptionsView(methods, List.of("name", "phone"), false, Money.USD);
     }
 
@@ -207,6 +212,10 @@ class CheckoutService {
         if (input.fulfillment() == null || input.fulfillment().method() == null) {
             throw FieldErrors.invalid("fulfillment.method", "REQUIRED", "Choose delivery or pickup.");
         }
+        // Task 17A (finding F-16A-03): lock the SKU and product rows before pricing. A concurrent price change,
+        // unpublication, or SKU deactivation either commits first, and this placement sees it, or waits until this
+        // placement commits; the order never records a price or availability that was already replaced.
+        catalog.lockForSale(cart.lines().stream().map(Carts.Line::skuId).toList());
         Priced priced = price(cart, owner, input.fulfillment(), input.paymentMethod());
         refuseBlockingIssues(priced);
         if (!CheckoutRules.paymentMethodAllowed(priced.resolved().method(), input.paymentMethod())) {
@@ -248,6 +257,19 @@ class CheckoutService {
                 .param("line", a.addressLine()).param("commune", a.commune()).param("district", a.district())
                 .param("province", a.province()).param("landmark", a.landmark()).param("area", r.area().id())
                 .update();
+        }
+        if (CheckoutRules.PICKUP.equals(r.method())) {
+            // Task 17A (finding F-16A-02): the pickup location as it is now, kept with the order (FR-ORD-002).
+            FulfillmentConfiguration.PickupLocation p = r.pickup();
+            jdbc.sql("""
+                    insert into order_pickup_location (order_id, pickup_location_id, name, address, collection_hours,
+                        captured_at)
+                    values (:order, :location, cast(:name as jsonb), cast(:address as jsonb), cast(:hours as jsonb),
+                        :now)""")
+                .param("order", orderId).param("location", p.id()).param("name", json.writeValueAsString(p.name()))
+                .param("address", json.writeValueAsString(p.address()))
+                .param("hours", p.collectionHours() == null ? null : json.writeValueAsString(p.collectionHours()))
+                .param("now", now).update();
         }
         jdbc.sql("""
                 insert into order_payment (order_id, method_code, state, amount_due, currency, created_at, updated_at)
@@ -408,6 +430,11 @@ class CheckoutService {
                 issues.add(new Issue("PICKUP_NOT_CONFIGURED", "fulfillment.method", null));
                 return null;
             }
+            if (!owner.isCustomer()) {
+                // Owner decision of 2026-12-08: pickup for signed-in customers only until UBD-25 is decided.
+                issues.add(new Issue(OrderCodes.PICKUP_REQUIRES_SIGN_IN, "fulfillment.method", null));
+                return null;
+            }
             if (input.pickupLocationId() != null && !input.pickupLocationId().equals(pickup.get().id())) {
                 throw FieldErrors.invalid("fulfillment.pickupLocationId", "UNKNOWN", "Unknown pickup location.");
             }
@@ -462,6 +489,9 @@ class CheckoutService {
                 case "DELIVERY_NOT_CONFIGURED", "PICKUP_NOT_CONFIGURED" ->
                     throw new ProblemException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCodes.POLICY_NOT_CONFIGURED,
                             "This fulfillment method is not available yet.", Map.of("reason", issue.code()));
+                case OrderCodes.PICKUP_REQUIRES_SIGN_IN -> throw new ProblemException(
+                        HttpStatus.UNPROCESSABLE_CONTENT, OrderCodes.PICKUP_REQUIRES_SIGN_IN,
+                        "Sign in to choose pickup. Guests can choose delivery.");
                 case "AREA_NOT_SERVED" -> throw new ProblemException(HttpStatus.UNPROCESSABLE_CONTENT,
                         OrderCodes.AREA_NOT_SERVED, "We do not deliver to this address. Pickup is available instead.");
                 default -> {

@@ -143,7 +143,7 @@ class ApprovalIT extends PostgresIntegrationTest {
             .andExpect(jsonPath("$.allowedActions.approve").value(false));
         decide(secondAdmin.browser(), id, "APPROVE", null).andExpect(status().isForbidden());
         // Staff without any related permission cannot even see it.
-        Browser orders = StaffLogin.full(mvc, accounts, accounts.staff("ORDER_MANAGER"), null);
+        Browser orders = StaffLogin.full(mvc, accounts, accounts.staffWithoutSensitivePermissions(), null);
         orders.get("/api/v1/admin/approvals/" + id).andExpect(status().isNotFound());
         orders.post("/api/v1/admin/staff/" + target.id() + "/role-change-requests",
                 "{\"grant\":[\"" + orderManagerRole + "\"],\"reason\":\"x\"}").andExpect(status().isForbidden());

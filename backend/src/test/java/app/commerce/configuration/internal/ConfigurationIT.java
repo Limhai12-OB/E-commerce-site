@@ -115,7 +115,7 @@ class ConfigurationIT extends PostgresIntegrationTest {
 
     @Test
     void staffWithoutThePermissionCannotReadOrChangeSettings() throws Exception {
-        Browser other = StaffLogin.full(mvc, accounts, accounts.staff("ORDER_MANAGER"), null);
+        Browser other = StaffLogin.full(mvc, accounts, accounts.staffWithoutSensitivePermissions(), null);
         other.get("/api/v1/admin/settings").andExpect(status().isForbidden());
         other.put(NAME, "\"v0\"", "{\"value\":{\"km\":\"ក\",\"en\":\"x\"}}").andExpect(status().isForbidden());
     }

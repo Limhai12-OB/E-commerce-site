@@ -21,6 +21,7 @@ class DatabaseUpgradeIT {
     static final String TASK_13_LAST_VERSION = "202612070910";
     static final String MILESTONE_1_LAST_VERSION = "202612071070";
     static final String TASK_15A_LAST_VERSION = "202612081030";
+    static final String TASK_16A_LAST_VERSION = "202612081140";
 
     @Test
     void aTask13DatabaseUpgradesInPlace() throws Exception {
@@ -46,7 +47,7 @@ class DatabaseUpgradeIT {
                 assertThat(history.getBoolean(2)).isTrue();
                 versions.add(history.getString(1));
             }
-            assertThat(versions).hasSize(20).startsWith("202612070900", TASK_13_LAST_VERSION);
+            assertThat(versions).hasSize(23).startsWith("202612070900", TASK_13_LAST_VERSION);
             ResultSet settings = s.executeQuery("select count(*) from commerce.business_setting where value is not null");
             settings.next();
             assertThat(settings.getInt(1)).isZero();
@@ -130,7 +131,85 @@ class DatabaseUpgradeIT {
             ResultSet history = s.executeQuery(
                 "select count(*) from commerce.flyway_schema_history where version is not null and success");
             history.next();
-            assertThat(history.getInt(1)).isEqualTo(20);
+            assertThat(history.getInt(1)).isEqualTo(23);
+        }
+        FreshDatabase.migrate(database, "latest");
+    }
+
+    /**
+     * A Task 16A database with a placed and a confirmed order gains fulfillment (Task 17A). The confirmed order gets
+     * the fulfillment record confirmation would have created, noted in its history as a migration; the placed order
+     * gets none; no pickup snapshot is invented for the existing pickup order; the Order Manager gains PAYMENT_RECORD.
+     */
+    @Test
+    void aTask16ADatabaseUpgradesInPlace() throws Exception {
+        String database = FreshDatabase.create();
+        FreshDatabase.migrate(database, TASK_16A_LAST_VERSION);
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            s.execute("""
+                    insert into commerce.staff_account (id, email, full_name)
+                    values ('01900000-0000-7000-8000-000000000001', 'upgrade-staff@example.test', 'Upgrade Staff');
+                    insert into commerce.product (id, slug, created_by)
+                    values ('01900000-0000-7000-8000-000000000002', 'upgrade-product',
+                            '01900000-0000-7000-8000-000000000001');
+                    insert into commerce.sku (id, product_id, sku_code, option_signature)
+                    values ('01900000-0000-7000-8000-000000000003', '01900000-0000-7000-8000-000000000002',
+                            'UPG-1', '');
+                    insert into commerce.pickup_location (id, name, address, is_active)
+                    values ('01900000-0000-7000-8000-000000000004', '{"km":"ហាង","en":"Shop"}',
+                            '{"km":"ភ្នំពេញ","en":"Phnom Penh"}', true);
+                    insert into commerce.customer_order (id, order_reference, state, fulfillment_method, locale,
+                        contact_name, contact_phone, currency, subtotal_amount, total_amount, pickup_location_id,
+                        confirmed_at, confirmed_by)
+                    values ('01900000-0000-7000-8000-000000000010', '0000000001', 'CONFIRMED', 'PICKUP', 'en', 'A',
+                            '+85512345678', 'USD', 10.00, 10.00, '01900000-0000-7000-8000-000000000004', now(),
+                            '01900000-0000-7000-8000-000000000001'),
+                           ('01900000-0000-7000-8000-000000000011', '0000000002', 'PLACED', 'PICKUP', 'en', 'B',
+                            '+85512345678', 'USD', 10.00, 10.00, '01900000-0000-7000-8000-000000000004', null, null);
+                    insert into commerce.order_line (order_id, line_number, product_id, sku_id, sku_code, product_name,
+                        option_summary, unit_price_amount, quantity, line_total_amount)
+                    values ('01900000-0000-7000-8000-000000000010', 1, '01900000-0000-7000-8000-000000000002',
+                            '01900000-0000-7000-8000-000000000003', 'UPG-1', '{"en":"P"}', '[]', 5.00, 2, 10.00),
+                           ('01900000-0000-7000-8000-000000000011', 1, '01900000-0000-7000-8000-000000000002',
+                            '01900000-0000-7000-8000-000000000003', 'UPG-1', '{"en":"P"}', '[]', 5.00, 2, 10.00);
+                    insert into commerce.order_payment (order_id, method_code, state, amount_due, currency)
+                    values ('01900000-0000-7000-8000-000000000010', 'PAY_AT_PICKUP', 'AWAITING_PAYMENT', 10.00, 'USD'),
+                           ('01900000-0000-7000-8000-000000000011', 'PAY_AT_PICKUP', 'AWAITING_PAYMENT', 10.00, 'USD')""");
+        }
+
+        FreshDatabase.migrate(database, "latest");
+
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            ResultSet f = s.executeQuery("""
+                    select o.order_reference, f.state, f.method, l.quantity, l.prepared_quantity
+                    from commerce.customer_order o
+                    left join commerce.fulfillment f on f.order_id = o.id
+                    left join commerce.fulfillment_line l on l.fulfillment_id = f.id order by 1""");
+            List<String> rows = new ArrayList<>();
+            while (f.next()) {
+                rows.add(f.getString(1) + "=" + f.getString(2) + "/" + f.getString(3) + "/" + f.getObject(4) + "/"
+                        + f.getObject(5));
+            }
+            assertThat(rows).containsExactly("0000000001=AWAITING_PREPARATION/PICKUP/2/0", "0000000002=null/null/null/null");
+            ResultSet history = s.executeQuery("""
+                    select to_state, actor_type, reason from commerce.order_lifecycle_event
+                    where lifecycle = 'FULFILLMENT'""");
+            history.next();
+            assertThat(history.getString(1)).isEqualTo("AWAITING_PREPARATION");
+            assertThat(history.getString(2)).isEqualTo("SYSTEM");
+            assertThat(history.getString(3)).contains("migration");
+            assertThat(history.next()).isFalse();
+            ResultSet snapshots = s.executeQuery("select count(*) from commerce.order_pickup_location");
+            snapshots.next();
+            assertThat(snapshots.getInt(1)).as("no historical snapshot is invented").isZero();
+            ResultSet grant = s.executeQuery("""
+                    select count(*) from commerce.role_permission rp join commerce.role r on r.id = rp.role_id
+                    where r.code = 'ORDER_MANAGER' and rp.permission_code = 'PAYMENT_RECORD'""");
+            grant.next();
+            assertThat(grant.getInt(1)).isEqualTo(1);
+            ResultSet payments = s.executeQuery("select count(*) from commerce.order_payment where paid_at is null");
+            payments.next();
+            assertThat(payments.getInt(1)).isEqualTo(2);
         }
         FreshDatabase.migrate(database, "latest");
     }

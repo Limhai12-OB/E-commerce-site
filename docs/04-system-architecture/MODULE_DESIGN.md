@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | SA-002 |
 | Title | Module Design and Project Structure |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -507,8 +507,25 @@ apps/admin/  (basePath /admin)
 | React components | PascalCase files, one component per file | `OrderStatusPanel.tsx` |
 | Environment variables | `APP_` prefix for the backend, `NEXT_PUBLIC_` only for non-secret browser values | `APP_DB_URL` |
 
+## 6A. Implementation Note (Task 17A)
+
+**Dependencies:** the `fulfillment` module depends on `shared`, `audit`, `ordering`, `inventory` and `identity`.
+
+**Deviation:** `identity` is a deviation from this design. It provides `RequestLimits` for the per-staff pickup code throttle, so all throttles stay in one place.
+
+**Ordering:**
+
+- `ordering` does not depend on `fulfillment`.
+- It offers `OrderLifecycle` for transitions, history and system-raised exceptions.
+- It reads the fulfillment state from its own order history.
+
+**Public interfaces:** `fulfillment` exposes `FulfillmentStatus` and `FulfillmentEvent`.
+
+**Verification:** `ModularityTest` checks these rules. See [TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_17A_BACKEND_IMPLEMENTATION_REPORT.md) Section 4.
+
 ## 7. Revision History
 
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial module design for Task 12. Not approved. |
+| 1.1 | 2026-12-08 | Task 17A: Section 6A, fulfillment module dependencies, including the `identity` deviation. Not approved. |

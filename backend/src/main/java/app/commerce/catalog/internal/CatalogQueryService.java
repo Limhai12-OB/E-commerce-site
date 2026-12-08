@@ -79,6 +79,18 @@ class CatalogQueryService implements CatalogQuery {
     }
 
     @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockForSale(Collection<UUID> skuIds) {
+        if (skuIds == null || skuIds.isEmpty()) {
+            return;
+        }
+        jdbc.sql("""
+                select s.id from sku s join product p on p.id = s.product_id
+                where s.id = any(:ids) order by s.id for share of s, p""")
+            .param("ids", skuIds.toArray(UUID[]::new)).query(UUID.class).list();
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Map<UUID, SkuSummary> skus(Collection<UUID> skuIds) {
         Map<UUID, SkuSummary> result = new HashMap<>();

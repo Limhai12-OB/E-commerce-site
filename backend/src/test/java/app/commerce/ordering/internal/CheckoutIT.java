@@ -302,11 +302,16 @@ class CheckoutIT extends PostgresIntegrationTest {
             .andExpect(jsonPath("$.methods[0].deliveryCharge.amount").value("0.00"))
             .andExpect(jsonPath("$.methods[0].paymentMethods[0]").value("CASH_ON_DELIVERY"))
             .andExpect(jsonPath("$.methods[1].method").value("PICKUP"))
-            .andExpect(jsonPath("$.methods[1].available").value(true))
+            // Owner decision of 2026-12-08 (Task 17A): pickup only for signed-in customers until UBD-25.
+            .andExpect(jsonPath("$.methods[1].available").value(false))
+            .andExpect(jsonPath("$.methods[1].unavailableReason").value("SIGN_IN_REQUIRED"))
             .andExpect(jsonPath("$.methods[1].paymentMethods[0]").value("PAY_AT_PICKUP"))
             .andExpect(jsonPath("$.requiredContactFields[0]").value("name"))
             .andExpect(jsonPath("$.requiredContactFields[1]").value("phone"))
             .andExpect(jsonPath("$.currency").value("USD"));
+        customer(accounts.customer(), Browser.storefront(mvc)).get("/api/v1/store/checkout/options")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.methods[1].available").value(true))
+            .andExpect(jsonPath("$.methods[1].unavailableReason").doesNotExist());
     }
 
     @Test
@@ -384,13 +389,19 @@ class CheckoutIT extends PostgresIntegrationTest {
     @Test
     void aPickupOrderTakesPaymentAtPickupOnly() throws Exception {
         String sku = product(2);
+        // Owner decision of 2026-12-08 (Task 17A): a guest cannot choose pickup until UBD-25 is decided.
         Browser guest = Browser.storefront(mvc);
         add(guest, sku, 1).andExpect(status().isOk());
-        String cart = cartId(guest);
-        place(guest, key(), pickupBody(cart, "12.50", "CASH_ON_DELIVERY")).andExpect(status().isUnprocessableContent())
+        place(guest, key(), pickupBody(cartId(guest), "12.50", "PAY_AT_PICKUP"))
+            .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("PICKUP_REQUIRES_SIGN_IN"));
+        Browser shopper = customer(accounts.customer(), Browser.storefront(mvc));
+        add(shopper, sku, 1).andExpect(status().isOk());
+        String cart = cartId(shopper);
+        place(shopper, key(), pickupBody(cart, "12.50", "CASH_ON_DELIVERY"))
+            .andExpect(status().isUnprocessableContent())
             .andExpect(jsonPath("$.code").value("PAYMENT_METHOD_NOT_ALLOWED"));
-        place(guest, key(), pickupBody(cart, "12.50", "CARD")).andExpect(status().isUnprocessableContent());
-        place(guest, key(), pickupBody(cart, "12.50", "PAY_AT_PICKUP")).andExpect(status().isCreated())
+        place(shopper, key(), pickupBody(cart, "12.50", "CARD")).andExpect(status().isUnprocessableContent());
+        place(shopper, key(), pickupBody(cart, "12.50", "PAY_AT_PICKUP")).andExpect(status().isCreated())
             .andExpect(jsonPath("$.fulfillment.method").value("PICKUP"))
             .andExpect(jsonPath("$.fulfillment.pickupLocation.name.en").exists())
             .andExpect(jsonPath("$.deliveryCharge").doesNotExist())

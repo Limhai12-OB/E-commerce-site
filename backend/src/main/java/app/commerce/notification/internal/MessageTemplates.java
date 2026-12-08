@@ -66,6 +66,46 @@ final class MessageTemplates {
                             "ការបញ្ជាទិញរបស់អ្នក " + payload.get("reference") + " ត្រូវបានបញ្ជាក់ ហើយកំពុងរៀបចំ។\n")
                     : new Rendered("Order " + payload.get("reference") + " is confirmed",
                             "Your order " + payload.get("reference") + " is confirmed and being prepared.\n");
+            // Task 17A. The Khmer texts need review by a native speaker before launch.
+            case "PAYMENT_RECORDED" -> km
+                    ? new Rendered("យើងបានទទួលការបង់ប្រាក់សម្រាប់ " + payload.get("reference"),
+                            "យើងបានកត់ត្រាការបង់ប្រាក់ " + payload.get("amount") + " " + payload.get("currency")
+                                    + " សម្រាប់ការបញ្ជាទិញ " + payload.get("reference") + "។ សូមអរគុណ។\n")
+                    : new Rendered("Payment received for order " + payload.get("reference"),
+                            "We recorded your payment of " + payload.get("amount") + " " + payload.get("currency")
+                                    + " for order " + payload.get("reference") + ". Thank you.\n");
+            case "ORDER_DISPATCHED" -> km
+                    ? new Rendered("ការបញ្ជាទិញ " + payload.get("reference") + " កំពុងដឹកជញ្ជូន",
+                            "ការបញ្ជាទិញរបស់អ្នក " + payload.get("reference")
+                                    + " កំពុងដឹកជញ្ជូនមកកាន់អ្នក។ សូមរៀបចំប្រាក់សម្រាប់បង់ពេលទទួលទំនិញ។\n")
+                    : new Rendered("Order " + payload.get("reference") + " is out for delivery",
+                            "Your order " + payload.get("reference") + " is on its way to you. Please have the"
+                                    + " payment ready when it arrives.\n");
+            case "ORDER_DELIVERED" -> km
+                    ? new Rendered("ការបញ្ជាទិញ " + payload.get("reference") + " បានដឹកជញ្ជូនរួច",
+                            "ការបញ្ជាទិញរបស់អ្នក " + payload.get("reference") + " បានដឹកជញ្ជូនដល់អ្នករួចហើយ។ សូមអរគុណ។\n")
+                    : new Rendered("Order " + payload.get("reference") + " was delivered",
+                            "Your order " + payload.get("reference") + " was delivered. Thank you.\n");
+            case "ORDER_READY_FOR_PICKUP", "PICKUP_REMINDER" -> {
+                boolean reminder = "PICKUP_REMINDER".equals(eventType);
+                String where = payload.getOrDefault("location", "") + ", " + payload.getOrDefault("address", "");
+                Object hours = payload.get("hours");
+                yield km
+                        ? new Rendered((reminder ? "រំលឹក៖ " : "") + "ការបញ្ជាទិញ " + payload.get("reference")
+                                + " រួចរាល់សម្រាប់មកយក",
+                                (reminder ? "នេះជាការរំលឹក។ " : "") + "ការបញ្ជាទិញរបស់អ្នក " + payload.get("reference")
+                                        + " រួចរាល់សម្រាប់មកយកនៅ " + where
+                                        + "។\n" + (hours == null ? "" : "ម៉ោងមកយក៖ " + hours + "\n")
+                                        + "សូមចូលគណនីរបស់អ្នក បើកការបញ្ជាទិញ ហើយបង្ហាញលេខកូដមកយកទំនិញដល់បុគ្គលិក។"
+                                        + " ការបង់ប្រាក់ធ្វើឡើងពេលមកយក។\n")
+                        : new Rendered((reminder ? "Reminder: " : "") + "Order " + payload.get("reference")
+                                + " is ready for pickup",
+                                (reminder ? "This is a reminder. " : "") + "Your order " + payload.get("reference")
+                                        + " is ready for pickup at " + where + ".\n"
+                                        + (hours == null ? "" : "Collection hours: " + hours + "\n")
+                                        + "Sign in, open the order, and show the pickup code to our staff."
+                                        + " You pay when you collect.\n");
+            }
             default -> throw new IllegalArgumentException("No template for " + eventType);
         };
     }
