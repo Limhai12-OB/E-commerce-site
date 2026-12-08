@@ -146,6 +146,20 @@ class OrderLifecycleService implements OrderLifecycle {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public void recordCustomerHistory(UUID orderId, String lifecycle, String fromState, String toState,
+            UUID customerId, String reason) {
+        if (!HISTORY_LIFECYCLES.contains(lifecycle)) {
+            throw new IllegalArgumentException("Lifecycle not recorded by other modules: " + lifecycle);
+        }
+        if (customerId == null) {
+            throw new IllegalArgumentException("A customer transition needs the customer");
+        }
+        insertHistory(orderId, lifecycle, fromState, toState, "CUSTOMER", customerId, reason,
+                Timestamp.from(clock.instant()));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public UUID raiseException(UUID orderId, String source, String description) {
         if (!EXCEPTION_SOURCES.contains(source)) {
             throw new IllegalArgumentException("Unknown exception source " + source);
@@ -161,11 +175,16 @@ class OrderLifecycleService implements OrderLifecycle {
 
     private void insertHistory(UUID orderId, String lifecycle, String from, String to, UUID staffId, String reason,
             Timestamp now) {
+        insertHistory(orderId, lifecycle, from, to, staffId == null ? "SYSTEM" : "STAFF", staffId, reason, now);
+    }
+
+    private void insertHistory(UUID orderId, String lifecycle, String from, String to, String actorType,
+            UUID actorId, String reason, Timestamp now) {
         jdbc.sql("""
                 insert into order_lifecycle_event (order_id, lifecycle, from_state, to_state, actor_type, actor_id,
                     reason, occurred_at) values (:order, :lifecycle, :from, :to, :type, :actor, :reason, :now)""")
             .param("order", orderId).param("lifecycle", lifecycle).param("from", from).param("to", to)
-            .param("type", staffId == null ? "SYSTEM" : "STAFF").param("actor", staffId).param("reason", reason)
+            .param("type", actorType).param("actor", actorId).param("reason", reason)
             .param("now", now).update();
     }
 

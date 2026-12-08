@@ -119,6 +119,17 @@ app:
     admin-base-url: ${APP_ADMIN_BASE_URL:}
   problem:
     type-base-uri: "urn:commerce:problem:"
+  # Task 19A. Reporting reads in a read-only transaction with its own statement timeout. Dates in requests are days in
+  # the reporting zone (owner decision of 2026-12-08); storage stays UTC. Engineering limits, adjustable per deployment.
+  reporting:
+    zone: ${APP_REPORTING_ZONE:Asia/Phnom_Penh}
+    statement-timeout: ${APP_REPORTING_STATEMENT_TIMEOUT:15s}
+    max-range-days: ${APP_REPORTING_MAX_RANGE_DAYS:366}
+    export-max-rows: ${APP_REPORTING_EXPORT_MAX_ROWS:50000}
+  notifications:
+    poll-interval: ${APP_NOTIFICATIONS_POLL_INTERVAL:5s}
+  inventory:
+    low-stock-interval: ${APP_INVENTORY_LOW_STOCK_INTERVAL:PT15M}
 
 logging:
   pattern:

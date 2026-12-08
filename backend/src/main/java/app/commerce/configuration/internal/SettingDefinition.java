@@ -27,6 +27,9 @@ enum SettingDefinition {
     PICKUP_WAITING_LEVEL_HOURS("pickup.waiting_level_hours", "positive-hours-v1", Visibility.RESTRICTED, false,
             "BA-A04", "FR-PUP-009", "Optional waiting level for uncollected pickups. Its value needs Business Owner"
                     + " approval and has effect only with pickup orders (later milestone); not editable yet."),
+    RETURN_PERIOD_DAYS("returns.period_days", "positive-days-v1", Visibility.RESTRICTED, true, "UBD-20",
+            "FR-RET-007", "Return period in days from order completion (owner decision of 2026-12-08). No default:"
+                    + " until set, return requests are refused (RETURN_PERIOD_NOT_CONFIGURED)."),
     DELIVERY_PRICING("delivery.pricing", "undecided", Visibility.RESTRICTED, false, "UBD-14",
             "FR-ADM-005", "Owner decision of 2026-12-08 (UBD-14): delivery is free (USD 0.00) for now, applied in"
                     + " code. A charged pricing model needs a new decision before this setting can be edited.");

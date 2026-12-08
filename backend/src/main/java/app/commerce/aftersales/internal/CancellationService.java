@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import app.commerce.aftersales.AfterSalesEvent;
 import app.commerce.audit.AuditEntry;
 import app.commerce.audit.AuditLog;
 import app.commerce.fulfillment.FulfillmentCancellation;
@@ -27,6 +28,7 @@ import app.commerce.shared.web.FieldErrors;
 import app.commerce.shared.web.PageRequests;
 import app.commerce.shared.web.PageResponse;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -56,6 +58,7 @@ class CancellationService {
             "READY_FOR_PICKUP");
 
     private final JdbcClient jdbc;
+    private final ApplicationEventPublisher events;
     private final OrderQuery orders;
     private final OrderLifecycle lifecycle;
     private final FulfillmentStatus fulfillmentStatus;
@@ -69,7 +72,8 @@ class CancellationService {
     CancellationService(JdbcClient jdbc, OrderQuery orders, OrderLifecycle lifecycle,
             FulfillmentStatus fulfillmentStatus, FulfillmentCancellation fulfillment,
             InventoryReservations reservations, IdempotencyService idempotency, JsonMapper json, AuditLog audit,
-            Clock clock) {
+            Clock clock, ApplicationEventPublisher events) {
+        this.events = events;
         this.jdbc = jdbc;
         this.orders = orders;
         this.lifecycle = lifecycle;
@@ -162,6 +166,8 @@ class CancellationService {
         audit.record(("STAFF".equals(requesterType) ? AuditEntry.staff(requesterId, "CANCELLATION_REQUESTED")
                 : AuditEntry.customer(requesterId, "CANCELLATION_REQUESTED"))
             .resource("CANCELLATION_REQUEST", id).next(Map.of("orderId", orderId.toString())).build());
+        events.publishEvent(new AfterSalesEvent.CancellationRequested(id, orderId, order.reference(),
+                order.customerId(), order.locale()));
         return id;
     }
 
@@ -239,6 +245,8 @@ class CancellationService {
                 .param("staff", staff).param("now", now).param("reason", reason).param("id", id).update();
             audit.record(AuditEntry.staff(staff, "CANCELLATION_REJECTED").resource("CANCELLATION_REQUEST", id)
                 .previous(Map.of("state", "REQUESTED")).next(Map.of("state", "REJECTED")).reason(reason).build());
+            events.publishEvent(new AfterSalesEvent.CancellationRejected(id, orderId, order.reference(),
+                    order.customerId(), order.locale()));
             return get(id);
         }
         Eligibility eligibility = eligibility(order);

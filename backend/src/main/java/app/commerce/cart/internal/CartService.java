@@ -36,7 +36,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -224,7 +223,6 @@ class CartService implements Carts {
     }
 
     /** Removes carts unchanged for 30 days (UBD-58). A plain delete: safe when several instances run it. */
-    @Scheduled(cron = "${app.cart.purge-cron:0 15 3 * * *}", zone = "Asia/Phnom_Penh")
     @Transactional
     public int purgeExpired() {
         return jdbc.sql("delete from cart where last_activity_at < :limit")

@@ -23,6 +23,7 @@ class DatabaseUpgradeIT {
     static final String TASK_15A_LAST_VERSION = "202612081030";
     static final String TASK_16A_LAST_VERSION = "202612081140";
     static final String TASK_17A_LAST_VERSION = "202612081220";
+    static final String TASK_18A_LAST_VERSION = "202612081330";
 
     @Test
     void aTask13DatabaseUpgradesInPlace() throws Exception {
@@ -48,7 +49,7 @@ class DatabaseUpgradeIT {
                 assertThat(history.getBoolean(2)).isTrue();
                 versions.add(history.getString(1));
             }
-            assertThat(versions).hasSize(27).startsWith("202612070900", TASK_13_LAST_VERSION);
+            assertThat(versions).hasSize(39).startsWith("202612070900", TASK_13_LAST_VERSION);
             ResultSet settings = s.executeQuery("select count(*) from commerce.business_setting where value is not null");
             settings.next();
             assertThat(settings.getInt(1)).isZero();
@@ -132,7 +133,7 @@ class DatabaseUpgradeIT {
             ResultSet history = s.executeQuery(
                 "select count(*) from commerce.flyway_schema_history where version is not null and success");
             history.next();
-            assertThat(history.getInt(1)).isEqualTo(27);
+            assertThat(history.getInt(1)).isEqualTo(39);
         }
         FreshDatabase.migrate(database, "latest");
     }
@@ -260,6 +261,66 @@ class DatabaseUpgradeIT {
                     select pg_get_constraintdef(oid) from pg_constraint where conname = 'pickup_follow_up_decision_check'""");
             review.next();
             assertThat(review.getString(1)).contains("KEEP_WAITING", "CANCEL_ORDER");
+        }
+        FreshDatabase.migrate(database, "latest");
+    }
+
+    /**
+     * Task 19A: a Task 18A database with a failed message upgrades in place. The message keeps its state and gains an
+     * empty resend history; the reporting views exist and are read-only for the runtime role; the return period exists
+     * without a value (owner decision of 2026-12-08); REPORT_SALES and REPORT_EXPORT reach only the approved roles.
+     */
+    @Test
+    void aTask18ADatabaseUpgradesInPlace() throws Exception {
+        String database = FreshDatabase.create();
+        FreshDatabase.migrate(database, TASK_18A_LAST_VERSION);
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            s.execute("""
+                    insert into commerce.notification (id, dedup_key, recipient_type, event_type, channel, locale,
+                        destination, payload, state, attempts, last_error_category)
+                    values ('01900000-0000-7000-8000-000000000030', 'ORDER_PLACED:x', 'GUEST', 'ORDER_PLACED', 'EMAIL',
+                            'en', 'a@example.test', '{}', 'FAILED', 3, 'TRANSPORT')""");
+        }
+
+        FreshDatabase.migrate(database, "latest");
+
+        try (Connection c = FreshDatabase.asOwner(database); Statement s = c.createStatement()) {
+            ResultSet message = s.executeQuery("""
+                    select state, attempts, attempt_base, resend_count from commerce.notification
+                    where dedup_key = 'ORDER_PLACED:x'""");
+            message.next();
+            assertThat(message.getString(1)).isEqualTo("FAILED");
+            assertThat(message.getInt(2)).isEqualTo(3);
+            assertThat(message.getInt(3)).isZero();
+            assertThat(message.getInt(4)).isZero();
+            for (String table : List.of("notification_attempt", "inventory_low_stock_signal", "scheduled_job_status")) {
+                ResultSet rows = s.executeQuery("select count(*) from commerce." + table);
+                rows.next();
+                assertThat(rows.getInt(1)).as(table + " starts empty").isZero();
+            }
+            ResultSet period = s.executeQuery(
+                    "select value is null from commerce.business_setting where setting_key = 'returns.period_days'");
+            assertThat(period.next()).isTrue();
+            assertThat(period.getBoolean(1)).as("no default return period").isTrue();
+            ResultSet views = s.executeQuery("""
+                    select count(*), bool_or(has_table_privilege('commerce_app', 'commerce.' || viewname,
+                        'INSERT, UPDATE, DELETE')), bool_and(has_table_privilege('commerce_app',
+                        'commerce.' || viewname, 'SELECT'))
+                    from pg_views where schemaname = 'commerce' and viewname like 'report\\_%'""");
+            views.next();
+            assertThat(views.getInt(1)).isGreaterThanOrEqualTo(20);
+            assertThat(views.getBoolean(2)).as("no write through a reporting view").isFalse();
+            assertThat(views.getBoolean(3)).as("all reporting views readable").isTrue();
+            ResultSet grants = s.executeQuery("""
+                    select rp.permission_code || ':' || r.code from commerce.role_permission rp
+                    join commerce.role r on r.id = rp.role_id
+                    where rp.permission_code in ('REPORT_SALES', 'REPORT_EXPORT') order by 1""");
+            List<String> holders = new ArrayList<>();
+            while (grants.next()) {
+                holders.add(grants.getString(1));
+            }
+            assertThat(holders).containsExactly("REPORT_EXPORT:BUSINESS_OWNER", "REPORT_SALES:ACCOUNTANT",
+                    "REPORT_SALES:BUSINESS_OWNER");
         }
         FreshDatabase.migrate(database, "latest");
     }

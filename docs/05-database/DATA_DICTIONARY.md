@@ -1851,6 +1851,41 @@ No migration applied before Task 16A was changed.
 
 **Classification:** cancellation and return `reason`, inquiry `sender_name`, `sender_contact`, `order_reference_text`, `message`, and `inquiry_note.note` are personal data and are never copied into audit records or outbox payloads. Product review tables are not created (reviews deferred, UBD-38, UBD-62).
 
+### 6.6 Reporting Views, Notification Attempts, Low-Stock Signals, and Job Status as Implemented (Task 19A)
+
+**Migrations:** `V202612081400` to `V202612081500` ([TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md) Section 3). No earlier migration was changed.
+
+**New tables**
+
+| Table | Columns | Rules |
+|---|---|---|
+| `notification_attempt` | `id`, `notification_id` (FK, cascade), `attempt_number` (≥ 1), `attempted_at`, `outcome` (SENT, RETRY_SCHEDULED, FAILED), `error_category` | Unique (`notification_id`, `attempt_number`); `error_category` is null exactly when SENT and is an upper-case code; never the error text or address. Append-only for the application role |
+| `inventory_low_stock_signal` | `id`, `sku_id` (FK), `low_stock_level`, `available_at_open`, `opened_at`, `closed_at`, `close_reason` (RECOVERED, LEVEL_REMOVED, SKU_INACTIVE) | One open signal per SKU (partial unique index); closed together with a reason; never deleted by the application |
+| `scheduled_job_status` | `job_name` (PK, lower-case with hyphens), `last_started_at`, `last_finished_at`, `last_outcome` (RUNNING, SUCCEEDED, FAILED), `last_item_count`, `last_error_category`, `consecutive_failures`, `last_success_at` | One row per job, upserted by every instance |
+
+**Changed tables**
+
+| Table | Change | Reason |
+|---|---|---|
+| `notification` | Added `attempt_base` (attempts before the latest manual resend, ≤ `attempts`) and `resend_count` (≥ 0) | A resend gets a fresh bounded budget while attempt numbers stay unique (EP-NOT-02) |
+| `business_setting` | Row `returns.period_days`, schema `positive-days-v1` (whole days 1 to 3650), value NULL | Owner decision of 2026-12-08 (UBD-20 value unresolved) |
+| `permission` | Row `REPORT_EXPORT` (PG-RPT) | Owner decision of 2026-12-08 |
+
+**Reporting views (read-only)**
+
+| View | Owner module | Content |
+|---|---|---|
+| `report_order`, `report_order_line`, `report_order_exception` | ordering | Order state, method, guest flag, amounts, timestamps, payment method, state, amounts and `paid_at`; line snapshots (product, SKU, quantity, prices); exception source and state |
+| `report_fulfillment`, `report_delivery_attempt` | fulfillment | State timestamps; attempt number, outcome, review decision |
+| `report_inventory_balance`, `report_inventory_movement`, `report_goods_receipt_line`, `report_stock_count`, `report_stock_adjustment`, `report_reservation`, `report_low_stock_signal` | inventory | Balances at the active location with `available` = sellable − reserved; ledger deltas; receipts, counts, adjustments, reservations, signals |
+| `report_product`, `report_sku`, `report_product_category` | catalog | Product state and names (en, km), SKU code, active flag, low-stock level, current categories |
+| `report_cancellation`, `report_return`, `report_return_line`, `report_returned_goods` | aftersales | Source, requester type, state, effect, timestamps, quantities; no reasons or decision texts |
+| `report_inquiry` | support | State, signed-in, assigned, linked-order flags, locale, timestamps; no name, contact or message |
+| `report_customer` | identity | Account identifier, status, created and closed time; no email, name or phone |
+| `report_approval_request` | approval | Operation type, state, requested time |
+| `report_notification` | notification | Event type, recipient type, channel, state, attempts, error category, times; no destination, payload or secret |
+| `report_scheduled_job` | shared | Job status |
+
 ## 7. Revision History
 
 | Version | Date | Description |
@@ -1861,3 +1896,4 @@ No migration applied before Task 16A was changed.
 | 1.3 | 2026-12-08 | Task 16A: Section 6.3, cart, order, reservation, service area, pickup location, and saved address migrations as implemented and differences from Section 5. Not approved. |
 | 1.4 | 2026-12-08 | Task 17A: Section 6.4, fulfillment, delivery, pickup, offline payment record, pickup snapshot, and order exception migrations as implemented and differences from Section 5. Not approved. |
 | 1.5 | 2026-12-08 | Task 18A: Section 6.5, after-sales and support migrations as implemented and differences from Sections 5.12 and 5.13. Not approved. |
+| 1.6 | 2026-12-08 | Task 19A: Section 6.6, reporting views, notification attempts, low-stock signals, scheduled job status, return period setting, REPORT_EXPORT. Not approved. |

@@ -258,7 +258,7 @@ class OrderReader implements OrderQuery {
                     .query((rs, n) -> new Line(rs.getObject("id", UUID.class), rs.getObject("sku_id", UUID.class),
                             rs.getInt("quantity")))
                     .list(),
-                o.version());
+                o.version(), o.locale(), o.completedAt());
     }
 
     @Override

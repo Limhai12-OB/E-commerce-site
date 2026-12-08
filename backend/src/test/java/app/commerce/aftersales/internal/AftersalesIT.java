@@ -21,6 +21,7 @@ import app.commerce.CatalogFixture;
 import app.commerce.PostgresIntegrationTest;
 import app.commerce.StaffLogin;
 import app.commerce.TestAccounts;
+import app.commerce.aftersales.AfterSalesEvent;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -29,6 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -38,6 +41,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  * PostgreSQL. Owner decisions of 2026-12-08: a paid order is not cancelled until refunds exist; the Order Manager
  * decides returns; no return period applies (UBD-20); guests do not request (UBD-25).
  */
+@RecordApplicationEvents
 class AftersalesIT extends PostgresIntegrationTest {
 
     static final String CART = "/api/v1/store/cart";
@@ -55,6 +59,12 @@ class AftersalesIT extends PostgresIntegrationTest {
     @Autowired
     TestAccounts accounts;
 
+    @Autowired
+    ApplicationEvents events;
+
+    @Autowired
+    java.time.Clock clock;
+
     StaffLogin.Signed admin;
     StaffLogin.Signed stock;
     StaffLogin.Signed manager;
@@ -64,6 +74,8 @@ class AftersalesIT extends PostgresIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        // Task 19A: returns are refused until the owner sets a return period; these tests use 30 days.
+        returnPeriod("30");
         jdbc.sql("""
                 insert into inventory_location (code, name)
                 select 'MAIN-STORE', 'Main store' where not exists (select 1 from inventory_location where is_active)""")
@@ -86,6 +98,12 @@ class AftersalesIT extends PostgresIntegrationTest {
     }
 
     // ---- fixtures ----------------------------------------------------------------------------------------------
+
+    /** Sets the return period setting; null leaves it unset (SQL NULL, as after installation). */
+    void returnPeriod(String days) {
+        jdbc.sql("update business_setting set value = cast(cast(:v as text) as jsonb) where setting_key = 'returns.period_days'")
+            .param("v", days).update();
+    }
 
     record Order(String reference, UUID orderId, UUID fulfillmentId, String sku, Browser buyer, UUID lineId) {
     }
@@ -817,5 +835,82 @@ class AftersalesIT extends PostgresIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    // ---- Task 19A: return period, attribution, events -------------------------------------------------------------
+
+    @Test
+    void returnsAreRefusedUntilAReturnPeriodIsSet() throws Exception {
+        Order done = delivered(2, 1);
+        returnPeriod(null);
+        try {
+            requestReturn(done, key(), 1).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RETURN_PERIOD_NOT_CONFIGURED"));
+            postWithKey(support.browser(), ADMIN + "/orders/" + done.reference() + "/return-requests", key(), """
+                    {"reason":"Customer phoned","lines":[{"orderLineId":"%s","quantity":1}]}""".formatted(done.lineId()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RETURN_PERIOD_NOT_CONFIGURED"));
+            done.buyer().get(ORDERS + "/" + done.reference() + "/after-sales").andExpect(status().isOk())
+                .andExpect(jsonPath("$.returnEligibility.configured").value(false))
+                .andExpect(jsonPath("$.returnEligibility.open").value(false));
+            assertThat(jdbc.sql("select count(*) from return_request where order_id = :o").param("o", done.orderId())
+                .query(Long.class).single()).isZero();
+        } finally {
+            returnPeriod("30");
+        }
+    }
+
+    /** Moves the completion time back, by the application clock (tests may have advanced it). */
+    void completedDaysAgo(Order o, int days) {
+        jdbc.sql("update customer_order set completed_at = :t where id = :o")
+            .param("t", java.sql.Timestamp.from(clock.instant().minus(java.time.Duration.ofDays(days))))
+            .param("o", o.orderId()).update();
+    }
+
+    @Test
+    void returnsAreRefusedOnceThePeriodFromCompletionHasEnded() throws Exception {
+        Order done = delivered(2, 1);
+        completedDaysAgo(done, 31);
+        requestReturn(done, key(), 1).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("RETURN_PERIOD_ENDED")).andExpect(jsonPath("$.periodDays").value(30));
+        done.buyer().get(ORDERS + "/" + done.reference() + "/after-sales").andExpect(status().isOk())
+            .andExpect(jsonPath("$.returnEligibility.configured").value(true))
+            .andExpect(jsonPath("$.returnEligibility.periodDays").value(30))
+            .andExpect(jsonPath("$.returnEligibility.open").value(false));
+        completedDaysAgo(done, 29);
+        requestReturn(done, key(), 1).andExpect(status().isCreated());
+    }
+
+    @Test
+    void aCustomersReturnRequestIsAttributedToTheCustomerAndPublishesEvents() throws Exception {
+        Order done = delivered(2, 1);
+        UUID customer = jdbc.sql("select customer_id from customer_order where id = :o").param("o", done.orderId())
+            .query(UUID.class).single();
+        events.clear();
+        String id = JsonPath.read(requestReturn(done, key(), 1).andExpect(status().isCreated()).andReturn()
+            .getResponse().getContentAsString(), "$.id");
+        assertThat(jdbc.sql("""
+                select actor_type || ':' || actor_id from order_lifecycle_event
+                where order_id = :o and lifecycle = 'RETURN' and to_state = 'REQUESTED'""")
+            .param("o", done.orderId()).query(String.class).single()).isEqualTo("CUSTOMER:" + customer);
+        manager.browser().post(ADMIN + "/returns/" + id + "/decision",
+            "{\"decision\":\"REJECT\",\"reason\":\"Internal note: worn\"}").andExpect(status().isOk());
+        assertThat(events.stream(AfterSalesEvent.class).map(e -> e.getClass().getSimpleName()))
+            .containsExactly("ReturnRequested", "ReturnRejected");
+        assertThat(events.stream(AfterSalesEvent.class)).allSatisfy(e -> {
+            assertThat(e.subjectId()).hasToString(id);
+            assertThat(e.customerId()).isEqualTo(customer);
+            assertThat(e.reference()).isEqualTo(done.reference());
+        });
+    }
+
+    @Test
+    void cancellationRequestsPublishReceivedAndRejectedEvents() throws Exception {
+        Order o = confirmed("DELIVERY", 2, 1);
+        events.clear();
+        requestCancellation(o, key(), "Changed my mind").andExpect(status().isCreated());
+        manager.browser().post(ADMIN + "/cancellation-requests/" + pendingRequest(o) + "/decision",
+            "{\"decision\":\"REJECT\",\"reason\":\"Already packed\"}").andExpect(status().isOk());
+        assertThat(events.stream(AfterSalesEvent.class).map(e -> e.getClass().getSimpleName()))
+            .containsExactly("CancellationRequested", "CancellationRejected");
     }
 }

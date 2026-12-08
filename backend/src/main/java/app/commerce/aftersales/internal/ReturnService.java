@@ -13,7 +13,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
+import app.commerce.aftersales.AfterSalesEvent;
 import app.commerce.audit.AuditEntry;
 import app.commerce.audit.AuditLog;
 import app.commerce.inventory.ReturnedStock;
@@ -27,6 +29,7 @@ import app.commerce.shared.web.FieldErrors;
 import app.commerce.shared.web.PageRequests;
 import app.commerce.shared.web.PageResponse;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -38,7 +41,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Returns (Task 18A; SM-07, WF-14; FR-RET-007 to FR-RET-012). A return is requested against a completed order (delivered
  * or collected) for no more units of a line than were supplied and not already claimed by another return. Staff decide
- * with a reason; no return period is applied (UBD-20 unresolved, FR-RET-008) and approval changes no stock and no
+ * with a reason. Task 19A: a request needs the return period setting and must fall within it, counted from completion
+ * ({@link ReturnPeriod}; owner decision of 2026-12-08, the value itself stays UBD-20). Approval changes no stock and no
  * payment (AC-RET-004, FR-RET-011). Received goods are held as returned awaiting inspection and become sellable or
  * damaged only through inspection ({@link ReturnedGoodsService}).
  *
@@ -52,6 +56,7 @@ class ReturnService {
     static final Set<String> STATES = Set.of("REQUESTED", "APPROVED", "REJECTED", "GOODS_RECEIVED", "ASSESSED");
 
     private final JdbcClient jdbc;
+    private final ApplicationEventPublisher events;
     private final OrderQuery orders;
     private final OrderLifecycle lifecycle;
     private final ReturnedStock returnedStock;
@@ -59,9 +64,12 @@ class ReturnService {
     private final JsonMapper json;
     private final AuditLog audit;
     private final Clock clock;
+    private final ReturnPeriod period;
 
     ReturnService(JdbcClient jdbc, OrderQuery orders, OrderLifecycle lifecycle, ReturnedStock returnedStock,
-            IdempotencyService idempotency, JsonMapper json, AuditLog audit, Clock clock) {
+            IdempotencyService idempotency, JsonMapper json, AuditLog audit, Clock clock, ReturnPeriod period, ApplicationEventPublisher events) {
+        this.events = events;
+        this.period = period;
         this.jdbc = jdbc;
         this.orders = orders;
         this.lifecycle = lifecycle;
@@ -186,6 +194,7 @@ class ReturnService {
                     "A return can be requested only for a delivered or collected order.",
                     Map.of("orderState", order.state()));
         }
+        period.require(order.completedAt());
         Map<UUID, OrderQuery.Line> byLine = new HashMap<>();
         order.lines().forEach(l -> byLine.put(l.orderLineId(), l));
         Map<UUID, Integer> claimed = claimed(orderId);
@@ -214,15 +223,25 @@ class ReturnService {
         v.lines().forEach((line, quantity) -> jdbc.sql("""
                 insert into return_line (return_request_id, order_line_id, quantity) values (:r, :l, :q)""")
             .param("r", id).param("l", line).param("q", quantity).update());
-        lifecycle.recordHistory(orderId, "RETURN", null, "REQUESTED",
-                "STAFF".equals(requesterType) ? requesterId : null, null);
+        if ("STAFF".equals(requesterType)) {
+            lifecycle.recordHistory(orderId, "RETURN", null, "REQUESTED", requesterId, null);
+        } else {
+            lifecycle.recordCustomerHistory(orderId, "RETURN", null, "REQUESTED", requesterId, null);
+        }
         audit.record(("STAFF".equals(requesterType) ? AuditEntry.staff(requesterId, "RETURN_REQUESTED")
                 : AuditEntry.customer(requesterId, "RETURN_REQUESTED"))
             .resource("RETURN_REQUEST", id)
             .next(Map.of("orderId", orderId.toString(), "lines", v.lines().size(),
                     "units", v.lines().values().stream().mapToInt(Integer::intValue).sum()))
             .build());
+        events.publishEvent(new AfterSalesEvent.ReturnRequested(id, orderId, order.reference(), order.customerId(),
+                order.locale()));
         return id;
+    }
+
+    /** Publishes an after-sales event about an order, with the order's reference, customer, and language. */
+    private void publish(UUID orderId, Function<OrderQuery.OrderSummary, AfterSalesEvent> event) {
+        orders.summary(orderId).map(event).ifPresent(events::publishEvent);
     }
 
     /**
@@ -287,7 +306,7 @@ class ReturnService {
         return view(find(id));
     }
 
-    /** EP-RET-03: approve or reject with a reason. No eligibility period is applied until one is approved (UBD-20). */
+    /** EP-RET-03: approve or reject with a reason. The period was checked when the return was requested. */
     @PreAuthorize("hasAuthority('RETURN_DECIDE')")
     @Transactional
     public StaffView decide(UUID id, DecisionInput input) {
@@ -309,6 +328,9 @@ class ReturnService {
         audit.record(AuditEntry.staff(staff, "APPROVED".equals(to) ? "RETURN_APPROVED" : "RETURN_REJECTED")
             .resource("RETURN_REQUEST", id).previous(Map.of("state", "REQUESTED")).next(Map.of("state", to))
             .reason(reason).build());
+        publish(r.orderId(), o -> "APPROVED".equals(to)
+                ? new AfterSalesEvent.ReturnApproved(id, o.id(), o.reference(), o.customerId(), o.locale())
+                : new AfterSalesEvent.ReturnRejected(id, o.id(), o.reference(), o.customerId(), o.locale()));
         return get(id);
     }
 
@@ -393,6 +415,8 @@ class ReturnService {
             .previous(Map.of("state", "APPROVED")).next(Map.of("state", "GOODS_RECEIVED", "items", ordered.size(),
                     "units", ordered.stream().mapToInt(Map.Entry::getValue).sum()))
             .build());
+        publish(r.orderId(), o -> new AfterSalesEvent.ReturnReceived(id, o.id(), o.reference(), o.customerId(),
+                o.locale()));
         return id;
     }
 
@@ -424,6 +448,8 @@ class ReturnService {
             lifecycle.recordHistory(orderId, "RETURN", "GOODS_RECEIVED", "ASSESSED", staff, null);
             audit.record(AuditEntry.staff(staff, "RETURN_ASSESSED").resource("RETURN_REQUEST", returnId)
                 .previous(Map.of("state", "GOODS_RECEIVED")).next(Map.of("state", "ASSESSED")).build());
+            publish(orderId, o -> new AfterSalesEvent.ReturnInspected(returnId, o.id(), o.reference(),
+                    o.customerId(), o.locale()));
         }
     }
 

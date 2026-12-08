@@ -537,6 +537,32 @@ apps/admin/  (basePath /admin)
 
 **Verification:** `ModularityTest`. See [TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md) Section 4.
 
+## 6C. Implementation Note (Task 19A)
+
+**Reporting.**
+
+- `reporting` reads only the `report_*` views that each owning module publishes in its own migration. It uses no other module's tables, repositories or Java services.
+- It writes only audit records of exports.
+- Its declared dependencies gain `audit`.
+
+**Notification.**
+
+- `notification` listens to the new public events `aftersales.AfterSalesEvent` (sealed: CancellationRequested, CancellationRejected, ReturnRequested, ReturnApproved, ReturnRejected, ReturnReceived, ReturnInspected) and `support.InquiryReceived`.
+- These events are published inside the business transaction and carry identifiers, the order reference and the language only.
+
+**Aftersales.**
+
+- `aftersales` now depends on `configuration`, to read the return period setting (`BusinessSettings`). This is a deviation from the dependency table in Section 3, recorded here.
+- `ordering` adds `OrderLifecycle.recordCustomerHistory`, so a customer's return request is attributed to the customer, and `OrderQuery.OrderSummary` gains `locale` and `completedAt`.
+
+**Scheduled jobs.**
+
+- Every scheduled job runs through `shared.jobs.ScheduledJobs`, which records its runs. See [SCHEDULED_OPERATIONS.md](SCHEDULED_OPERATIONS.md).
+- Jobs on transactional services moved to small schedule classes (`CartJobs`, `CatalogJobs`, `InventoryJobs`, `SharedJobs`), so each job runs through its service's proxy.
+- `inventory` adds `LowStockMonitor`.
+
+**Verification:** `ModularityTest`.
+
 ## 7. Revision History
 
 | Version | Date | Description |
@@ -544,3 +570,4 @@ apps/admin/  (basePath /admin)
 | 1.0 | 2026-12-06 | Initial module design for Task 12. Not approved. |
 | 1.1 | 2026-12-08 | Task 17A: Section 6A, fulfillment module dependencies, including the `identity` deviation. Not approved. |
 | 1.2 | 2026-12-08 | Task 18A: Section 6B, aftersales and support module dependencies and new public interfaces. Not approved. |
+| 1.3 | 2026-12-08 | Task 19A: Section 6C, reporting through published views, after-sales and inquiry events, aftersales to configuration dependency, scheduled job recording. Not approved. |

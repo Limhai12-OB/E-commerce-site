@@ -22,7 +22,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -282,7 +281,6 @@ class MediaService {
     // ---- orphan clean-up ---------------------------------------------------------------------------------------
 
     /** Deletes stored objects that no row refers to, once they are older than the grace period. */
-    @Scheduled(fixedDelayString = "${app.media.orphan-cleanup-interval:PT6H}", initialDelayString = "PT10M")
     public int purgeOrphans() {
         MediaStorage target = storage.getIfAvailable();
         if (target == null) {

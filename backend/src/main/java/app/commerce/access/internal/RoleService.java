@@ -47,7 +47,6 @@ class RoleService {
             Map.entry(Permission.TRANSFER_APPROVE, "UBD-61"),
             Map.entry(Permission.RETURN_DECIDE, "UBD-27"),
             Map.entry(Permission.OVERSIGHT_CONFIGURE, "BA-A02"),
-            Map.entry(Permission.REPORT_SALES, "payment decisions"),
             Map.entry(Permission.PAYMENT_VIEW, "payment decisions"),
             Map.entry(Permission.PAYMENT_RECORD, "UBD-19"),
             Map.entry(Permission.REFUND_REQUEST, "UBD-44"),

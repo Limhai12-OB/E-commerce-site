@@ -9,6 +9,8 @@ import app.commerce.shared.json.CanonicalJson;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import app.commerce.shared.jobs.ScheduledJobs;
+
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +30,10 @@ public class AuditChainVerifier {
     private final JdbcClient jdbc;
     private final JsonMapper json;
 
-    AuditChainVerifier(JdbcClient jdbc, JsonMapper json) {
+    private final ScheduledJobs jobs;
+
+    AuditChainVerifier(JdbcClient jdbc, JsonMapper json, ScheduledJobs jobs) {
+        this.jobs = jobs;
         this.jdbc = jdbc;
         this.json = json;
     }
@@ -68,9 +73,15 @@ public class AuditChainVerifier {
 
     @Scheduled(cron = "${app.audit.chain-verification-cron:0 30 2 * * *}", zone = "UTC")
     void verifyDaily() {
-        firstBreak().ifPresentOrElse(
-            seq -> log.error("Audit chain verification failed at sequence number {}", seq),
-            () -> log.info("Audit chain verified"));
+        jobs.run("audit-chain-verification", () -> {
+            Optional<Long> broken = firstBreak();
+            if (broken.isPresent()) {
+                log.error("Audit chain verification failed at sequence number {}", broken.get());
+                throw new ScheduledJobs.FindingException("audit chain broken");
+            }
+            log.info("Audit chain verified");
+            return 0;
+        });
     }
 
     private String canonical(String text) {

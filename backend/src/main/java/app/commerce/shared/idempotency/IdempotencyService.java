@@ -15,7 +15,6 @@ import app.commerce.shared.ProblemException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -95,7 +94,6 @@ public class IdempotencyService {
     }
 
     /** Deletes expired outcomes (technical data with expiry, DATABASE_DESIGN.md Section 12). */
-    @Scheduled(fixedDelayString = "${app.cleanup.interval:PT15M}", initialDelayString = "${app.cleanup.initial-delay:PT1M}")
     @Transactional
     public int purgeExpired() {
         return jdbc.sql("delete from idempotency_record where expires_at < :now")

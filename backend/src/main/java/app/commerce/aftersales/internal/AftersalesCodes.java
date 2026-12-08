@@ -22,4 +22,10 @@ final class AftersalesCodes {
 
     private AftersalesCodes() {
     }
+
+    /** Task 19A (UBD-20): no return period is set, so no return may be requested. */
+    static final String RETURN_PERIOD_NOT_CONFIGURED = "RETURN_PERIOD_NOT_CONFIGURED";
+
+    /** Task 19A (UBD-20): the order was completed longer ago than the return period. */
+    static final String RETURN_PERIOD_ENDED = "RETURN_PERIOD_ENDED";
 }

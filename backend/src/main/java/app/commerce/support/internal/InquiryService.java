@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import app.commerce.access.StaffDirectory;
 import app.commerce.audit.AuditEntry;
+import app.commerce.support.InquiryReceived;
 import app.commerce.audit.AuditLog;
 import app.commerce.ordering.OrderQuery;
 import app.commerce.shared.ProblemCodes;
@@ -27,6 +28,7 @@ import app.commerce.shared.web.PageRequests;
 import app.commerce.shared.web.PageResponse;
 import app.commerce.shared.web.Versions;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -51,6 +53,7 @@ class InquiryService {
     static final Set<String> NOTE_KINDS = Set.of("NOTE", "REPLY_RECORD");
 
     private final JdbcClient jdbc;
+    private final ApplicationEventPublisher events;
     private final OrderQuery orders;
     private final StaffDirectory staffDirectory;
     private final IdempotencyService idempotency;
@@ -59,7 +62,8 @@ class InquiryService {
     private final Clock clock;
 
     InquiryService(JdbcClient jdbc, OrderQuery orders, StaffDirectory staffDirectory, IdempotencyService idempotency,
-            JsonMapper json, AuditLog audit, Clock clock) {
+            JsonMapper json, AuditLog audit, Clock clock, ApplicationEventPublisher events) {
+        this.events = events;
         this.jdbc = jdbc;
         this.orders = orders;
         this.staffDirectory = staffDirectory;
@@ -141,6 +145,9 @@ class InquiryService {
                         .single();
                     audit.record((customer != null ? AuditEntry.customer(customer, "INQUIRY_RECEIVED")
                             : AuditEntry.guest("INQUIRY_RECEIVED")).resource("CUSTOMER_INQUIRY", id).build());
+                    if (customer != null) {
+                        events.publishEvent(new InquiryReceived(id, customer, locale));
+                    }
                     return id;
                 });
         Instant receivedAt = jdbc.sql("select created_at from customer_inquiry where id = :id")

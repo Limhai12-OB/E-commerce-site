@@ -294,6 +294,45 @@ Details: [TASK_18A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_18A_
 
 **Immutability.** The application role cannot delete cancellation, return or returned-goods records, and cannot change or delete return lines or inquiry notes. Inquiries keep DELETE for a future retention purge; their notes follow through the cascade.
 
+### 9.14 As Implemented in Task 19A (Reporting, Notifications, Scheduled Operations)
+
+Details: [TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 3, 6 and 11.
+
+**Reporting views.** Each owning module publishes read-only `report_*` views in its own migration (V202612081400 to V202612081500). These views:
+
+- expose identifiers, states, quantities, amounts and timestamps only, never contact details, addresses, names of people, free-text reasons, notes, codes or tokens;
+- are the only thing the `reporting` module reads, in a read-only REPEATABLE READ transaction with a statement timeout;
+- grant SELECT only to the application role; INSERT, UPDATE and DELETE are revoked explicitly in `afterMigrate__grants.sql`, because simple PostgreSQL views are updatable.
+
+**New indexes for period filters:**
+
+- `customer_order` (`completed_at`), (`closed_at`) partial;
+- `order_payment` (`paid_at`) partial;
+- `fulfillment` (`completed_at`) partial;
+- `delivery_attempt` (`outcome_recorded_at`) partial;
+- `inventory_movement` (`occurred_at`, `movement_type`);
+- `returned_goods_item` (`received_at`), (`inspected_at`) partial;
+- `cancellation_request` and `return_request` (`created_at`);
+- `customer_inquiry` (`created_at`);
+- `customer_account` (`created_at`);
+- `notification` (`created_at`), (`event_type`, `created_at`).
+
+**New tables:**
+
+- `inventory_low_stock_signal`: one open signal per SKU at most (partial unique index), closed with a reason.
+- `notification_attempt`: append-only for the application role; unique per message and attempt number.
+- `scheduled_job_status`: one row per job.
+
+`notification` gains `attempt_base` and `resend_count`.
+
+**Multi-instance safety:**
+
+- Delivery outcomes are written only by the instance that still holds the claim (`state = 'SENDING'` and the claimed attempt number).
+- Resend is a conditional update of a FAILED row.
+- The low-stock monitor relies on the partial unique index with `ON CONFLICT DO NOTHING`.
+
+**Return period.** The business setting `returns.period_days` is inserted with no value (owner decision of 2026-12-08). No earlier migration was changed.
+
 ## 10. Idempotency
 
 | Mechanism | Used for |
@@ -347,3 +386,4 @@ The idempotency record is inserted in the same transaction as the business chang
 | 1.2 | 2026-12-08 | Task 16A: Section 9.11, reservations and order placement as implemented. Not approved. |
 | 1.3 | 2026-12-08 | Task 17A: Section 9.12, fulfillment locking, deduction-once, partial unique indexes, catalog shared locks at placement, immutable records. Not approved. |
 | 1.4 | 2026-12-08 | Task 18A: Section 9.13, after-sales lock order, exactly-once rules, order closure, immutable records. Not approved. |
+| 1.5 | 2026-12-08 | Task 19A: Section 9.14, reporting views and grants, period indexes, low-stock signals, delivery attempts, scheduled job status, return period setting. Not approved. |

@@ -202,6 +202,23 @@ The concurrency tests use real threads against the shared PostgreSQL container a
 
 **Not measured:** performance at production volume.
 
+## 9F. Reporting, Notification, and Scheduled Operation Tests (Task 19A)
+
+| Suite | Kind | Covers |
+|---|---|---|
+| `ReportingIT` (7) | PostgreSQL integration | Deterministic fixture week checking several things. **Accuracy:** counts by placement in the reporting zone, the zone boundary (23:30 and 00:30 local), the half-open end, day, week and single-day periods, sales figures with exact amounts and series, performance against the previous period (300 %). **Permissions:** Inventory Manager, Accountant, Business Owner, Customer Support; product values only with REPORT_SALES; alerts filtered by permission. **Input:** allowlist validation (code, grouping, range, sort, dates). **Export:** CSV content, file name, byte-order mark and audit. **Read-only:** refusal to write and the statement timeout |
+| `NotificationAdminIT` (6) | PostgreSQL and Mailpit | Attempt history and three bounded attempts; a stale claim cannot record an outcome; an interrupted final attempt fails; masked log without payload or address; resend once with audit and a new attempt number; no resend of erased-secret or staff messages; concurrent resends (200 and 409) |
+| `AfterSalesMessagesIT` (3) | PostgreSQL and Mailpit | One message per event in the order's language, holding only the reference, delivered to Mailpit with a SENT attempt; guests not messaged; signed-in inquiry acknowledged and guest inquiry not |
+| `AftersalesIT` (+4) | PostgreSQL integration | Return refused while the period is unset (customer and staff) and after it ends; eligibility in the customer view; the customer named in the return history; after-sales events published |
+| `LowStockMonitorIT` (1) | PostgreSQL integration | One signal per fall, none without a level, closing on recovery and level removal, a new signal on a new fall |
+| `ScheduledJobsIT` (1) | PostgreSQL integration | Recorded runs, failure categories, consecutive failures, unknown job refused |
+| `DatabaseUpgradeIT.aTask18ADatabaseUpgradesInPlace` | Migration | Upgrade from the Task 18A baseline with a failed message; views readable and not writable; empty return period; report grants |
+| `CsvTest` (3), `ReportPeriodTest` (4), `ReturnPeriodTest` (2), `AfterSalesTemplatesTest` (3) | Unit | CSV quoting, Khmer, formula injection; zone periods, weeks, months, limits; period boundary; templates in both languages and masking |
+
+**Fixture isolation:** reporting fixtures sit in a historical week that no other test uses. Stock fixtures write ledger movements, so the shared ledger check stays consistent.
+
+**Performance:** measured once on synthetic data in a disposable database (report Section 17); not a production benchmark.
+
 ## 10. Revision History
 
 | Version | Date | Description |
@@ -212,3 +229,4 @@ The concurrency tests use real threads against the shared PostgreSQL container a
 | 1.3 | 2026-12-08 | Task 16A: Section 9C, cart, checkout, order, and reservation tests. Not approved. |
 | 1.4 | 2026-12-08 | Task 17A: Section 9D, fulfillment, delivery, pickup, catalog race, and message tests. Not approved. |
 | 1.5 | 2026-12-08 | Task 18A: Section 9E, cancellation, returns, returned goods, support, and message tests. Not approved. |
+| 1.6 | 2026-12-08 | Task 19A: Section 9F, reporting, notification administration, after-sales message, low-stock, scheduled job, and upgrade tests. Not approved. |

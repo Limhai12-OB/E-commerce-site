@@ -39,6 +39,8 @@ public enum Permission {
     REPORT_OPERATIONS("PG-RPT", false),
     REPORT_PERFORMANCE("PG-RPT", false),
     REPORT_SALES("PG-RPT", true),
+    /** Task 19A (owner decision of 2026-12-08): CSV export, always together with the report's own permission. */
+    REPORT_EXPORT("PG-RPT", true),
     AUDIT_VIEW("PG-AUD", true),
     MIGRATION_IMPORT("PG-MIG", true),
     MIGRATION_APPROVE("PG-MIG", true),

@@ -10,6 +10,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON commerce.flyway_schema_history FROM c
 -- The statements below name tables by version; each applies only once its table exists, so that a migration run
 -- with an earlier target (an upgrade test, or a partial roll-forward) does not fail here.
 DO $$
+DECLARE
+    v record;
 BEGIN
     -- Append-only audit record (DATABASE_DESIGN.md Section 13, NFR-OBS-010): SELECT and INSERT only.
     -- The table's trigger refuses UPDATE, DELETE, and TRUNCATE as well.
@@ -67,6 +69,18 @@ BEGIN
         REVOKE TRUNCATE ON commerce.customer_inquiry FROM commerce_app;
         REVOKE UPDATE, DELETE, TRUNCATE ON commerce.inquiry_note FROM commerce_app;
     END IF;
+    -- Task 19A: delivery attempts are append-only history; low-stock signals are kept (closed, never deleted).
+    IF to_regclass('commerce.notification_attempt') IS NOT NULL THEN
+        REVOKE UPDATE, DELETE, TRUNCATE ON commerce.notification_attempt FROM commerce_app;
+    END IF;
+    IF to_regclass('commerce.inventory_low_stock_signal') IS NOT NULL THEN
+        REVOKE DELETE, TRUNCATE ON commerce.inventory_low_stock_signal FROM commerce_app;
+    END IF;
+    -- Task 19A: reporting views are read-only. Simple views are automatically updatable in PostgreSQL and the grant
+    -- above covers views, so writing through them is revoked explicitly (MODULE_DESIGN.md Section 3, rule 6).
+    FOR v IN SELECT viewname FROM pg_views WHERE schemaname = 'commerce' AND viewname LIKE 'report\_%' LOOP
+        EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON commerce.%I FROM commerce_app', v.viewname);
+    END LOOP;
     -- The permission catalogue is fixed in code and changed only by migrations (FR-STA-006).
     IF to_regclass('commerce.permission') IS NOT NULL THEN
         REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON commerce.permission FROM commerce_app;

@@ -2,6 +2,8 @@ package app.commerce.identity.internal;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import app.commerce.shared.jobs.ScheduledJobs;
+
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -17,17 +19,23 @@ class IdentityMaintenance {
     private final Throttle throttle;
     private final Challenges challenges;
 
-    IdentityMaintenance(Throttle throttle, Challenges challenges) {
+    private final ScheduledJobs jobs;
+
+    IdentityMaintenance(Throttle throttle, Challenges challenges, ScheduledJobs jobs) {
+        this.jobs = jobs;
         this.throttle = throttle;
         this.challenges = challenges;
     }
 
     @Scheduled(cron = "${app.maintenance.identity-cron:0 17 * * * *}")
     void purge() {
-        int counters = throttle.purge();
-        int expired = challenges.purge();
-        if (counters + expired > 0) {
-            log.info("Removed {} abuse counters and {} expired challenges", counters, expired);
-        }
+        jobs.run("identity-maintenance", () -> {
+            int counters = throttle.purge();
+            int expired = challenges.purge();
+            if (counters + expired > 0) {
+                log.info("Removed {} abuse counters and {} expired challenges", counters, expired);
+            }
+            return counters + expired;
+        });
     }
 }

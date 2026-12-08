@@ -114,7 +114,53 @@ final class MessageTemplates {
                     : new Rendered("Order " + payload.get("reference") + " was cancelled",
                             "Your order " + payload.get("reference") + " was cancelled.\nReason: "
                                     + payload.get("reason") + "\nIf you have any questions, please contact us.\n");
+            // Task 19A (owner decision of 2026-12-08): after-sales and support messages. Status only; never the
+            // customer's reason, staff decision text, or notes. Khmer drafts need native review before launch (F-07).
+            case "CANCELLATION_REQUESTED" -> afterSales(km, payload,
+                    "បានទទួលសំណើលុបចោលការបញ្ជាទិញ", "We received your cancellation request for order",
+                    "យើងបានទទួលសំណើលុបចោលរបស់អ្នក។ ការបញ្ជាទិញនៅតែដដែល រហូតដល់បុគ្គលិកសម្រេច។",
+                    "We received your request to cancel this order. Nothing changes until our staff decide.");
+            case "CANCELLATION_REJECTED" -> afterSales(km, payload,
+                    "សំណើលុបចោលមិនត្រូវបានយល់ព្រមសម្រាប់ការបញ្ជាទិញ", "Your cancellation request was not approved for order",
+                    "សំណើលុបចោលរបស់អ្នកមិនត្រូវបានយល់ព្រមទេ ហើយការបញ្ជាទិញនៅតែបន្ត។",
+                    "Your request to cancel this order was not approved, and the order continues.");
+            case "RETURN_REQUESTED" -> afterSales(km, payload,
+                    "បានទទួលសំណើប្រគល់ទំនិញវិញសម្រាប់ការបញ្ជាទិញ", "We received your return request for order",
+                    "យើងបានទទួលសំណើប្រគល់ទំនិញវិញរបស់អ្នក។ បុគ្គលិកនឹងពិនិត្យ ហើយជូនដំណឹងអ្នក។",
+                    "We received your return request. Our staff will review it and let you know.");
+            case "RETURN_APPROVED" -> afterSales(km, payload,
+                    "សំណើប្រគល់ទំនិញវិញត្រូវបានយល់ព្រមសម្រាប់ការបញ្ជាទិញ", "Your return was approved for order",
+                    "សំណើប្រគល់ទំនិញវិញរបស់អ្នកត្រូវបានយល់ព្រម។ សូមប្រគល់ទំនិញមកយើងតាមការណែនាំរបស់បុគ្គលិក។",
+                    "Your return was approved. Please bring or send the items back as our staff advise.");
+            case "RETURN_REJECTED" -> afterSales(km, payload,
+                    "សំណើប្រគល់ទំនិញវិញមិនត្រូវបានយល់ព្រមសម្រាប់ការបញ្ជាទិញ", "Your return was not approved for order",
+                    "សំណើប្រគល់ទំនិញវិញរបស់អ្នកមិនត្រូវបានយល់ព្រមទេ។",
+                    "Your return request was not approved.");
+            case "RETURN_RECEIVED" -> afterSales(km, payload,
+                    "យើងបានទទួលទំនិញប្រគល់វិញសម្រាប់ការបញ្ជាទិញ", "We received your returned items for order",
+                    "យើងបានទទួលទំនិញដែលអ្នកប្រគល់វិញ។ បុគ្គលិកនឹងពិនិត្យស្ថានភាពទំនិញ។",
+                    "We received the items you returned. Our staff will now inspect them.");
+            case "RETURN_INSPECTED" -> afterSales(km, payload,
+                    "ការពិនិត្យទំនិញប្រគល់វិញបានបញ្ចប់សម្រាប់ការបញ្ជាទិញ", "Inspection of your returned items is complete for order",
+                    "យើងបានពិនិត្យទំនិញដែលអ្នកប្រគល់វិញរួចហើយ។",
+                    "We have finished inspecting the items you returned.");
+            case "INQUIRY_RECEIVED" -> km
+                    ? new Rendered("យើងបានទទួលសាររបស់អ្នក",
+                            "យើងបានទទួលសាររបស់អ្នក ហើយនឹងឆ្លើយតបតាមព័ត៌មានទំនាក់ទំនងដែលអ្នកបានផ្តល់។\n")
+                    : new Rendered("We received your message",
+                            "We received your message and will reply using the contact details you gave.\n");
             default -> throw new IllegalArgumentException("No template for " + eventType);
         };
+    }
+
+    /** One after-sales message: subject with the order reference, a status sentence, and where to ask. */
+    private static Rendered afterSales(boolean km, Map<String, Object> payload, String subjectKm, String subjectEn,
+            String bodyKm, String bodyEn) {
+        Object reference = payload.get("reference");
+        return km
+                ? new Rendered(subjectKm + " " + reference,
+                        "ការបញ្ជាទិញ " + reference + "\n" + bodyKm + "\nប្រសិនបើអ្នកមានសំណួរ សូមទាក់ទងមកយើង។\n")
+                : new Rendered(subjectEn + " " + reference,
+                        "Order " + reference + "\n" + bodyEn + "\nIf you have any questions, please contact us.\n");
     }
 }

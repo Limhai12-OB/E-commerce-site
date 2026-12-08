@@ -190,7 +190,8 @@ Permissions are fixed in code (`shared.security.Permission`) and inserted by mig
 | `SETTINGS_MANAGE` | PG-SET | Business settings, service area, pickup location, estimates, contact channels | Administrator | No |
 | `REPORT_OPERATIONS` | PG-RPT | Operational overview, operational reports, alerts | Business Owner, Order Manager, Inventory Manager | No |
 | `REPORT_PERFORMANCE` | PG-RPT | Performance summary | Business Owner | No |
-| `REPORT_SALES` | PG-RPT | Sales, payment, refund reports (Conditional on payment decisions) | Accountant, Business Owner | Yes |
+| `REPORT_SALES` | PG-RPT | Sales, payment, refund reports (Conditional on payment decisions; Task 19A: operational sales figures only) | Accountant, Business Owner | Yes |
+| `REPORT_EXPORT` | PG-RPT | Export a report as CSV, in addition to the report's own permission (added in Task 19A, owner decision 2026-12-08) | Business Owner | Yes |
 | `AUDIT_VIEW` | PG-AUD | Review audit records except one's own actions | Business Owner or appointed reviewer | Yes |
 | `MIGRATION_IMPORT` | PG-MIG | Import or enter catalog and opening stock; apply approved batches | Administrator, Inventory Manager | Yes |
 | `MIGRATION_APPROVE` | PG-MIG | Approve an import other than one's own | Business Owner | Yes |
@@ -535,6 +536,45 @@ Business Owner and Administrator received nothing (tests assert 403); F-16A-05 s
 - ORDER_CANCELLED payloads hold the reference and the staff reason only.
 - Return lines, inquiry notes and decided records cannot be changed or deleted by the application role. Inquiries keep DELETE for a future retention purge (UBD-29).
 
+## 15E. Reporting, Export, and Notification Administration Notes (Task 19A)
+
+Details: [TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 5 and 15.
+
+**Permissions (owner decisions of 2026-12-08; no broad grant):**
+
+| Operation | Permission | Holder |
+|---|---|---|
+| Overview, operational reports (ORDERS to SUPPORT) | REPORT_OPERATIONS | Business Owner, Inventory Manager, Order Manager |
+| Performance, customer aggregates (CUSTOMERS) | REPORT_PERFORMANCE | Business Owner |
+| Sales (operational figures) | REPORT_SALES (sensitive; newly granted) | Business Owner, Accountant |
+| CSV export | REPORT_EXPORT (new, sensitive) and the report's own permission | Business Owner |
+| Notification log, detail, statistics, resend | SUPPORT_HANDLE | Customer Support |
+| Alerts | Each alert needs the permission to act on it | Any staff |
+
+**Second factor:**
+
+- The Accountant now holds a sensitive permission (REPORT_SALES), so Accountant holders must enroll the second factor (NFR-SEC-008).
+- REPORT_SALES is no longer listed as "not yet assignable".
+
+**Data exposure:**
+
+- Reports are aggregates read through `report_*` views. The views contain no email addresses, phone numbers, addresses, names of people, free-text reasons, notes, pickup codes or tokens.
+- The customer report gives counts only.
+- Product line values appear only with REPORT_SALES.
+- The notification log masks the destination (first character and domain), returns no payload except the order reference, never returns a secret, and leaves out staff account messages.
+- Attempt history stores only an upper-case failure category.
+
+**Injection and abuse:**
+
+- Report SQL is fixed text. Request values (dates, grouping unit, zone) are bound parameters; the grouping unit comes from an enum; sort fields come from an allowlist.
+- Report codes, states and event types are validated.
+- Periods are limited to 366 days.
+- Each report runs in a read-only transaction with a statement timeout (503 `REPORT_TIMEOUT`).
+- Exports are limited to 50,000 rows (422 beyond, never silently cut short), protected against spreadsheet formula injection, and audited (`REPORT_EXPORTED`).
+- Resends are bounded (5), audited (`NOTIFICATION_RESENT`), and refused for messages whose one-time secret was erased.
+
+**Read-only guarantee:** reporting runs in read-only transactions, and the application role cannot write through the views (grants revoked; tested in `DatabaseUpgradeIT`).
+
 ## 16. Revision History
 
 | Version | Date | Description |
@@ -545,3 +585,4 @@ Business Owner and Administrator received nothing (tests assert 403); F-16A-05 s
 | 1.3 | 2026-12-08 | Task 16A: Section 15B, store routes, guest cart token, object-level access, price integrity, abuse limits, personal data in orders. Not approved. |
 | 1.4 | 2026-12-08 | Task 17A: Section 15C, pickup code storage and limits, staff-bound verification token, Order Manager second factor, personal data in fulfillment. Not approved. |
 | 1.5 | 2026-12-08 | Task 18A: Section 15D, after-sales and support permissions, contact form throttle, personal data rules. Not approved. |
+| 1.6 | 2026-12-08 | Task 19A: Section 15E, report and export permissions, Accountant second factor, data exposure in reports and the notification log, injection and abuse limits. Not approved. |

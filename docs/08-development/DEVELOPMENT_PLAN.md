@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DEV-001 |
 | Title | Development Plan, Coding Standards, and Definition of Done |
-| Version | 1.3 |
+| Version | 1.5 |
 | Status | Draft — Pending Technical Design Review |
 | Phase | Technical System Design (Task 12) |
 | Date | 2026-12-06 |
@@ -149,6 +149,7 @@ flowchart LR
 | Completion | Definition of Done |
 | Business blockers | UBD-20 (returns), UBD-25 (external notifications), UBD-27 (return decision role), UBD-29 (retention), BA-A02 (oversight) |
 | Status (2026-12-08, Task 18A) | Task 18A implemented and verified locally (backend only): `aftersales` (customer and staff cancellation, failed-delivery recovery, returns, receipt and inspection) and `support` (contact form, inquiry handling), and the ORDER_CANCELLED message. Owner decisions 2026-12-08: reviews deferred, contact form only, no paid cancellation until refunds exist, RETURN_DECIDE to Order Manager (UBD-27 settled for now). Not yet done: frontend screens, other after-sales messages (no approved texts), reporting, order expiry, guest requests (UBD-25), return period (UBD-20). |
+| Status (2026-12-08, Task 19A) | Task 19A implemented and verified locally (backend only, uncommitted): `reporting` (overview, 11 operational reports, performance, operational sales figures, alerts, CSV export with REPORT_EXPORT), after-sales and inquiry messages, notification attempt history and administration (EP-NOT-01, EP-NOT-02), recorded scheduled jobs and a low-stock monitor, and the return period setting. Owner decisions 2026-12-08: return period blocked until set, operational sales only, additional analytics, after-sales messages, REPORT_EXPORT, Asia/Phnom_Penh. Remaining in Milestone 5: reviews (deferred), guest requests (UBD-25), screens. See TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md |
 
 ### 4.7 Milestone 6 — Financial and Launch Readiness
 
@@ -264,3 +265,4 @@ A change is done only when every applicable item holds:
 | 1.2 | 2026-12-08 | Task 16A: owner development sequence (Section 2.1); Milestone 3 and 4 backend status (Sections 4.4, 4.5). Not approved. |
 | 1.3 | 2026-12-08 | Task 17A: Milestone 4 backend status (Section 4.5). Not approved. |
 | 1.4 | 2026-12-08 | Task 18A: Milestone 5 backend status (Section 4.6). Not approved. |
+| 1.5 | 2026-12-08 | Task 19A: Milestone 5 backend status (Section 4.6). Not approved. |

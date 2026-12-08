@@ -27,7 +27,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -191,7 +190,6 @@ class InventoryQueryService implements StockIndicator, SkuArchivalCheck {
     }
 
     /** Daily ledger check; a mismatch is recorded in the audit log and logged for operators. */
-    @Scheduled(cron = "${app.inventory.ledger-check-cron:0 30 2 * * *}", zone = "Asia/Phnom_Penh")
     @Transactional
     public LedgerCheck scheduledLedgerCheck() {
         LedgerCheck result = check();

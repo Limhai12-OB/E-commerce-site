@@ -55,6 +55,13 @@ public interface OrderLifecycle {
      */
     void recordHistory(UUID orderId, String lifecycle, String fromState, String toState, UUID staffId, String reason);
 
+    /**
+     * Task 19A: as {@link #recordHistory}, for a transition the signed-in customer caused (a return request), so the
+     * history names the customer instead of the system.
+     */
+    void recordCustomerHistory(UUID orderId, String lifecycle, String fromState, String toState, UUID customerId,
+            String reason);
+
     /** Raises an order exception (FR-ORD-011) from another module: {@code DELIVERY} or {@code PICKUP_CODE}. */
     UUID raiseException(UUID orderId, String source, String description);
 }

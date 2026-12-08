@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import app.commerce.shared.crypto.SecretBox;
+import app.commerce.shared.jobs.ScheduledJobs;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +29,12 @@ import tools.jackson.databind.json.JsonMapper;
  * that stopped is picked up again after the lease. Delivery is at least once: a crash between sending and recording
  * can repeat a message. At most {@link #MAX_ATTEMPTS} attempts with growing delays; a message is never sent after it
  * expired. Only the failure category is stored, never the address or the content of the error.
+ *
+ * <p>Task 19A: each attempt is recorded in {@code notification_attempt}. Outcomes are written only while this worker
+ * still holds the claim ({@code state = 'SENDING'} and the attempt number it claimed), so an instance whose lease ran
+ * out cannot overwrite the outcome of the instance that took the message over. A message whose lease ran out after
+ * its last allowed attempt is marked FAILED (INTERRUPTED) instead of being tried again. A manual resend starts a new
+ * budget of attempts ({@code attempt_base}).
  */
 @Component
 class DeliveryWorker {
@@ -44,9 +51,11 @@ class DeliveryWorker {
     private final ObjectProvider<EmailSender> email;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private final ScheduledJobs jobs;
 
     DeliveryWorker(JdbcClient jdbc, JsonMapper json, SecretBox secretBox, ObjectProvider<EmailSender> email,
-            TransactionTemplate transactions, Clock clock) {
+            TransactionTemplate transactions, Clock clock, ScheduledJobs jobs) {
+        this.jobs = jobs;
         this.jdbc = jdbc;
         this.json = json;
         this.secretBox = secretBox;
@@ -56,19 +65,43 @@ class DeliveryWorker {
     }
 
     record Claimed(UUID id, String dedupKey, String eventType, String locale, String destination, String payload,
-            byte[] secret, Instant expiresAt, int attempts) {
+            byte[] secret, Instant expiresAt, int attempts, int attemptBase) {
+
+        /** Attempts made since the message was queued or last resent. */
+        int budgetUsed() {
+            return attempts - attemptBase;
+        }
     }
 
     @Scheduled(fixedDelayString = "${app.notifications.poll-interval:5s}", initialDelayString = "10s")
     void run() {
-        expire();
+        jobs.run("notification-delivery", this::deliverBatch);
+    }
+
+    /** One polling round; returns the number of messages handled. */
+    int deliverBatch() {
+        int handled = expire() + interrupted();
         EmailSender sender = email.getIfAvailable();
         if (sender == null) {
-            return;
+            return handled;
         }
-        for (Claimed message : claim()) {
+        List<Claimed> batch = claim();
+        for (Claimed message : batch) {
             deliver(sender, message);
         }
+        return handled + batch.size();
+    }
+
+    /**
+     * Messages whose claim ran out after their last allowed attempt (the instance stopped while sending): FAILED with
+     * the category INTERRUPTED, never tried again automatically. The message may or may not have been sent.
+     */
+    int interrupted() {
+        return jdbc.sql("""
+                update notification set state = 'FAILED', secret_ciphertext = null, claimed_until = null,
+                    last_error_category = 'INTERRUPTED'
+                where state = 'SENDING' and claimed_until < :now and attempts - attempt_base >= :max""")
+            .param("now", Timestamp.from(clock.instant())).param("max", MAX_ATTEMPTS).update();
     }
 
     /** Marks unsent messages whose secret has expired, and erases the secret. */
@@ -87,17 +120,18 @@ class DeliveryWorker {
                     select id from notification
                     where channel = 'EMAIL' and destination is not null
                       and ((state = 'PENDING' and next_attempt_at <= :now)
-                           or (state = 'SENDING' and claimed_until < :now))
+                           or (state = 'SENDING' and claimed_until < :now and attempts - attempt_base < :max))
                       and (expires_at is null or expires_at > :now)
                     order by next_attempt_at
                     limit :batch
                     for update skip locked)
                 returning n.id, n.dedup_key, n.event_type, n.locale, n.destination, n.payload::text, n.secret_ciphertext,
-                    n.expires_at, n.attempts""")
+                    n.expires_at, n.attempts, n.attempt_base""")
             .param("lease", Timestamp.from(now.plus(LEASE))).param("now", Timestamp.from(now)).param("batch", BATCH)
+            .param("max", MAX_ATTEMPTS)
             .query((rs, n) -> new Claimed(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                     rs.getString(4), rs.getString(5), rs.getString(6), rs.getBytes(7),
-                    rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant(), rs.getInt(9)))
+                    rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant(), rs.getInt(9), rs.getInt(10)))
             .list());
     }
 
@@ -111,10 +145,17 @@ class DeliveryWorker {
             MessageTemplates.Rendered rendered = MessageTemplates.render(message.eventType(), message.locale(),
                     payload, secret);
             sender.send(message.destination(), rendered.subject(), rendered.body());
-            jdbc.sql("""
-                    update notification set state = 'SENT', sent_at = :now, secret_ciphertext = null,
-                        claimed_until = null, last_error_category = null where id = :id and state = 'SENDING'""")
-                .param("now", Timestamp.from(clock.instant())).param("id", message.id()).update();
+            transactions.executeWithoutResult(status -> {
+                int updated = jdbc.sql("""
+                        update notification set state = 'SENT', sent_at = :now, secret_ciphertext = null,
+                            claimed_until = null, last_error_category = null
+                        where id = :id and state = 'SENDING' and attempts = :attempt""")
+                    .param("now", Timestamp.from(clock.instant())).param("id", message.id())
+                    .param("attempt", message.attempts()).update();
+                if (updated == 1) {
+                    attempt(message, "SENT", null);
+                }
+            });
         } catch (EmailSender.DeliveryException e) {
             failed(message, e.category(), e.permanent());
         } catch (RuntimeException e) {
@@ -124,20 +165,41 @@ class DeliveryWorker {
     }
 
     private void failed(Claimed message, String category, boolean permanent) {
-        boolean last = permanent || message.attempts() >= MAX_ATTEMPTS;
-        Instant retryAt = clock.instant().plus(Duration.ofMinutes(1L << Math.min(message.attempts(), 6)));
+        boolean last = permanent || message.budgetUsed() >= MAX_ATTEMPTS;
+        Instant retryAt = clock.instant().plus(Duration.ofMinutes(1L << Math.min(message.budgetUsed(), 6)));
+        transactions.executeWithoutResult(status -> {
+            int updated;
+            if (last) {
+                updated = jdbc.sql("""
+                        update notification set state = 'FAILED', secret_ciphertext = null, claimed_until = null,
+                            last_error_category = :category
+                        where id = :id and state = 'SENDING' and attempts = :attempt""")
+                    .param("category", category).param("id", message.id()).param("attempt", message.attempts())
+                    .update();
+            } else {
+                updated = jdbc.sql("""
+                        update notification set state = 'PENDING', claimed_until = null, next_attempt_at = :retry,
+                            last_error_category = :category
+                        where id = :id and state = 'SENDING' and attempts = :attempt""")
+                    .param("retry", Timestamp.from(retryAt)).param("category", category).param("id", message.id())
+                    .param("attempt", message.attempts()).update();
+            }
+            if (updated == 1) {
+                attempt(message, last ? "FAILED" : "RETRY_SCHEDULED", category);
+            }
+        });
         if (last) {
-            jdbc.sql("""
-                    update notification set state = 'FAILED', secret_ciphertext = null, claimed_until = null,
-                        last_error_category = :category where id = :id""")
-                .param("category", category).param("id", message.id()).update();
             log.warn("Notification {} failed permanently: {}", message.id(), category);
-        } else {
-            jdbc.sql("""
-                    update notification set state = 'PENDING', claimed_until = null, next_attempt_at = :retry,
-                        last_error_category = :category where id = :id""")
-                .param("retry", Timestamp.from(retryAt)).param("category", category).param("id", message.id())
-                .update();
         }
+    }
+
+    private void attempt(Claimed message, String outcome, String category) {
+        jdbc.sql("""
+                insert into notification_attempt (notification_id, attempt_number, attempted_at, outcome, error_category)
+                values (:id, :number, :now, :outcome, :category)
+                on conflict (notification_id, attempt_number) do nothing""")
+            .param("id", message.id()).param("number", message.attempts())
+            .param("now", Timestamp.from(clock.instant())).param("outcome", outcome).param("category", category)
+            .update();
     }
 }

@@ -12,21 +12,27 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class AftersalesQueryService {
 
+    private final ReturnPeriod period;
     private final OrderQuery orders;
     private final CancellationService cancellations;
     private final ReturnService returns;
     private final ReturnedGoodsService returnedGoods;
 
     AftersalesQueryService(OrderQuery orders, CancellationService cancellations, ReturnService returns,
-            ReturnedGoodsService returnedGoods) {
+            ReturnedGoodsService returnedGoods, ReturnPeriod period) {
+        this.period = period;
         this.orders = orders;
         this.cancellations = cancellations;
         this.returns = returns;
         this.returnedGoods = returnedGoods;
     }
 
+    /**
+     * @param returnEligibility Task 19A: the return period for a completed order (null before completion); a request
+     *                          is accepted only while {@code open}
+     */
     record CustomerView(String orderReference, List<CancellationService.CustomerView> cancellationRequests,
-            List<ReturnService.CustomerView> returns) {
+            List<ReturnService.CustomerView> returns, ReturnPeriod.Eligibility returnEligibility) {
     }
 
     /**
@@ -42,7 +48,8 @@ class AftersalesQueryService {
     public CustomerView forCustomer(String reference) {
         OrderQuery.OrderSummary order = AftersalesSupport.ownOrder(orders, reference);
         return new CustomerView(order.reference(), cancellations.forCustomer(order.id()),
-                returns.forCustomer(order.id()));
+                returns.forCustomer(order.id()),
+                "COMPLETED".equals(order.state()) ? period.eligibility(order.completedAt()) : null);
     }
 
     @PreAuthorize("hasAuthority('ORDER_VIEW')")

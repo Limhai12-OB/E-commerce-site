@@ -42,7 +42,9 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
             "202612071020", "202612071030", "202612071040", "202612071050", "202612071060", "202612071070",
             "202612081000", "202612081010", "202612081020", "202612081030", "202612081100", "202612081110",
             "202612081115", "202612081120", "202612081130", "202612081140", "202612081200", "202612081210",
-            "202612081220", "202612081300", "202612081310", "202612081320", "202612081330");
+            "202612081220", "202612081300", "202612081310", "202612081320", "202612081330", "202612081400", "202612081410", "202612081420",
+            "202612081430", "202612081440", "202612081450", "202612081460", "202612081470", "202612081480",
+            "202612081490", "202612081495", "202612081500");
         assertThat(Arrays.stream(flyway.info().all()).map(MigrationInfo::getState))
             .allMatch(state -> state == MigrationState.SUCCESS);
         assertThat(flyway.info().pending()).isEmpty();
@@ -68,12 +70,13 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
                 "delivery_attempt", "delivery_party",
                 "flyway_schema_history", "fulfillment", "fulfillment_line", "goods_receipt", "goods_receipt_line",
                 "goods_receipt_number", "idempotency_record", "inquiry_note", "inventory_balance", "inventory_location",
-                "inventory_movement", "inventory_reservation", "notification", "order_address", "order_exception",
+                "inventory_low_stock_signal", "inventory_movement", "inventory_reservation", "notification",
+                "notification_attempt", "order_address", "order_exception",
                 "order_lifecycle_event", "order_line", "order_payment", "order_pickup_location", "permission",
                 "pickup_authorization", "pickup_follow_up", "pickup_location", "product", "product_category",
                 "product_media", "product_option", "product_option_value", "product_translation", "request_throttle",
                 "return_line", "return_request", "returned_goods_item", "role", "role_permission", "sales_hold",
-                "service_area", "sku", "sku_option_value",
+                "scheduled_job_status", "service_area", "sku", "sku_option_value",
                 "sku_price_change", "spring_session", "spring_session_attributes", "staff_account",
                 "staff_recovery_code", "staff_role_assignment", "stock_adjustment", "stock_count",
                 "verification_challenge");

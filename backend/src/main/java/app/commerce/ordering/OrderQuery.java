@@ -1,6 +1,7 @@
 package app.commerce.ordering;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,8 +21,13 @@ public interface OrderQuery {
      */
     Optional<OrderDetails> details(UUID orderId);
 
+    /**
+     * @param locale      the order's language (FR-NOT-009)
+     * @param completedAt when the order was completed (delivered or collected); null otherwise. Task 19A: the return
+     *                    period (UBD-20) is measured from it.
+     */
     record OrderSummary(UUID id, String reference, UUID customerId, String state, String fulfillmentMethod,
-            String paymentState, List<Line> lines, long version) {
+            String paymentState, List<Line> lines, long version, String locale, Instant completedAt) {
     }
 
     record Line(UUID orderLineId, UUID skuId, int quantity) {

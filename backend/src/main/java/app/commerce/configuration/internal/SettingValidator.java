@@ -43,6 +43,7 @@ final class SettingValidator {
             case "contact-channels-v1" -> validator.channels(value);
             case "policy-links-v1" -> validator.policyLinks(value);
             case "positive-hours-v1" -> validator.positiveHours(value);
+            case "positive-days-v1" -> validator.positiveDays(value);
             default -> {
                 validator.error("value", "NOT_EDITABLE");
                 yield null;
@@ -151,6 +152,15 @@ final class SettingValidator {
             }
         });
         return out;
+    }
+
+    /** Whole days, 1 to 3650 (engineering bound); the business chooses the value (UBD-20). */
+    private JsonNode positiveDays(JsonNode value) {
+        if (value == null || !value.isIntegralNumber() || value.asLong() < 1 || value.asLong() > 3650) {
+            error("value", "OUT_OF_RANGE");
+            return null;
+        }
+        return value;
     }
 
     private JsonNode positiveHours(JsonNode value) {

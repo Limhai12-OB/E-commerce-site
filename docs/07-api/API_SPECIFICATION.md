@@ -781,6 +781,62 @@ EP-SPT-01 to EP-SPT-05 are implemented as catalogued (owner decision 2026-12-08:
 - **EP-SPT-05:** `If-Match` required; closing requires `outcome`; no reopening; the assignee must hold SUPPORT_HANDLE; an empty `linkedOrderReference` unlinks.
 - FR-SPT-002 (contact channels) is served by `/api/v1/public/storefront-settings` (Task 15A).
 
+## 7G. Reporting, Notification Administration, and Return Period (Task 19A)
+
+Task 19A implements EP-RPT-01 to EP-RPT-05 and EP-NOT-01 to EP-NOT-02 as catalogued, and adds 6 endpoints. No frontend uses them yet. The metric catalogue, response shapes and error codes are in [TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md](../08-development/TASK_19A_BACKEND_IMPLEMENTATION_REPORT.md) Sections 6 to 9 and 18. The owner decisions of 2026-12-08 apply.
+
+### 7G.1 Common Report Parameters and Shape
+
+- **Dates:** `from` and `to` are ISO dates (both inclusive) in the reporting zone (`APP_REPORTING_ZONE`, default `Asia/Phnom_Penh`). They are read as the half-open interval [from 00:00, to + 1 day 00:00) against UTC timestamps.
+  - Without dates the period is the last 30 days up to today.
+  - At most 366 days (`APP_REPORTING_MAX_RANGE_DAYS`); `to` before `from` answers 400 `INVALID_RANGE`, a longer period 400 `RANGE_TOO_LONG`.
+- **`groupBy`:** `DAY` (default), `WEEK` (ISO, Monday start) or `MONTH`. Buckets are labelled by their first day; every bucket is present, empty ones as zero.
+- **Response:** `{code, period{from,to,groupBy,zone}, generatedAt, summary{}, series{columns,rows}, detail{columns,rows,page,size,total}, notes[]}`.
+  - Column types: TEXT, INTEGER, DECIMAL, MONEY, PERCENT, DATE, TIMESTAMP, BOOLEAN, ID.
+  - `detail` is paged with `page` and `size` (maximum 100).
+  - Amounts are USD numbers; a percentage or median without data is `null`.
+- **Reading:** read-only REPEATABLE READ transaction with its own statement timeout (`APP_REPORTING_STATEMENT_TIMEOUT`, default 15 s); a timeout answers 503 `REPORT_TIMEOUT`. Responses are `Cache-Control: no-store`.
+
+### 7G.2 From the Catalogue
+
+| Endpoint | Notes |
+|---|---|
+| EP-RPT-01 `GET /api/v1/admin/reports/overview` | `REPORT_OPERATIONS`. `operations` (live counts of waiting work), `periodFigures`, `payments` (only with `REPORT_SALES`, otherwise absent), `customers` (only with `REPORT_PERFORMANCE`). |
+| EP-RPT-02 `GET /api/v1/admin/reports/operations/{reportCode}` | Codes: `ORDERS`, `FULFILLMENT`, `INVENTORY`, `LOW_STOCK`, `OUT_OF_STOCK`, `STOCK_MOVEMENTS`, `CANCELLATIONS_RETURNS`, plus the owner-approved additions `PRODUCTS`, `CATEGORIES`, `SUPPORT` (all `REPORT_OPERATIONS`) and `CUSTOMERS` (`REPORT_PERFORMANCE`). An unknown code answers 400 `UNKNOWN_REPORT`. `PRODUCTS` accepts `sort` = `unitsCompleted` (default), `unitsOrdered`, `orders`, `unitsReturnRequested` (other values 400 `INVALID_SORT`) and shows `completedLineValue` only with `REPORT_SALES`. |
+| EP-RPT-03 `GET /api/v1/admin/reports/performance` | `REPORT_PERFORMANCE`. Indicators with the previous period of the same length (`current`, `previous`, `change`, `changePercent`). |
+| EP-RPT-04 `GET /api/v1/admin/reports/sales` | `REPORT_SALES` (Business Owner, Accountant). Operational figures only: order value placed, completed order value, recorded cash payments, amount awaiting payment. Never "revenue"; no refund, discount, tax or net figures (UBD-59, UBD-21 unresolved). |
+| EP-RPT-05 `GET /api/v1/admin/alerts` | Any signed-in staff member. `[{code, severity, count}]` for each kind of waiting work that has items and that the caller holds the permission to act on (Section 9 of the Task 19A report). |
+| EP-NOT-01 `GET /api/v1/admin/notifications` | `SUPPORT_HANDLE`. Customer and guest messages only (staff account messages are excluded). Filters: `state`, `eventType`, `recipientType`, `from`, `to`, `page`, `size`; newest first. The destination is masked; no payload except `orderReference`; never a secret. |
+| EP-NOT-02 `POST /api/v1/admin/notifications/{id}/resend` | `SUPPORT_HANDLE`. FAILED messages only (409 `NOTIFICATION_NOT_FAILED`). Refused for a message that carried a one-time code or link (409 `NOTIFICATION_NOT_RESENDABLE`), after 5 resends (409 `RESEND_LIMIT_REACHED`), or when the customer account no longer receives messages (409 `RECIPIENT_UNAVAILABLE`). The same record is queued again with a new budget of 3 attempts; concurrent resends queue it once; audited `NOTIFICATION_RESENT`. |
+
+### 7G.3 Added in Task 19A
+
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/admin/notifications/{id}` | `SUPPORT_HANDLE` | One message with its attempt history (number, time, outcome, error category) |
+| GET | `/api/v1/admin/notifications/statistics` | `SUPPORT_HANDLE` | Counts by state, by event type, failures by category, retries scheduled, oldest waiting message |
+| GET | `/api/v1/admin/reports/operations/{reportCode}/export` | `REPORT_EXPORT` + the report's permission | CSV of the detail table (`table=series` for the series) |
+| GET | `/api/v1/admin/reports/performance/export` | `REPORT_EXPORT` + `REPORT_PERFORMANCE` | CSV |
+| GET | `/api/v1/admin/reports/sales/export` | `REPORT_EXPORT` + `REPORT_SALES` | CSV |
+
+- **CSV:** UTF-8 with a byte-order mark, CRLF, RFC 4180 quoting, header row of column keys, `Content-Disposition: attachment; filename="report-{code}-{from}-to-{to}.csv"`.
+  - Text cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with an apostrophe; numbers are left unchanged.
+  - Above `APP_REPORTING_EXPORT_MAX_ROWS` (default 50,000) the export answers 422 `EXPORT_TOO_LARGE`; it is never cut short.
+  - Every export is audited (`REPORT_EXPORTED`, with the report, period, table and row count).
+
+### 7G.4 Changed Behaviour
+
+- **EP-ORD-04 and the staff return request:** a return now needs the business setting `returns.period_days` (no default; set through EP-SET with `SETTINGS_MANAGE`).
+  - Until it is set, requests answer 409 `RETURN_PERIOD_NOT_CONFIGURED`.
+  - A request after the period, counted from order completion, answers 409 `RETURN_PERIOD_ENDED` with `periodDays` and `endedAt`.
+- **`GET /api/v1/store/orders/{reference}/after-sales`:** for a completed order the response adds `returnEligibility {configured, periodDays, endsAt, open}`.
+
+### 7G.5 Not Implemented
+
+- **Accounting revenue, refunds, net sales** (UBD-59, UBD-21, UBD-44).
+- **Scheduled report delivery by email.** Not requested.
+- **Order expiry job:** only online-paid orders expire (FR-INV-020) and online payment is deferred (UBD-11).
+
 ## 8. Revision History
 
 | Version | Date | Description |
@@ -791,3 +847,4 @@ EP-SPT-01 to EP-SPT-05 are implemented as catalogued (owner decision 2026-12-08:
 | 1.3 | 2026-12-08 | Task 16A: Section 7C, cart, checkout, order, configuration, address, and reservation endpoints as implemented, with the owner decisions UBD-14, UBD-56, UBD-58. Not approved. |
 | 1.4 | 2026-12-08 | Task 17A: Section 7D, fulfillment, delivery, pickup, offline payment, and order exception endpoints as implemented; guest pickup restriction; snapshot source. Not approved. |
 | 1.5 | 2026-12-08 | Task 18A: Sections 7E and 7F, cancellation, returns, returned goods, and support endpoints as implemented, with owner decisions on reviews, support scope, paid cancellation, and return decisions. Not approved. |
+| 1.6 | 2026-12-08 | Task 19A: Section 7G, reporting, alerts, CSV export, notification administration, and the return period as implemented, with the owner decisions of 2026-12-08. Not approved. |
