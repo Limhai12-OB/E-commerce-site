@@ -24,7 +24,7 @@ catalog:
   tailwind-merge: 3.7.3
   zod: 4.6.7
   typescript: 6.0.3
-  '@types/node': 24.19.4
+  '@types/node': 26.6.11
   '@types/react': 19.3.3
   '@types/react-dom': 19.3.0
   eslint: 9.39.5
