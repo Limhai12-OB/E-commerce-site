@@ -14,13 +14,13 @@ import org.springframework.mock.env.MockEnvironment;
 class ProductionSafetyCheckTest {
 
     private static final AppProperties.ApiDocs DOCS_DISABLED = new AppProperties.ApiDocs(
-            AppProperties.ApiDocsMode.DISABLED, List.of(), null, null, null);
+            AppProperties.ApiDocsMode.DISABLED, List.of(), List.of(), 8443, null, null, null);
     private static final AppProperties SECURE = properties(true);
     /** Test value only, generated for nothing real. */
     private static final String DOCS_PASSWORD = "test-only-documentation-password-0123456789";
 
     private static AppProperties.ApiDocs restricted(List<String> cidrs) {
-        return new AppProperties.ApiDocs(AppProperties.ApiDocsMode.RESTRICTED, cidrs, "api-docs", DOCS_PASSWORD,
+        return new AppProperties.ApiDocs(AppProperties.ApiDocsMode.RESTRICTED, cidrs, List.of(), 8443, "api-docs", DOCS_PASSWORD,
                 URI.create("https://api.example.test"));
     }
 
@@ -178,7 +178,7 @@ class ProductionSafetyCheckTest {
                 properties(restricted(List.of("203.0.113.10/32", "2001:db8:1234::/48"))))).isEmpty();
         // Restricted settings left behind while the mode is disabled change nothing.
         AppProperties.ApiDocs leftBehind = new AppProperties.ApiDocs(AppProperties.ApiDocsMode.DISABLED,
-                List.of("0.0.0.0/0"), null, null, null);
+                List.of("0.0.0.0/0"), List.of(), 8443, null, null, null);
         assertThat(ProductionSafetyCheck.violations(production(), properties(leftBehind))).isEmpty();
         assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(leftBehind))).singleElement()
             .asString().contains("API documentation endpoints must be disabled");
@@ -188,14 +188,14 @@ class ProductionSafetyCheckTest {
     @Test
     void restrictedModeRequiresAnAllowlistAndDedicatedCredentials() {
         AppProperties.ApiDocs nothing = new AppProperties.ApiDocs(AppProperties.ApiDocsMode.RESTRICTED, List.of(),
-                null, null, null);
+                List.of(), 8443, null, null, null);
         assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(nothing)))
             .anySatisfy(v -> assertThat(v).contains("APP_API_DOCS_ALLOWED_CIDRS"))
             .anySatisfy(v -> assertThat(v).contains("APP_API_DOCS_USERNAME"))
             .anySatisfy(v -> assertThat(v).contains("APP_API_DOCS_PASSWORD"))
             .hasSize(3);
         AppProperties.ApiDocs weak = new AppProperties.ApiDocs(AppProperties.ApiDocsMode.RESTRICTED,
-                List.of("203.0.113.10/32"), "api:docs", "short", URI.create("http://api.example.test"));
+                List.of("203.0.113.10/32"), List.of(), 8443, "api:docs", "short", URI.create("http://api.example.test"));
         assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(weak)))
             .anySatisfy(v -> assertThat(v).contains("without ':'"))
             .anySatisfy(v -> assertThat(v).contains("at least 32 characters"))
@@ -244,6 +244,81 @@ class ProductionSafetyCheckTest {
             .contains("different keys");
         assertThat(ProductionSafetyCheck.violations(documentationOn().withProperty("app.security.staff-second-factor",
                 ""), properties(docs))).singleElement().asString().contains("staff-second-factor");
+    }
+
+    // --- AWS-07.2 private-tunnel mode ---------------------------------------------------------------------------
+
+    private static AppProperties.ApiDocs tunnel() {
+        return new AppProperties.ApiDocs(AppProperties.ApiDocsMode.PRIVATE_TUNNEL, List.of(), List.of("172.30.0.1/32"),
+                8443, "api-docs", DOCS_PASSWORD, URI.create("https://api.example.test:8443"));
+    }
+
+    /** As production runs it: native forwarded headers, trust pinned to the Nginx container. */
+    private static MockEnvironment tunnelOn() {
+        return documentationOn().withProperty("server.forward-headers-strategy", "native")
+            .withProperty("server.tomcat.remoteip.internal-proxies", "172\\.30\\.0\\.10");
+    }
+
+    /** The configuration that put the deployed backend into a restart loop is still refused. */
+    @Test
+    void restrictedModeStillRefusesTheDockerGateway() {
+        assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(restricted(List.of("172.30.0.1/32")))))
+            .singleElement().asString().contains("private, loopback or link-local");
+    }
+
+    @Test
+    void validPrivateTunnelConfigurationIsAccepted() {
+        assertThat(ProductionSafetyCheck.violations(tunnelOn(), properties(tunnel()))).isEmpty();
+        // The migration task serves nothing and needs no proxy settings.
+        MockEnvironment migrate = documentationOn();
+        migrate.setActiveProfiles("production", "migrate");
+        assertThat(ProductionSafetyCheck.violations(migrate, properties(true, List.of(), null, tunnel()))).isEmpty();
+    }
+
+    @Test
+    void privateTunnelRequiresPinnedProxyTrust() {
+        assertThat(ProductionSafetyCheck.violations(documentationOn(), properties(tunnel())))
+            .anySatisfy(v -> assertThat(v).contains("forward-headers-strategy=native"))
+            .anySatisfy(v -> assertThat(v).contains("SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES"))
+            .hasSize(2);
+        for (String broad : List.of(".*", "172\\.30\\.0\\.\\d+", "10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|172\\.30\\.0\\.10",
+                "127\\.0\\.0\\.1|172\\.30\\.0\\.10", "172\\.30\\.0\\.1|172\\.30\\.0\\.10")) {
+            assertThat(ProductionSafetyCheck.violations(tunnelOn().withProperty("server.tomcat.remoteip.internal-proxies",
+                    broad), properties(tunnel()))).as(broad).isNotEmpty()
+                .allSatisfy(v -> assertThat(v).contains("internal-proxies"));
+        }
+        assertThat(ProductionSafetyCheck.violations(tunnelOn().withProperty("server.tomcat.remoteip.internal-proxies",
+                "(172"), properties(tunnel()))).singleElement().asString().contains("not a valid pattern");
+        assertThat(ProductionSafetyCheck.violations(tunnelOn().withProperty("server.tomcat.remoteip.trusted-proxies",
+                "172\\.30\\.0\\.1"), properties(tunnel()))).singleElement().asString().contains("trusted-proxies");
+        assertThat(ProductionSafetyCheck.violations(tunnelOn().withProperty("server.port", "8443"),
+                properties(tunnel()))).singleElement().asString().contains("server.port");
+    }
+
+    @Test
+    void unsafePrivateTunnelConfigurationFailsStartUp() {
+        AppProperties.ApiDocs broad = new AppProperties.ApiDocs(AppProperties.ApiDocsMode.PRIVATE_TUNNEL, List.of(),
+                List.of("172.30.0.0/24"), 8443, "api-docs", DOCS_PASSWORD, URI.create("https://api.example.test:8443"));
+        ProductionSafetyCheck check = new ProductionSafetyCheck(tunnelOn(), properties(broad));
+        assertThatThrownBy(check::afterPropertiesSet).isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Unsafe production configuration").hasMessageContaining("single host address");
+        AppProperties.ApiDocs missing = new AppProperties.ApiDocs(AppProperties.ApiDocsMode.PRIVATE_TUNNEL, List.of(),
+                List.of(), 8443, null, null, null);
+        assertThat(ProductionSafetyCheck.violations(tunnelOn(), properties(missing)))
+            .anySatisfy(v -> assertThat(v).contains("APP_API_DOCS_TUNNEL_CLIENT_ADDRESSES"))
+            .anySatisfy(v -> assertThat(v).contains("APP_API_DOCS_USERNAME"))
+            .anySatisfy(v -> assertThat(v).contains("APP_API_DOCS_PASSWORD"))
+            .anySatisfy(v -> assertThat(v).contains("APP_API_DOCS_ORIGIN"))
+            .hasSize(4);
+    }
+
+    @Test
+    void privateTunnelKeepsEveryOtherProductionRule() {
+        assertThat(ProductionSafetyCheck.violations(tunnelOn().withProperty("app.media.storage", "filesystem"),
+                properties(tunnel()))).singleElement().asString().contains("app.media.storage");
+        assertThat(ProductionSafetyCheck.violations(tunnelOn(), properties(false,
+                List.of(URI.create("https://shop.example.test")), URI.create("https://shop.example.test"), tunnel())))
+            .singleElement().asString().contains("cookie-secure");
     }
 
     private static MockEnvironment production() {

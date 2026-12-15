@@ -25,7 +25,7 @@ class PasswordPolicyTest {
         new AppProperties.Crypto(null, 1, Map.of(), null),
         new AppProperties.Credentials(15, 256, Duration.ofMinutes(30), Duration.ofHours(24)),
         new AppProperties.Links(null, null),
-        new AppProperties.ApiDocs(AppProperties.ApiDocsMode.DISABLED, List.of(), null, null, null)));
+        new AppProperties.ApiDocs(AppProperties.ApiDocsMode.DISABLED, List.of(), List.of(), 8443, null, null, null)));
 
     static String check(String password) {
         return POLICY.violation(PasswordPolicy.normalize(password), "dara.sok@example.test", "Sok Dara");

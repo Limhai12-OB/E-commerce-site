@@ -359,7 +359,8 @@ Try the first issuance against the Let's Encrypt staging environment (`--test-ce
 | `/api/v1/internal/...` | 404 at the edge |
 | `/actuator/health/liveness`, `/actuator/health/readiness` | Proxied (status only, no details) |
 | any other `/actuator/...` | 404 |
-| `/v3/api-docs...`, `/swagger-ui...` | 404 with `snippets/api-docs-disabled.conf` (default); with the restricted snippet, 403 outside the allowlist and proxied inside it (Section 9A) |
+| `/v3/api-docs...`, `/swagger-ui...` | 404 with `snippets/api-docs-disabled.conf` (default, and always with private-tunnel mode); with the restricted snippet, 403 outside the allowlist and proxied inside it (Section 9A) |
+| Port 8443 (private listener, AWS-07.2) | Published on `127.0.0.1` only, never in the security group; reached through Session Manager port forwarding (Section 9B). Only client `172.30.0.1`; documentation (GET only) and `/api/` proxied; internal and actuator paths 404 |
 | anything else | 404 |
 | Upload body over 12 MB | 413 at the edge (the application limits images to 10 MB) |
 
@@ -539,6 +540,219 @@ Then remove the documentation password from the password manager entry or mark i
 
 ---
 
+## 9B. AWS-07.2 — Private Swagger UI and OpenAPI through AWS Session Manager
+
+**Purpose.** Permanent, private access to Swagger UI and OpenAPI that does **not** depend on the developer's public IP address (home, school, café and mobile networks all work). The documentation is never reachable from the internet: it is served only on a **private HTTPS listener (port 8443)** that Docker publishes on the instance's **loopback interface only**, and that a developer reaches with **AWS Systems Manager Session Manager port forwarding**. It replaces the restricted mode of Section 9A for day-to-day use; the two modes are never combined.
+
+**Why not restricted mode with `172.30.0.1/32`.** Through the tunnel Nginx sees the Docker gateway `172.30.0.1`. Restricted mode deliberately refuses private addresses in production (on the public listener such an address would match the server's own infrastructure, for example IPv6 clients arriving through Docker's userland proxy), so `APP_API_DOCS_ALLOWED_CIDRS=172.30.0.1/32` stops start-up. That validation stays. Private-tunnel mode admits the gateway **only** together with proof that the request came through the private listener.
+
+**How it is protected.**
+
+| Layer | Where | Refuses |
+|---|---|---|
+| Security group | EC2 | 8443 is never opened; only 80 and 443 are public |
+| Loopback publication | `docker-compose.aws.yml`: `127.0.0.1:8443:8443` | Any connection that does not originate on the instance itself |
+| IAM / Session Manager | `ssm:StartSession` with `AWS-StartPortForwardingSession` (`infrastructure/aws/iam/developer-ssm-port-forwarding-policy.json`) | Developers without permission to open a session to this instance |
+| Private listener allowlist | Nginx `server` on 8443: `allow 172.30.0.1; deny all;` | Other containers on the Compose network and any other client → **403** |
+| Virtual host pinning | Nginx 8443: unknown TLS server name → handshake refused; other `Host` → 421/444 | Alternate host names on the private port |
+| Header replacement | Nginx 8443 (and 443): `X-Forwarded-For/Proto/Host/Port` replaced; `Forwarded`, `X-Real-IP` removed | Client-chosen forwarding values |
+| Backend channel check | `APP_API_DOCS_TUNNEL_CLIENT_ADDRESSES`, `APP_API_DOCS_TUNNEL_PORT`; Tomcat honours forwarded headers only from `172.30.0.10` | Documentation requests not reported **by Nginx** as HTTPS on port 8443 from the gateway → **403** (this includes the public listener, which reports port 443, and direct connections to `backend:8080`) |
+| Documentation login | `APP_API_DOCS_USERNAME` / `APP_API_DOCS_PASSWORD` | Missing or wrong credentials → **401** |
+| Public listener | `snippets/api-docs-disabled.conf` | Every documentation path on 443 → **404** |
+
+**Threat model in one paragraph.** The gateway address `172.30.0.1` is **not** proof of IAM authentication. It proves only that the TCP connection was made from the instance's own network namespace: the SSM agent, but equally any other process or user on the instance (`curl https://127.0.0.1:8443`, or a connection to `172.30.0.10:8443`). Security therefore rests on the combination of: no public 8443 (security group, loopback-only publication), restricted host access (who can log in to the instance or run commands on it, including through Session Manager shell sessions), network isolation (only Nginx is trusted to forward headers; other containers have their own addresses and are refused), the IAM policy that limits who can start port-forwarding sessions, and the documentation password. Full analysis: `docs/08-development/AWS_07_2_PRIVATE_SSM_API_DOCS_REPORT.md`, Section 3.
+
+### 9B.1 Deployment (manual, ARM64)
+
+Run the migration task first only if a release contains new migrations (Section 8.3); AWS-07.2 adds none. `<ssh-user>` is `ubuntu` on the Ubuntu AMI; use your existing transfer method if SSH is closed.
+
+```bash
+# --- 2. On the Mac: build a commit-tagged ARM64 image from a clean checkout of the commit you deploy ------------
+VERSION=$(git rev-parse --short HEAD)
+git status --short                                    # expect nothing but untracked local files
+docker buildx build --platform linux/arm64 -f infrastructure/docker/backend.Dockerfile \
+  -t commerce-backend:$VERSION --load backend
+# --- 3. Validate the image locally ---------------------------------------------------------------------------
+docker image inspect -f '{{.Architecture}}' commerce-backend:$VERSION                 # arm64
+docker run --rm -e SPRING_PROFILES_ACTIVE=production -e APP_API_DOCS_MODE=private-tunnel \
+  commerce-backend:$VERSION 2>&1 | grep -o "Missing required production settings: [A-Z_, ]*" | head -1
+#   → refuses to start without the database settings: the image and its start-up checks work
+# --- 4. Transfer --------------------------------------------------------------------------------------------
+docker save commerce-backend:$VERSION | gzip > commerce-backend-$VERSION.tar.gz
+scp commerce-backend-$VERSION.tar.gz <ssh-user>@<instance>:/opt/commerce/releases/
+ssh <ssh-user>@<instance> 'rm -rf /opt/commerce/staging && mkdir -p /opt/commerce/staging'
+scp infrastructure/aws/docker-compose.aws.yml infrastructure/aws/backend.env.example <ssh-user>@<instance>:/opt/commerce/staging/
+scp -r infrastructure/aws/nginx <ssh-user>@<instance>:/opt/commerce/staging/
+```
+
+```bash
+# --- On the instance ----------------------------------------------------------------------------------------
+cd /opt/commerce
+VERSION=<short-commit>                                  # the tag built above
+# 1. Back up the current deployment configuration (rollback: 9B.5)
+STAMP=$(date +%Y%m%d%H%M)
+cp docker-compose.aws.yml docker-compose.aws.yml.$STAMP
+cp nginx/commerce.conf nginx/commerce.conf.$STAMP
+cp nginx/snippets/api-docs.conf nginx/snippets/api-docs.conf.$STAMP
+sudo cp backend.env backend.env.$STAMP && sudo chmod 600 backend.env.$STAMP
+cp .env .env.$STAMP
+docker compose -f docker-compose.aws.yml images backend     # note the running image tag for rollback
+gunzip -c releases/commerce-backend-$VERSION.tar.gz | docker load
+
+# 5. Update the deployment configuration
+cp staging/docker-compose.aws.yml docker-compose.aws.yml
+cp staging/nginx/commerce.conf.template nginx/commerce.conf && sed -i 's/api.example.invalid/api.trylimhai.site/g' nginx/commerce.conf
+diff nginx/commerce.conf.$STAMP nginx/commerce.conf          # review: Forwarded/X-Real-IP removal on 443, the 8443 servers
+cp staging/nginx/snippets/api-docs-disabled.conf nginx/snippets/api-docs-disabled.conf
+cp nginx/snippets/api-docs-disabled.conf nginx/snippets/api-docs.conf     # public listener: documentation 404
+sudo vi backend.env
+#   APP_API_DOCS_MODE=private-tunnel
+#   APP_API_DOCS_TUNNEL_CLIENT_ADDRESSES=172.30.0.1/32
+#   APP_API_DOCS_TUNNEL_PORT=8443
+#   APP_API_DOCS_USERNAME=api-docs
+#   APP_API_DOCS_PASSWORD=<openssl rand -base64 33; keep it in your password manager>
+#   APP_API_DOCS_ORIGIN=https://api.trylimhai.site:8443
+#   delete APP_API_DOCS_ALLOWED_CIDRS (refused in this mode)
+#   keep SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES=172\.30\.0\.10 (required; start-up refuses a broader pattern)
+sed -i "s/^BACKEND_IMAGE=.*/BACKEND_IMAGE=commerce-backend:$VERSION/" .env
+
+# 6. Validate Compose and Nginx
+docker compose -f docker-compose.aws.yml config -q && echo valid
+docker compose -f docker-compose.aws.yml config --format json | python3 -c \
+  "import json,sys;[print(p) for p in json.load(sys.stdin)['services']['nginx']['ports']]"   # 8443 only with host_ip 127.0.0.1
+docker network inspect commerce_private -f '{{range .IPAM.Config}}{{.Subnet}} gw {{.Gateway}}{{end}}'  # 172.30.0.0/24 gw 172.30.0.1
+docker run --rm -v /opt/commerce/nginx/commerce.conf:/etc/nginx/conf.d/default.conf:ro \
+  -v /opt/commerce/nginx/snippets:/etc/nginx/commerce-snippets:ro -v /etc/letsencrypt:/etc/letsencrypt:ro \
+  --add-host backend:127.0.0.1 nginx:1.30-alpine nginx -t                                # syntax is ok / test is successful
+
+# 7. Recreate the containers (backend first; Nginx because its configuration and possibly its ports change)
+docker compose -f docker-compose.aws.yml up -d --force-recreate backend
+docker compose -f docker-compose.aws.yml up -d --force-recreate nginx
+docker compose -f docker-compose.aws.yml exec nginx nginx -s reload
+
+# 8. Backend readiness
+docker compose -f docker-compose.aws.yml ps                                 # backend "healthy", nginx "Up"
+docker compose -f docker-compose.aws.yml logs --tail 40 backend | grep -iE "unsafe|started"
+sudo ss -ltnp | grep 8443                                                   # 127.0.0.1:8443 only, never 0.0.0.0 or [::]
+
+# 9. Public API still accessible   10. Public Swagger blocked
+API=https://api.trylimhai.site
+for p in /api/v1/public/categories /actuator/health/readiness; do curl -s -o /dev/null -w "$p %{http_code}\n" $API$p; done   # 200 200
+for p in /v3/api-docs /v3/api-docs/swagger-config /v3/api-docs.yaml /swagger-ui.html /swagger-ui/index.html; do
+  curl -s -o /dev/null -w "$p %{http_code}\n" $API$p; done                                                                   # 404 each
+curl -s -o /dev/null -w "%{http_code}\n" $API/api/v1/internal/media/00000000-0000-0000-0000-000000000000/original           # 404
+curl -s -o /dev/null -w "%{http_code}\n" $API/actuator/env                                                                   # 404
+```
+
+If the backend restarts in a loop, `docker compose -f docker-compose.aws.yml logs --tail 50 backend | grep -i unsafe` names the setting; fix it or restore `backend.env.$STAMP` (9B.5). Then do step 11 (9B.3) from the Mac.
+
+### 9B.2 Mac: tunnel, shortcut and browser
+
+Prerequisites (once): AWS CLI v2 and the Session Manager plugin (`session-manager-plugin --version`), Google Chrome, and an identity with the permissions of `developer-ssm-port-forwarding-policy.json`. Sign in first with the AWS CLI's browser-based login you already use (for example `aws login`, or `aws sso login --profile <profile>`, then add `--profile <profile>` to the command below).
+
+The tunnel (leave this terminal open; Ctrl-C ends it):
+
+```bash
+aws ssm start-session \
+  --target i-0122e967fbedcfd8d \
+  --region ap-southeast-1 \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["8443"],"localPortNumber":["8443"]}'
+```
+
+Reusable shortcut — add to `~/.zshrc`, then `source ~/.zshrc`:
+
+```zsh
+# Commerce: private API documentation through AWS Session Manager (AWS-07.2)
+commerce-docs-tunnel() {
+  aws ssm start-session \
+    --target i-0122e967fbedcfd8d \
+    --region ap-southeast-1 \
+    --document-name AWS-StartPortForwardingSession \
+    --parameters '{"portNumber":["8443"],"localPortNumber":["8443"]}'
+}
+# Separate Chrome profile in which ONLY api.trylimhai.site:8443 goes to the tunnel; every other address, including
+# https://api.trylimhai.site (port 443), resolves normally.
+commerce-docs-browser() {
+  open -na "Google Chrome" --args \
+    --user-data-dir="$HOME/Library/Application Support/commerce-api-docs-chrome" \
+    --host-resolver-rules="MAP api.trylimhai.site:8443 127.0.0.1:8443" \
+    "https://api.trylimhai.site:8443/swagger-ui/index.html"
+}
+```
+
+**Browser access, exactly:**
+1. Terminal 1: `commerce-docs-tunnel` → wait for `Waiting for connections...`.
+2. Terminal 2: `commerce-docs-browser`. A separate Chrome window opens (its own profile, so the command-line rule applies even while your normal Chrome is running).
+3. Chrome shows the browser login prompt: user `api-docs`, the documentation password. The padlock is valid: the browser talks to `api.trylimhai.site:8443` and verifies the existing Let's Encrypt certificate for that name; nothing is ignored or disabled.
+4. Use Swagger UI as in Section 9A.5. Its documents, configuration and "Try it out" calls all go to `https://api.trylimhai.site:8443` (relative URLs, relative redirect), never to the public origin, and `APP_API_DOCS_ORIGIN` lets state-changing calls pass the origin check. Sessions, CSRF tokens, the staff second factor, permissions, approvals, rate limits and audit records apply unchanged; actions are real.
+5. When done: sign out (`DELETE .../auth/sessions/current`), close that Chrome window, Ctrl-C the tunnel.
+
+**Why this method.** The certificate covers `api.trylimhai.site`, so the browser must use that name; `https://localhost:8443` would fail certificate verification (and must not be "fixed" by ignoring errors). The Chrome rule maps only host **and port 8443** to the tunnel. Editing `/etc/hosts` instead (`127.0.0.1 api.trylimhai.site`) also works but sends **all** traffic for the API host (including port 443) to the tunnel while the line exists, so the public API is unreachable from that Mac until you remove it; not recommended.
+
+**Command-line checks through the tunnel** (no browser): `curl --resolve api.trylimhai.site:8443:127.0.0.1 https://api.trylimhai.site:8443/...` (full TLS verification).
+
+**Cookies.** Cookies are scoped to the host, not the port: a sign-in in the dedicated profile is shared between `:8443` and `:443` of the API host inside that profile only. Use the dedicated profile for Swagger UI only.
+
+**If the local port is busy** (`localPortNumber` 8443 already in use): end the other session, or use another local port **and** change the Chrome rule's target only (`MAP api.trylimhai.site:8443 127.0.0.1:<local-port>`); keep `:8443` in the browser URL, because the origin (`APP_API_DOCS_ORIGIN`) includes it.
+
+### 9B.3 Verification through SSM (step 11)
+
+```bash
+# Mac, with the tunnel open
+API=https://api.trylimhai.site:8443; R="--resolve api.trylimhai.site:8443:127.0.0.1"
+curl -s -o /dev/null -w "%{http_code}\n" $R $API/v3/api-docs                          # 401 (no credentials)
+curl -s -o /dev/null -w "%{http_code}\n" $R -u api-docs:wrong $API/v3/api-docs        # 401
+read -rs DOCS_PW                                                                      # paste the password
+for p in /v3/api-docs /v3/api-docs/public /v3/api-docs/store /v3/api-docs/admin /v3/api-docs/swagger-config /swagger-ui/index.html; do
+  curl -s -o /dev/null -w "$p %{http_code}\n" $R -u "api-docs:$DOCS_PW" $API$p; done   # 200 each
+curl -s -D - -o /dev/null $R -u "api-docs:$DOCS_PW" $API/swagger-ui.html | grep -i '^location'   # location: /swagger-ui/index.html
+curl -s $R -u "api-docs:$DOCS_PW" $API/v3/api-docs/admin | python3 -c 'import json,sys;print(json.load(sys.stdin)["servers"])'  # [{'url': '/', ...}]
+curl -s -o /dev/null -w "%{http_code}\n" $R -u "api-docs:$DOCS_PW" -X POST $API/v3/api-docs        # 403 read-only
+curl -s -o /dev/null -w "%{http_code}\n" $R -u "api-docs:$DOCS_PW" $API/api/v1/admin/me           # 401 docs login grants nothing
+curl -s -o /dev/null -w "%{http_code}\n" $R -u "api-docs:$DOCS_PW" -H "X-Forwarded-Port: 443" -H "X-Forwarded-For: 203.0.113.9" $API/v3/api-docs   # 200: replaced, not appended
+unset DOCS_PW
+```
+
+```bash
+# Instance: the listener is private, and other clients are refused
+sudo ss -ltnp | grep 8443                                                             # 127.0.0.1:8443 only
+docker run --rm --network commerce_private curlimages/curl -s -o /dev/null -w "%{http_code}\n" -k \
+  --resolve api.trylimhai.site:8443:172.30.0.10 https://api.trylimhai.site:8443/v3/api-docs   # 403 (not the gateway)
+docker run --rm --network commerce_private curlimages/curl -s -o /dev/null -w "%{http_code}\n" \
+  -H "X-Forwarded-For: 172.30.0.1" -H "X-Forwarded-Port: 8443" -H "X-Forwarded-Proto: https" \
+  http://backend:8080/v3/api-docs                                                    # 403 (headers from an untrusted peer)
+docker compose -f docker-compose.aws.yml logs --tail 20 nginx | grep 8443            # tunnel requests from 172.30.0.1
+```
+
+Then open Swagger UI as in 9B.2 and run `GET /api/v1/public/categories` with "Try it out". From any outside network, `nc -vz api.trylimhai.site 8443` must fail (closed by the security group).
+
+### 9B.4 Switch it off
+
+```bash
+cd /opt/commerce
+sudo cp backend.env backend.env.before-off && sudo chmod 600 backend.env.before-off
+sudo vi backend.env        # APP_API_DOCS_MODE=disabled; delete the APP_API_DOCS_* lines (password included)
+docker compose -f docker-compose.aws.yml up -d --force-recreate backend
+docker compose -f docker-compose.aws.yml exec nginx nginx -s reload     # after the backend is healthy
+```
+The 8443 listener may stay: with documentation disabled every documentation path answers 401/404 there, and the business API behind it is the same as on 443. Retire the documentation password in the password manager.
+
+### 9B.5 Rollback
+
+| Situation | Action (on the instance, in `/opt/commerce`) |
+|---|---|
+| Backend restarts in a loop with `Unsafe production configuration: ... app.api-docs ...` | Correct the named setting, or `sudo cp backend.env.$STAMP backend.env`; `docker compose -f docker-compose.aws.yml up -d --force-recreate backend`; `nginx -s reload` |
+| `nginx -t` fails with the new `commerce.conf` | Do not reload; `cp nginx/commerce.conf.$STAMP nginx/commerce.conf`; `nginx -t`; reload. The running Nginx keeps its last good configuration until a reload succeeds |
+| The new image misbehaves (**order matters**) | 1) `sudo vi backend.env`: `APP_API_DOCS_MODE=disabled` (or restore `backend.env.$STAMP`) — **the previous image does not know `private-tunnel` and refuses to start with it** (`Failed to bind properties under 'app.api-docs.mode'`), which would recreate the restart loop; 2) `cp .env.$STAMP .env` (previous `BACKEND_IMAGE`); 3) `up -d --force-recreate backend`; 4) `nginx -s reload`. AWS-07.2 has no migration, so the previous image runs unchanged |
+| Return to the configuration before AWS-07.2 entirely | Restore `docker-compose.aws.yml.$STAMP`, `nginx/commerce.conf.$STAMP`, `nginx/snippets/api-docs.conf.$STAMP`, `backend.env.$STAMP`, `.env.$STAMP`; `docker compose -f docker-compose.aws.yml up -d --force-recreate backend nginx`; `nginx -s reload` |
+
+Rows 1–3 were exercised in the local simulation (report Section 6); they have not been run on AWS.
+
+**Costs.** None beyond the existing instance; Session Manager port forwarding has no additional charge for EC2 managed instances in the standard tier (confirm for your account). **Not yet verified on AWS:** the whole of 9B. AWS-07.2 verified the backend, the image, Nginx, Compose and the browser method in a local production-profile simulation only (Section 18); run 9B.1 and 9B.3 on the instance and record the results.
+
+---
+
 ## 10. AWS-08 — Email, Monitoring and Deployed Verification
 
 ### 10.1 Amazon SES (owner-approved provider, AWS-01)
@@ -684,6 +898,8 @@ Free-tier offers change and depend on the account; do not assume them. Confirm w
 | Restricted documentation, backend (AWS-07.1) | `RestrictedDocumentationIT` (7), `ProductionSafetyCheckTest` (+4), `ApiDocsAccessTest` (6), `DocumentationSecurityIT` (local mode) — allowlist, credentials, groups, CSRF and origin, isolation from business APIs |
 | Restricted documentation, production image (AWS-07.1) | ARM64 image, `production` profile, local PostgreSQL: `0.0.0.0/0` plus a private network → exit 1 naming both entries; valid settings → ready; allowed address via trusted proxy: no credentials 401, wrong 401, correct 200 on every documentation path (126 admin paths, 163 schemas, `servers: /`), other address 403, documentation login on `/api/v1/admin/me` 401, `POST` 403, no internal path documented, HSTS and documentation CSP sent; with trust pinned to `172.30.0.10` a client-sent `X-Forwarded-For` → 403; mode `disabled` → 401 on every documentation path |
 | Restricted documentation, Nginx (AWS-07.1) | nginx 1.30, self-signed certificate, stub backend: `nginx -t` OK; disabled snippet → 404 on every documentation path; restricted snippet → 403 outside the allowlist (also with a spoofed `X-Forwarded-For`), proxied inside it with `X-Forwarded-For` replaced; internal and actuator paths still 404; missing allowlist file → `nginx -t` fails |
+| Private-tunnel documentation, backend (AWS-07.2) | `PrivateTunnelDocumentationIT` (8), `PrivateTunnelForwardedHeadersIT` (5, real Tomcat with `forward-headers-strategy=native`), `UntrustedProxyForwardedHeadersIT` (1), `ApiDocsAccessTest` (+4), `ProductionSafetyCheckTest` (+5); full suite 138 unit + 324 integration, 0 failures |
+| Private-tunnel documentation, production image + Compose + Nginx (AWS-07.2, LOCAL simulation) | ARM64 image, `production` profile, PostgreSQL container (not RDS), the repository's `docker-compose.aws.yml` and `commerce.conf.template` with a test CA certificate (not Let's Encrypt), private listener published on `127.0.0.1` (host port 18443 locally). Public listener: every documentation path 404 (also `//`, `..`, `%2e%2e`, `%2F` variants; `..;` 400); categories and readiness 200; internal and actuator 404. Private listener (Nginx saw `172.30.0.1`, as on EC2): 401 without or with wrong credentials, 200 on every documentation path, relative redirect, `servers: /`, POST 403, documentation login on `/api/v1/admin/me` 401, other `Host` 421, unknown SNI refused, other container 403 at Nginx, headers posed directly to `backend:8080` 403. Headless Chrome with `--host-resolver-rules="MAP api.example.test:8443 127.0.0.1:18443"`: Swagger UI rendered with all groups, all requests secure, no mixed content, CSRF 403 without token and accepted with it. Ten unsafe configurations (including the production incident `restricted` + `172.30.0.1/32`) exit 1 with the reason. Switch-off, configuration rollback and image rollback to `ea1cbdb` exercised |
 | S3 adapter | 10 integration tests against S3Mock (emulator — not Amazon S3) |
 | SMTP transport | 2 integration tests against a STARTTLS + AUTH SMTP server (not Amazon SES) |
 
@@ -694,4 +910,5 @@ Not verifiable without AWS (to be checked in AWS-02 to AWS-08): IAM role credent
 | Version | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-08 | Created in AWS-01. |
+| 1.2 | 2026-12-15 | AWS-07.2: Section 9B (private Swagger UI and OpenAPI through Session Manager port forwarding: protection layers, threat model, ARM64 deployment, Mac tunnel shortcut and Chrome host mapping, verification, switch-off, rollback with the image/mode order); private listener row in Section 9; evidence in Section 18. |
 | 1.1 | 2026-12-08 | AWS-07.1: Section 9A (restricted Swagger UI and OpenAPI: upgrade, credentials, allowlist, enable, verify, Swagger sessions and CSRF, disable, rollback); documentation snippets in Sections 8.2 and 9; Nginx reload after backend recreation; evidence in Section 18. |

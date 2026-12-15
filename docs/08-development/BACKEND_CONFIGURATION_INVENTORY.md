@@ -236,15 +236,17 @@ An invalid interval or cron fails start-up (scheduled method registration).
 | `springdoc.swagger-ui.csrf.enabled` | `true` | `true` (`application.yml`) | Swagger UI sends the audience's CSRF token (`OpenApiConfiguration.AudienceCsrfIndexTransformer`) |
 | `springdoc.paths-to-exclude` | `/api/v1/internal/**` | same | Internal endpoints are never documented |
 
-**AWS-07.1 restricted documentation (`app.api-docs.*`).**
+**AWS-07.1 restricted and AWS-07.2 private-tunnel documentation (`app.api-docs.*`).** With `private-tunnel`, production also requires `server.forward-headers-strategy=native`, `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` pinned to Nginx (no pattern matching loopback, private ranges or a tunnel client address), and an empty `server.tomcat.remoteip.trusted-proxies`.
 
 | Property | Env var | Purpose | Local / Test | Prod | Default | Secret | Validation | Example |
 |---|---|---|---|---|---|---|---|---|
-| `app.api-docs.mode` | `APP_API_DOCS_MODE` | `disabled` or `restricted` | opt | opt | `disabled` | No | Unknown value fails binding at start-up | `disabled` |
+| `app.api-docs.mode` | `APP_API_DOCS_MODE` | `disabled`, `restricted` (AWS-07.1) or `private-tunnel` (AWS-07.2) | opt | opt | `disabled` | No | Unknown value fails binding at start-up (there is no public mode) | `disabled` |
 | `app.api-docs.allowed-cidrs` | `APP_API_DOCS_ALLOWED_CIDRS` | Developer networks (comma-separated) | Req with `restricted` | Req with `restricted` | empty | No (but personal addresses: keep out of Git) | `ApiDocsAccess`: explicit prefix; no `/0`; IPv4 ≥ /16, IPv6 ≥ /48; production also refuses private, loopback, link-local, ULA, 100.64/10 | `203.0.113.10/32` |
-| `app.api-docs.username` | `APP_API_DOCS_USERNAME` | Dedicated documentation user | Req with `restricted` | Req with `restricted` | empty | No | Not blank, no `:`, no surrounding spaces | `api-docs` |
-| `app.api-docs.password` | `APP_API_DOCS_PASSWORD` | Documentation password | Req with `restricted` | Req with `restricted` | empty | **Yes** | ≥ 32 characters; never printed (`ApiDocs.toString`) | `openssl rand -base64 33` |
-| `app.api-docs.origin` | `APP_API_DOCS_ORIGIN` | Swagger UI origin accepted by the origin check while restricted | opt | opt (https) | empty | No | Scheme and host only; https in production | `https://<api-host>` |
+| `app.api-docs.tunnel-client-addresses` | `APP_API_DOCS_TUNNEL_CLIENT_ADDRESSES` | Private listener's client address(es): the Docker gateway (AWS-07.2) | Req with `private-tunnel` | Req with `private-tunnel` | empty | No | `ApiDocsAccess`: 1–4 entries, each a single host (`/32`, `/128`), RFC 1918 or fc00::/7 only; refused: networks, public, loopback, link-local, unspecified, 100.64/10; must be empty in `restricted`; `allowed-cidrs` must be empty in `private-tunnel` | `172.30.0.1/32` |
+| `app.api-docs.tunnel-port` | `APP_API_DOCS_TUNNEL_PORT` | Private listener's port as Nginx reports it (`X-Forwarded-Port`) | opt | opt | `8443` | No | 1024–65535, not 8080, not `server.port` | `8443` |
+| `app.api-docs.username` | `APP_API_DOCS_USERNAME` | Dedicated documentation user | Req when published | Req when published | empty | No | Not blank, no `:`, no surrounding spaces | `api-docs` |
+| `app.api-docs.password` | `APP_API_DOCS_PASSWORD` | Documentation password | Req when published | Req when published | empty | **Yes** | ≥ 32 characters; never printed (`ApiDocs.toString`) | `openssl rand -base64 33` |
+| `app.api-docs.origin` | `APP_API_DOCS_ORIGIN` | Swagger UI origin accepted by the origin check while documentation is published | opt (Req with `private-tunnel`) | opt (https; Req with `private-tunnel`) | empty | No | Scheme and host only, https in production; with `private-tunnel`: https and the tunnel port | `https://<api-host>` / `https://<api-host>:8443` |
 
 Nginx counterpart: `infrastructure/aws/nginx/snippets/` (`api-docs-disabled.conf` default, `api-docs-restricted.conf`, server-only `api-docs-allowlist.conf`), mounted by `docker-compose.aws.yml` at `/etc/nginx/commerce-snippets`.
 
@@ -387,4 +389,5 @@ Values that are safe by default even without the production profile: `cookie-sec
 | 1.0 | 2026-12-08 | Task 20A (backend acceptance) | First inventory from static reading of commit `1650636`: all profiles, property classes, placeholders, compose, Dockerfile, scripts; business settings registry; production safety review with gaps G-01 to G-12 |
 | 1.1 | 2026-12-08 | Task 20A | Status of the gaps after the Task 20A fixes (Section 4.3a); Dockerfile line references updated |
 | 1.2 | 2026-12-08 | AWS-01 | S3 adapter properties (`APP_S3_*`), production SMTP (`APP_MAIL_*`, `APP_MAIL_TRANSPORT`), trusted proxy for Profile A; G-01, G-02, G-05 resolved, G-03 and G-04 mitigated. SES approved by the owner. Not approved. |
+| 1.4 | 2026-12-15 | AWS-07.2 | `private-tunnel` mode: `app.api-docs.tunnel-client-addresses`, `app.api-docs.tunnel-port`; origin required with the port; proxy-trust checks. Not approved. |
 | 1.3 | 2026-12-08 | AWS-07.1 | Restricted API documentation: `app.api-docs.*` (`APP_API_DOCS_*`), springdoc CSRF and path exclusion, Nginx snippets. Not approved. |

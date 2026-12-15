@@ -6,7 +6,8 @@
 #   /opt/commerce/docker-compose.aws.yml      this file
 #   /opt/commerce/backend.env                 from backend.env.example, chmod 600, never committed
 #   /opt/commerce/nginx/commerce.conf         from nginx/commerce.conf.template, server names filled in
-#   /opt/commerce/nginx/snippets/api-docs.conf copy of snippets/api-docs-disabled.conf (default; AWS-07.1)
+#   /opt/commerce/nginx/snippets/api-docs.conf copy of snippets/api-docs-disabled.conf (default and private-tunnel
+#                                             mode; AWS-07.1, AWS-07.2)
 #   /opt/commerce/rds-ca/global-bundle.pem    Amazon RDS CA bundle
 #   /etc/letsencrypt/                         certificates (certbot, AWS-07)
 #
@@ -15,7 +16,9 @@
 #   docker compose -f docker-compose.aws.yml run --rm migrate        # one-off schema migration (before up)
 #   docker compose -f docker-compose.aws.yml run --rm bootstrap --step=owner --email=... --name="..."
 #
-# Only Nginx publishes ports (80, 443). Spring Boot's 8080 is reachable only on the private Compose network.
+# Only Nginx publishes ports: 80 and 443 to the internet, and the private documentation listener 8443 on the instance's
+# loopback interface only (AWS-07.2; reached through AWS Session Manager port forwarding, never opened in the security
+# group). Spring Boot's 8080 is reachable only on the private Compose network.
 
 name: commerce
 
@@ -56,6 +59,8 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      # AWS-07.2: loopback only. Never "8443:8443" (that would listen on every interface).
+      - "127.0.0.1:8443:8443"
     # Fixed address: the backend trusts forwarded headers from this address only
     # (SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES in backend.env, checklist PRX-2).
     volumes:
@@ -101,4 +106,6 @@ networks:
     driver: bridge
     ipam:
       config:
+        # The gateway (172.30.0.1, Docker's default first address) is the private listener's only allowed client and
+        # APP_API_DOCS_TUNNEL_CLIENT_ADDRESSES; verify with: docker network inspect commerce_private
         - subnet: 172.30.0.0/24

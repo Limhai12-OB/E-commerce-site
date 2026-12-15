@@ -108,15 +108,22 @@ app:
   security:
     cookie-secure: true
     allowed-origins: ${APP_ALLOWED_ORIGINS:}
-  # AWS-07.1: optional API documentation on a deployed server for authorized developers. disabled (default) or
-  # restricted: Swagger UI and OpenAPI only from the listed networks and with the dedicated documentation credentials
-  # (supplied at run time, never committed). ProductionSafetyCheck refuses unsafe restricted settings.
+  # Optional API documentation on a deployed server for authorized developers, with the dedicated documentation
+  # credentials (supplied at run time, never committed). Modes: disabled (default); restricted (AWS-07.1: only from
+  # the listed public networks); private-tunnel (AWS-07.2: only through the private HTTPS listener reached by AWS
+  # Session Manager port forwarding). ProductionSafetyCheck refuses unsafe settings.
   api-docs:
     mode: ${APP_API_DOCS_MODE:disabled}
+    # restricted only
     allowed-cidrs: ${APP_API_DOCS_ALLOWED_CIDRS:}
+    # private-tunnel only: the private host address(es) the private listener forwards from (Docker gateway, /32)
+    tunnel-client-addresses: ${APP_API_DOCS_TUNNEL_CLIENT_ADDRESSES:}
+    # private-tunnel only: the private listener's port, as Nginx reports it in X-Forwarded-Port
+    tunnel-port: ${APP_API_DOCS_TUNNEL_PORT:8443}
     username: ${APP_API_DOCS_USERNAME:}
     password: ${APP_API_DOCS_PASSWORD:}
-    # Optional: the https origin serving Swagger UI, accepted by the origin check while restricted mode is on.
+    # The https origin serving Swagger UI, accepted by the origin check while the documentation is published.
+    # Optional in restricted mode; required in private-tunnel mode (https://<api-host>:8443).
     origin: ${APP_API_DOCS_ORIGIN:}
   web:
     # Product image uploads (EP-MED-01) only: 10 MB image (TGT-29, proposed) plus multipart overhead.

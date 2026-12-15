@@ -81,15 +81,19 @@ class ProductionSafetyCheck implements InitializingBean {
         if (!properties.security().cookieSecure()) {
             violations.add("app.security.cookie-secure must be true");
         }
-        // AWS-07.1: documentation is published only in the explicitly configured restricted mode (network allowlist and
-        // dedicated credentials); never openly, as the local profile does.
+        // AWS-07.1/07.2: documentation is published only in an explicitly configured protected mode (restricted:
+        // public network allowlist; private-tunnel: private listener only) with dedicated credentials; never openly, as
+        // the local profile does.
         boolean documentation = environment.getProperty("springdoc.api-docs.enabled", Boolean.class, false)
                 || environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class, false);
-        if (documentation && !properties.apiDocs().restricted()) {
+        if (documentation && !properties.apiDocs().published()) {
             violations.add("API documentation endpoints must be disabled (or published only with"
-                    + " APP_API_DOCS_MODE=restricted)");
+                    + " APP_API_DOCS_MODE=restricted or private-tunnel)");
         }
         ApiDocsAccess.problems(properties.apiDocs(), true).forEach(violations::add);
+        if (properties.apiDocs().privateTunnel() && !active.contains("migrate")) {
+            tunnelProxyViolations(environment, properties.apiDocs(), violations);
+        }
         if (environment.getProperty("spring.flyway.enabled", Boolean.class, false) && !active.contains("migrate")) {
             violations.add("schema migration runs only in the separate 'migrate' task, not in the running application");
         }
@@ -113,6 +117,60 @@ class ProductionSafetyCheck implements InitializingBean {
             }
         }
         return violations;
+    }
+
+    /** Addresses that a trusted-proxy pattern must never match: Tomcat's default trusts every one of them. */
+    static final List<String> BROAD_PROXY_PROBES = List.of("127.0.0.1", "10.0.0.1", "10.255.255.254", "172.16.0.1",
+            "172.31.255.254", "192.168.0.1", "192.168.255.254", "169.254.169.254", "100.64.0.1", "0:0:0:0:0:0:0:1",
+            "::1", "fd00:0:0:0:0:0:0:1");
+
+    /**
+     * AWS-07.2: the private-tunnel check relies on the client address, port and scheme that Tomcat takes from the
+     * forwarded headers. That is safe only when Tomcat honours them from the pinned proxy alone
+     * (SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES) and from no tunnel client address. Tomcat's default pattern trusts
+     * every private address, which would let any container on the network claim to be the tunnel.
+     */
+    private static void tunnelProxyViolations(Environment environment, AppProperties.ApiDocs docs,
+            List<String> violations) {
+        if (!"native".equalsIgnoreCase(environment.getProperty("server.forward-headers-strategy", "").trim())) {
+            violations.add("private-tunnel documentation needs server.forward-headers-strategy=native (production"
+                    + " profile) so that only the pinned proxy's forwarded headers are honoured");
+        }
+        String internal = environment.getProperty("server.tomcat.remoteip.internal-proxies", "").trim();
+        if (internal.isEmpty()) {
+            violations.add("private-tunnel documentation needs SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES pinned to the"
+                    + " Nginx container address (for example 172\\.30\\.0\\.10); Tomcat's default trusts every"
+                    + " private address");
+        } else {
+            java.util.regex.Pattern pattern;
+            try {
+                pattern = java.util.regex.Pattern.compile(internal);
+            } catch (java.util.regex.PatternSyntaxException e) {
+                violations.add("server.tomcat.remoteip.internal-proxies is not a valid pattern");
+                pattern = null;
+            }
+            if (pattern != null) {
+                java.util.regex.Pattern trusted = pattern;
+                if (BROAD_PROXY_PROBES.stream().anyMatch(probe -> trusted.matcher(probe).matches())) {
+                    violations.add("server.tomcat.remoteip.internal-proxies is too broad for private-tunnel"
+                            + " documentation; pin it to the Nginx container address only");
+                }
+                for (String entry : docs.tunnelClientAddresses()) {
+                    String address = entry.trim().replaceFirst("/\\d+$", "");
+                    if (!address.isEmpty() && trusted.matcher(address).matches()) {
+                        violations.add("server.tomcat.remoteip.internal-proxies must not match the tunnel client"
+                                + " address " + address + " (it would be trusted to forward headers)");
+                    }
+                }
+            }
+        }
+        if (!environment.getProperty("server.tomcat.remoteip.trusted-proxies", "").isBlank()) {
+            violations.add("server.tomcat.remoteip.trusted-proxies must be empty with private-tunnel documentation");
+        }
+        int serverPort = environment.getProperty("server.port", Integer.class, 8080);
+        if (docs.tunnelPort() == serverPort) {
+            violations.add("app.api-docs.tunnel-port must differ from the backend's own port (server.port)");
+        }
     }
 
     /**

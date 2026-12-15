@@ -26,38 +26,62 @@ public record AppProperties(@Valid @NotNull @DefaultValue Security security, @Va
         @Valid @NotNull @DefaultValue Links links, @Valid @NotNull @DefaultValue ApiDocs apiDocs) {
 
     /**
-     * AWS-07.1: optional restricted API documentation (Swagger UI and OpenAPI) for authorized developers on a deployed
-     * server. Off unless {@code mode} is {@code restricted}; the local profile publishes documentation without
-     * restriction instead (springdoc properties), which production refuses.
+     * Optional API documentation (Swagger UI and OpenAPI) for authorized developers on a deployed server. Off unless
+     * {@code mode} is {@code restricted} (AWS-07.1) or {@code private-tunnel} (AWS-07.2); the local profile publishes
+     * documentation without restriction instead (springdoc properties), which production refuses.
      *
-     * @param mode         {@code disabled} (default) or {@code restricted}
-     * @param allowedCidrs client networks allowed to reach the documentation, with an explicit prefix length
-     *                     ({@code 203.0.113.10/32}); the client address is the connection's address, or the trusted
-     *                     proxy's forwarded address where the server trusts that proxy
-     * @param username     dedicated documentation user (never a customer or staff account)
-     * @param password     dedicated documentation password, at least {@value ApiDocsAccess#MIN_PASSWORD_LENGTH}
-     *                     characters, supplied at run time only
-     * @param origin       optional origin serving Swagger UI ({@code https://api.example.test}); while restricted mode
-     *                     is on, state-changing requests from it pass the origin check so that "Try it out" works
+     * @param mode                  {@code disabled} (default), {@code restricted} or {@code private-tunnel}
+     * @param allowedCidrs          restricted mode only: client networks allowed to reach the documentation, with an
+     *                              explicit prefix length ({@code 203.0.113.10/32}); the client address is the
+     *                              connection's address, or the trusted proxy's forwarded address where the server
+     *                              trusts that proxy
+     * @param tunnelClientAddresses private-tunnel mode only: the private host addresses (IPv4 {@code /32} or IPv6
+     *                              {@code /128}) from which the private listener forwards tunnelled requests, in
+     *                              practice the Docker network gateway ({@code 172.30.0.1/32})
+     * @param tunnelPort            private-tunnel mode only: the port of the private HTTPS listener, as the trusted
+     *                              proxy reports it ({@code X-Forwarded-Port}); requests forwarded from any other
+     *                              listener never reach the documentation
+     * @param username              dedicated documentation user (never a customer or staff account)
+     * @param password              dedicated documentation password, at least
+     *                              {@value ApiDocsAccess#MIN_PASSWORD_LENGTH} characters, supplied at run time only
+     * @param origin                origin serving Swagger UI ({@code https://api.example.test}, or
+     *                              {@code https://api.example.test:8443} through the tunnel); while documentation is
+     *                              published, state-changing requests from it pass the origin check so that "Try it
+     *                              out" works. Optional in restricted mode, required in private-tunnel mode
      */
     public record ApiDocs(@NotNull @DefaultValue("DISABLED") ApiDocsMode mode, @DefaultValue List<String> allowedCidrs,
-            String username, String password, URI origin) {
+            @DefaultValue List<String> tunnelClientAddresses, @DefaultValue("8443") int tunnelPort, String username,
+            String password, URI origin) {
+
+        public static final int DEFAULT_TUNNEL_PORT = 8443;
 
         public boolean restricted() {
             return mode == ApiDocsMode.RESTRICTED;
         }
 
+        public boolean privateTunnel() {
+            return mode == ApiDocsMode.PRIVATE_TUNNEL;
+        }
+
+        /** Whether one of the protected modes publishes the documentation. */
+        public boolean published() {
+            return restricted() || privateTunnel();
+        }
+
         /** Never prints the password. */
         @Override
         public String toString() {
-            return "ApiDocs[mode=" + mode + ", allowedCidrs=" + allowedCidrs + ", username=" + username
+            return "ApiDocs[mode=" + mode + ", allowedCidrs=" + allowedCidrs + ", tunnelClientAddresses="
+                    + tunnelClientAddresses + ", tunnelPort=" + tunnelPort + ", username=" + username
                     + ", password=" + (password == null || password.isEmpty() ? "<none>" : "<set>") + ", origin="
                     + origin + "]";
         }
     }
 
     public enum ApiDocsMode {
-        DISABLED, RESTRICTED
+        DISABLED, RESTRICTED,
+        /** AWS-07.2: only through the private HTTPS listener reached by AWS Session Manager port forwarding. */
+        PRIVATE_TUNNEL
     }
 
     /**

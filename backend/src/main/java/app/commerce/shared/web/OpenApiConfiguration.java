@@ -20,7 +20,10 @@ import org.springframework.context.annotation.Configuration;
 /**
  * OpenAPI document groups per audience (docs/07-api/API_SPECIFICATION.md Section 7). Active only where
  * {@code springdoc.api-docs.enabled=true}: openly in the local profile, or behind the allowlist and documentation
- * credentials of the restricted mode (AWS-07.1, {@code APP_API_DOCS_MODE=restricted}). Production refuses open
+ * credentials of the restricted mode (AWS-07.1, {@code APP_API_DOCS_MODE=restricted}), or through the private listener
+ * with those credentials in the private-tunnel mode (AWS-07.2, {@code APP_API_DOCS_MODE=private-tunnel}). The server
+ * URL stays relative, so "Try it out" calls the origin that served Swagger UI, including the private listener's port
+ * ({@code https://host:8443}), never the public origin where the documentation is closed. Production refuses open
  * documentation. Internal endpoints ({@code /api/v1/internal/**}) are in no group and excluded from the default
  * document ({@code springdoc.paths-to-exclude}).
  */

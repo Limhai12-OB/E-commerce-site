@@ -44,11 +44,11 @@ import org.springframework.session.web.http.HttpSessionIdResolver;
  * permission on the service method.</li>
  * <li>{@code /api/v1/store/**} and {@code /api/v1/public/**}: customers and visitors.</li>
  * <li>Everything else: health probes, API documentation where enabled (openly in local development, or behind a
- * network allowlist and dedicated credentials in the restricted mode of AWS-07.1), and the error page; the rest is
- * refused.</li>
+ * network allowlist and dedicated credentials in the restricted mode of AWS-07.1, or through the private listener and
+ * dedicated credentials in the private-tunnel mode of AWS-07.2), and the error page; the rest is refused.</li>
  * </ul>
  *
- * No HTTP Basic (except the restricted documentation chain's own documentation user), form login, default user, or
+ * No HTTP Basic (except the protected documentation chain's own documentation user), form login, default user, or
  * CORS. CSRF protection stays on everywhere: the token comes in a cookie
  * and returns in the {@code X-XSRF-TOKEN} header; state-changing requests from foreign origins are refused as well.
  */
@@ -122,8 +122,10 @@ class SecurityConfiguration {
 
     /**
      * API documentation, only where springdoc is enabled: openly in the local profile (production refuses that), or
-     * in the restricted mode of AWS-07.1 ({@code app.api-docs.mode=restricted}), where a request must come from an
-     * allowed network ({@link DocumentationAccess.NetworkFilter}, 403 otherwise) and carry the dedicated documentation
+     * in the restricted mode of AWS-07.1 ({@code app.api-docs.mode=restricted}) or the private-tunnel mode of AWS-07.2
+     * ({@code app.api-docs.mode=private-tunnel}), where a request must come from an admitted client (allowed network,
+     * or private listener and tunnel client address: {@link DocumentationAccess.NetworkFilter}, 403 otherwise) and carry
+     * the dedicated documentation
      * credentials (HTTP Basic, this chain only; 401 with a challenge otherwise). That authentication lives for the
      * request only, is never kept in a session, and grants nothing outside these paths.
      *
@@ -137,10 +139,10 @@ class SecurityConfiguration {
     SecurityFilterChain documentationSecurity(HttpSecurity http, Common common, ProblemSecurityHandlers problems)
             throws Exception {
         AppProperties.ApiDocs settings = common.properties().apiDocs();
-        boolean restricted = settings.restricted();
+        boolean protectedDocs = settings.published();
         http.securityMatcher(DOCUMENTATION_ENDPOINTS)
             .authorizeHttpRequests(requests -> {
-                if (restricted) {
+                if (protectedDocs) {
                     requests.requestMatchers(HttpMethod.GET, DOCUMENTATION_ENDPOINTS)
                         .hasAuthority(DocumentationAccess.AUTHORITY);
                 } else {
@@ -149,7 +151,7 @@ class SecurityConfiguration {
                 requests.anyRequest().denyAll();
             });
         common.apply(http, DOCUMENTATION_POLICY);
-        if (restricted) {
+        if (protectedDocs) {
             ApiDocsAccess access = ApiDocsAccess.of(settings);
             http.httpBasic(basic -> basic.realmName(DocumentationAccess.REALM)
                     .authenticationEntryPoint(DocumentationAccess.challenge(problems)))
@@ -217,13 +219,15 @@ class SecurityConfiguration {
         }
 
         /**
-         * The storefront and dashboard origins, plus, while restricted documentation is on (AWS-07.1), the origin
-         * serving Swagger UI, so that its "Try it out" requests carry a session and CSRF token like any client.
+         * The storefront and dashboard origins, plus, while protected documentation is on (AWS-07.1 restricted or
+         * AWS-07.2 private-tunnel), the origin serving Swagger UI, so that its "Try it out" requests carry a session
+         * and CSRF token like any client. The private listener's origin ({@code https://host:8443}) is reachable only
+         * through the tunnel.
          */
         List<URI> allowedOrigins() {
             List<URI> origins = new ArrayList<>(properties.security().allowedOrigins());
             AppProperties.ApiDocs docs = properties.apiDocs();
-            if (docs.restricted() && docs.origin() != null) {
+            if (docs.published() && docs.origin() != null) {
                 origins.add(docs.origin());
             }
             return List.copyOf(origins);

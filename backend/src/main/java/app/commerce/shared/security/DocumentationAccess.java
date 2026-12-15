@@ -27,8 +27,9 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * AWS-07.1: the pieces of the restricted documentation chain (SecurityConfiguration). A request must come from an
- * allowed network and carry the dedicated documentation credentials. The resulting authentication exists only for the
+ * AWS-07.1 and AWS-07.2: the pieces of the protected documentation chain (SecurityConfiguration). A request must come
+ * from an admitted client (restricted: an allowed network; private-tunnel: the private listener and a tunnel client
+ * address) and carry the dedicated documentation credentials. The resulting authentication exists only for the
  * documentation request: it is never stored in a session, and it carries only {@link #AUTHORITY}, which no business
  * endpoint accepts (the business chains have no HTTP Basic at all).
  */
@@ -43,10 +44,12 @@ final class DocumentationAccess {
     }
 
     /**
-     * Refuses documentation requests from outside the allowlist with 403, before any credentials are asked for. The
-     * client address is the connection's remote address: in production Tomcat replaces it with the forwarded address
-     * only when the request comes from the pinned Nginx container (SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES), so a
-     * client-supplied {@code X-Forwarded-For} never counts.
+     * Refuses documentation requests that the configured mode does not admit with 403, before any credentials are asked
+     * for. The client address, port and scheme are what the servlet container reports: in production Tomcat replaces
+     * them with the forwarded values only when the request comes from the pinned Nginx container
+     * (SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES), so a client-supplied {@code X-Forwarded-*} header never counts. In
+     * restricted mode (AWS-07.1) the address must be in the network allowlist; in private-tunnel mode (AWS-07.2) the
+     * request must also have come over HTTPS through the private listener's port.
      */
     static final class NetworkFilter extends OncePerRequestFilter {
 
@@ -61,8 +64,11 @@ final class DocumentationAccess {
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                 throws ServletException, IOException {
-            if (!access.allows(request.getRemoteAddr())) {
-                log.warn("API documentation request refused: client network not in APP_API_DOCS_ALLOWED_CIDRS");
+            if (!access.allows(request.getRemoteAddr(), request.getServerPort(), request.isSecure())) {
+                log.warn(access.privateListenerOnly()
+                        ? "API documentation request refused: not from the private listener and a tunnel client"
+                            + " address (APP_API_DOCS_TUNNEL_CLIENT_ADDRESSES, APP_API_DOCS_TUNNEL_PORT)"
+                        : "API documentation request refused: client network not in APP_API_DOCS_ALLOWED_CIDRS");
                 problems.handle(request, response, new AccessDeniedException("network not allowed"));
                 return;
             }
