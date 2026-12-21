@@ -21,7 +21,7 @@
         <!-- Not managed by Spring Boot. 2.2.0 is the Spring Modulith line built against Spring Boot 4.2.0. -->
         <spring-modulith.version>2.2.0</spring-modulith.version>
         <!-- Not managed by Spring Boot. springdoc-openapi 3.2.x is built against Spring Boot 4.2. -->
-        <springdoc.version>3.2.1</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
         <!-- Not managed by Spring Boot. Bouncy Castle provides the Argon2id implementation used by Spring
              Security's Argon2PasswordEncoder (SECURITY_ARCHITECTURE.md Section 4). -->
         <bouncycastle.version>1.87</bouncycastle.version>
