@@ -29,7 +29,7 @@
         <java-otp.version>1.0.0</java-otp.version>
         <twelvemonkeys.version>3.12.0</twelvemonkeys.version>
         <!-- Not managed by Spring Boot. AWS SDK for Java v2: the S3 media adapter (AWS-01). -->
-        <awssdk.version>2.60.1</awssdk.version>
+        <awssdk.version>2.61.3</awssdk.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Reproducible build output -->
         <project.build.outputTimestamp>2026-12-07T00:00:00Z</project.build.outputTimestamp>
